@@ -24,6 +24,8 @@
     "esbuild@0.25.12": true
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.1",
     "@fontsource-variable/caveat": "^5.3.0",
     "@fontsource-variable/crimson-pro": "^5.3.0",
     "@fontsource-variable/dm-sans": "^5.3.0",
