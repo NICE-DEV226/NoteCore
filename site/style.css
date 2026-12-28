@@ -131,6 +131,15 @@ figcaption { color: var(--soft); font-size: 0.9375rem; }
 .todo .done { background: var(--ink); box-shadow: inset 0 0 0 3px var(--paper); }
 pre { margin-top: 1.25rem; font: 400 1rem/1.7 ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace; white-space: pre-wrap; }
 
+/* --- reprendre ------------------------------------------------------------ */
+.resume { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(2rem, 5vw, 5rem); padding: var(--gap) var(--side) 0; }
+.resume p { margin-top: 1.4rem; }
+.resume figure { position: relative; padding-bottom: clamp(3rem, 7vw, 6rem); }
+.resume img { display: block; border: 1px solid var(--line); border-radius: 12px; }
+.crop img { width: 100%; height: auto; }
+.resume .palette { position: absolute; bottom: 0; left: -14%; width: 66%; height: auto; border-color: oklch(0.8 0.012 250); box-shadow: 0 24px 50px -16px oklch(0.25 0.03 250 / 0.35); }
+kbd { padding: 0.1em 0.45em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; font: inherit; font-size: 0.9375em; font-weight: 650; }
+
 /* --- ranger --------------------------------------------------------------- */
 .sort { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: clamp(2rem, 7vw, 7rem); padding: var(--gap) var(--side) 0; }
 .sort img { justify-self: center; display: block; width: min(100%, 24rem); height: auto; border: 1px solid var(--line); border-radius: 12px; }
@@ -193,8 +202,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1r
 footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 
 @media (max-width: 60rem) {
-  .split, .head, .sort { grid-template-columns: minmax(0, 1fr); }
+  .split, .head, .sort, .resume { grid-template-columns: minmax(0, 1fr); }
   .sort img { justify-self: start; }
+  .resume .palette { left: auto; right: 0; }
   .columns div, .columns div:last-child { grid-column: span 12; }
 }
 @media (max-width: 44rem) {
@@ -208,6 +218,10 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
   .hero { padding-top: 5.75rem; }
   .app { margin-right: -14rem; }
   .app figcaption { margin-right: 15rem; }
+  .crop { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
+  .crop img { width: 44rem; max-width: none; border: 0; }
+  .resume figure { padding-bottom: 0; }
+  .resume .palette { position: static; width: 100%; margin-top: 1rem; box-shadow: none; }
   .versions { grid-template-columns: 1fr; }
   .versions figure + figure { margin-top: 1.75rem; padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
   .row { grid-template-columns: 1fr auto; gap: 0.4rem 1rem; }
