@@ -298,7 +298,7 @@ func TestSyncEchecPartielSansDoublon(t *testing.T) {
 			t.Fatal("l'échec d'un fichier doit être signalé")
 		}
 	}
-	if files := exportedBodies(t, dir); len(files) > 1 {
-		t.Fatalf("doublons après des exports incomplets : %v", files)
+	if files := exportedBodies(t, dir); len(files) != 1 || !strings.Contains(files["Alpha.md"], "v8") {
+		t.Fatalf("Alpha.md seul et à jour attendu : %v", files)
 	}
 }

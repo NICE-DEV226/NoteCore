@@ -140,21 +140,28 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		}
 	}
 
-	written := 0
-	for rel, body := range targets {
-		path := filepath.Join(dir, filepath.FromSlash(rel))
+	// Un fichier bloqué (verrou, droits) n'empêche pas les autres d'être à jour.
+	failed, firstErr := 0, error(nil)
+	for _, rel := range next.Files {
+		path, body := filepath.Join(dir, filepath.FromSlash(rel)), targets[rel]
 		if sameFile(path, body) {
 			continue
 		}
 		if err := writeAtomic(path, body); err != nil {
-			return res, fmt.Errorf("export de %s : %w", rel, err)
+			failed++
+			if firstErr == nil {
+				firstErr = fmt.Errorf("%s : %w", rel, err)
+			}
 		}
-		written++
 	}
 
-	// Tout est en place : le manifeste oublie les fichiers retirés.
+	// Le manifeste oublie les fichiers retirés.
 	if err := writeManifest(dir, next); err != nil {
 		return res, err
+	}
+
+	if failed > 0 {
+		return res, fmt.Errorf("export : %d fichier(s) non écrit(s), dont %w", failed, firstErr)
 	}
 
 	res.Files = len(targets)
