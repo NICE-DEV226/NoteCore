@@ -11,9 +11,10 @@ on:
     branches: [main]
     tags: ['v*']
 
+# One build per commit: merges in quick succession no longer cancel each other.
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: true
+  group: release-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
