@@ -304,7 +304,11 @@ jobs:
         # Les notes de version sont celles du dépôt (docs/release-notes/<tag>.md) ;
         # à défaut, GitHub génère la liste des changements.
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$draft" = "false" ]; then
+            echo "::error::$TAG est déjà publiée et signée : ses fichiers ne sont pas remplacés. Publier une nouvelle version."
+            exit 1
+          elif [ "$draft" = "true" ]; then
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             if [ -f "docs/release-notes/${TAG}.md" ]; then notes=(--notes-file "docs/release-notes/${TAG}.md")
