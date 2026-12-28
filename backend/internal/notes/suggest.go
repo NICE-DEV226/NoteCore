@@ -126,6 +126,7 @@ type model struct {
 	tagsOf   map[string][]string // note → étiquettes normalisées
 	tagTotal map[string]int      // étiquette → nombre de notes
 	sums     map[string]sparse   // dossier → somme pondérée des vecteurs
+	norms    map[string]float64  // dossier → norme de cette somme
 	tagIn    map[string]map[string]int
 	tokenCnt map[string]int // note → nombre de mots utiles
 	path     map[string][]string
@@ -143,7 +144,7 @@ func (s *Service) buildModel(ctx context.Context) (*model, error) {
 	m := &model{
 		folders: make(map[string]Folder, len(folders)), notes: all,
 		vec: make(map[string]sparse, len(all)), tagsOf: make(map[string][]string, len(all)),
-		tagTotal: map[string]int{}, sums: map[string]sparse{}, tagIn: map[string]map[string]int{},
+		tagTotal: map[string]int{}, sums: map[string]sparse{}, norms: map[string]float64{}, tagIn: map[string]map[string]int{},
 		tokenCnt: make(map[string]int, len(all)), path: map[string][]string{},
 	}
 	for _, f := range folders {
@@ -235,6 +236,10 @@ func (s *Service) buildModel(ctx context.Context) (*model, error) {
 			cur = *f.ParentID
 		}
 	}
+	// Une fois pour toutes : chaque note à classer se compare à chaque dossier.
+	for id, sum := range m.sums {
+		m.norms[id] = sum.norm()
+	}
 	return m, nil
 }
 
@@ -257,6 +262,28 @@ func (m *model) pathOf(id string) []string {
 	return rev
 }
 
+// topTerms donne les mots qui rapprochent le plus une note d'un dossier.
+func topTerms(note, folder sparse, limit int) []string {
+	type term struct {
+		word   string
+		weight float64
+	}
+	var best []term
+	for w, x := range note {
+		if y := folder[w]; y > 0 && !strings.HasPrefix(w, "#") {
+			best = append(best, term{w, x * y})
+		}
+	}
+	sort.Slice(best, func(i, j int) bool {
+		return best[i].weight > best[j].weight || (best[i].weight == best[j].weight && best[i].word < best[j].word)
+	})
+	out := []string{}
+	for i := 0; i < len(best) && i < limit; i++ {
+		out = append(out, best[i].word)
+	}
+	return out
+}
+
 // suggest classe les dossiers pour la note donnée. `self` est le dossier déjà
 // occupé par la note, dont on retire sa propre contribution (sinon une note
 // déjà rangée se « reconnaîtrait » elle-même).
@@ -269,14 +296,15 @@ func (m *model) suggest(n Note, limit int) []Suggestion {
 	tags := m.tagsOf[n.ID]
 
 	type cand struct {
-		id    string
-		score float64
-		sug   Suggestion
+		id       string
+		score    float64
+		sug      Suggestion
+		centroid sparse
 	}
 	var cands []cand
 	for fid, sum := range m.sums {
 		centroid := sum
-		cn := sum.norm()
+		cn := m.norms[fid]
 		// Retrait de la note elle-même si elle compte dans ce dossier.
 		counted := n.FolderID != nil && m.inSubtree(*n.FolderID, fid)
 		if counted && nn > 0 {
@@ -314,32 +342,12 @@ func (m *model) suggest(n Note, limit int) []Suggestion {
 			continue
 		}
 
-		type tc struct {
-			term string
-			w    float64
-		}
-		var best []tc
-		for term, x := range nv {
-			if strings.HasPrefix(term, "#") {
-				continue
-			}
-			if y := centroid[term]; y > 0 {
-				best = append(best, tc{term, x * y})
-			}
-		}
-		sort.Slice(best, func(i, j int) bool {
-			return best[i].w > best[j].w || (best[i].w == best[j].w && best[i].term < best[j].term)
-		})
-		terms := []string{}
-		for i := 0; i < len(best) && i < 3; i++ {
-			terms = append(terms, best[i].term)
-		}
 		if len(shared) > 3 {
 			shared = shared[:3]
 		}
 		cands = append(cands, cand{fid, score, Suggestion{
-			FolderID: fid, Path: m.path[fid], Score: math.Round(score*1000) / 1000, Tags: shared, Terms: terms,
-		}})
+			FolderID: fid, Path: m.path[fid], Score: math.Round(score*1000) / 1000, Tags: shared,
+		}, centroid})
 	}
 	sort.Slice(cands, func(i, j int) bool {
 		if math.Abs(cands[i].score-cands[j].score) > 1e-9 {
@@ -358,6 +366,7 @@ func (m *model) suggest(n Note, limit int) []Suggestion {
 	out := make([]Suggestion, len(cands))
 	for i, c := range cands {
 		sg := c.sug
+		sg.Terms = topTerms(nv, c.centroid, 3)
 		margin := c.score
 		if i+1 < len(cands) {
 			margin = c.score - cands[i+1].score
@@ -410,6 +419,14 @@ func (s *Service) SuggestFolders(ctx context.Context, noteID string, limit int) 
 // Inbox liste les notes sans dossier, avec leurs deux meilleures propositions.
 // Les notes les plus faciles à ranger (confiance haute) viennent en premier.
 func (s *Service) Inbox(ctx context.Context) ([]InboxItem, error) {
+	var waiting bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM notes WHERE folder_id IS NULL AND deleted_at IS NULL)`).Scan(&waiting); err != nil {
+		return nil, fmt.Errorf("lecture des notes à classer : %w", err)
+	}
+	if !waiting {
+		return []InboxItem{}, nil // tout est rangé : rien à comparer
+	}
 	m, err := s.buildModel(ctx)
 	if err != nil {
 		return nil, err
