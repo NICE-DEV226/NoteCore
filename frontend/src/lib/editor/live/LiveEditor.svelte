@@ -11,10 +11,10 @@
   import type katex from 'katex';
   import { api } from '../../api/client';
   import { nextClozeNumber } from '../../utils/cards';
-  import { apply, backspace, deleteForward, enter, indent, leaveLastBlock, lineStyle, move, skip } from './commands';
-  import { blockAt, blocksField, contentStart, core, foreign, lineSpans, mathOn, region, settled, settleHeld, typingField } from './core';
+  import { apply, backspace, deleteForward, enter, format, indent, leaveLastBlock, lineStyle, move, pending, skip } from './commands';
+  import { blockAt, blocksField, contentStart, core, foreign, lineSpans, mathOn, region, settled, settleHeld } from './core';
   import { dress } from './dress';
-  import { activeTypes, clearTypes, hide, linkTo, styleOf, toggleType, type LineStyle, type Target } from './edit';
+  import { activeTypes, clearTypes, hide, linkTo, styleOf, type LineStyle, type Target } from './edit';
   import type { Span, SpanType } from './inline';
   import { enterTable } from './tableWidget';
   import { services, type Services } from './widgets';
@@ -181,12 +181,7 @@
     const { from, to } = state.selection.main;
     const r = region(state, from, to);
     const types = activeTypes(r.text, r.blocks, from - r.from, to - r.from, state.facet(mathOn));
-    const typing = state.field(typingField);
-    for (const type of typing?.next ?? []) types.add(type);
-    if (typing?.after) {
-      const end = from - typing.after.gap;
-      for (const s of lineSpans(state, state.doc.lineAt(from))) if (s.closeFrom >= end - typing.after.length && s.to <= end) types.add(s.type);
-    }
+    for (const type of pending(state)) types.add(type);
     onlook({ types, style: styleOf(blockAt(state, state.doc.lineAt(from))) });
   }
 
@@ -244,10 +239,6 @@
     const done = command(view);
     view.focus();
     return done;
-  }
-
-  function format(type: SpanType): StateCommand {
-    return apply((text, blocks, from, to, math) => toggleType(text, blocks, from, to, type, math));
   }
 
   export const toggle = (type: SpanType): void => void run(format(type));

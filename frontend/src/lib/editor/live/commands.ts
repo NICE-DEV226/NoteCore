@@ -2,10 +2,10 @@
 import { EditorSelection, findClusterBreak, Transaction, type EditorState, type StateCommand, type TransactionSpec } from '@codemirror/state';
 import { insertNewlineAndIndent } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
-import { isAtom } from './inline.ts';
-import { blockAt, blocksField, commit, contentStart, lineSpans, mathOn, region, settled } from './core.ts';
+import { isAtom, type SpanType } from './inline.ts';
+import { blockAt, blocksField, commit, contentStart, lineSpans, mathOn, region, setTyping, settled, typingField } from './core.ts';
 import { isProse } from './blocks.ts';
-import { nextPrefix, renumber, setLineStyle, type Edited, type LineStyle } from './edit.ts';
+import { activeTypes, nextPrefix, renumber, setLineStyle, toggleType, type Edited, type LineStyle } from './edit.ts';
 import { questionBreak } from '../../utils/cards.ts';
 
 /** Passages invisibles d'une ligne, positions dans le document. */
@@ -238,6 +238,32 @@ export const apply =
     const done = act(r.text, r.blocks, from - r.from, to - r.from, state.facet(mathOn));
     if (!done) return false;
     dispatch(state.update(commit(r, done, event)));
+    return true;
+  };
+
+/** Mises en forme qui attendent la prochaine frappe, sans encore exister dans le texte. */
+export function pending(state: EditorState): SpanType[] {
+  const typing = state.field(typingField);
+  if (!typing?.after) return typing?.next ?? [];
+  const { head } = state.selection.main;
+  const end = head - typing.after.gap;
+  const start = end - typing.after.length;
+  return lineSpans(state, state.doc.lineAt(head)).flatMap((s) => (s.closeFrom >= start && s.to <= end ? [s.type] : []));
+}
+
+/** Met en forme les mots choisis ; sans sélection, le mot touché ou la prochaine frappe. */
+export const format =
+  (type: SpanType): StateCommand =>
+  ({ state, dispatch }) => {
+    const { from: at, empty } = state.selection.main;
+    const waiting = empty ? pending(state) : [];
+    const on = waiting.includes(type);
+    const r = region(state, at, at);
+    const inside = activeTypes(r.text, r.blocks, at - r.from, at - r.from, state.facet(mathOn)).has(type);
+    if (!waiting.length || (inside && !on)) return apply((text, blocks, from, to, math) => toggleType(text, blocks, from, to, type, math))({ state, dispatch });
+    // « Gras » tapé une seconde fois l'éteint ; « Italique » s'y ajoute.
+    const next = on ? waiting.filter((t) => t !== type) : [...waiting, type];
+    dispatch(state.update({ effects: setTyping.of(next.length ? { next } : null) }));
     return true;
   };
 

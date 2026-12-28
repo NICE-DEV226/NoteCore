@@ -1,9 +1,9 @@
 // Une séance d'écriture entière, touche après touche, sans jamais voir un symbole.
 import { EditorSelection, EditorState, type StateCommand, type Transaction } from '@codemirror/state';
 import { blocksField, core, mathOn, settleHeld } from '../src/lib/editor/live/core.ts';
-import { apply, backspace, deleteForward, enter, hiddenIn, indent, leaveLastBlock, lineStyle } from '../src/lib/editor/live/commands.ts';
+import { apply, backspace, deleteForward, enter, format, hiddenIn, indent, leaveLastBlock, lineStyle } from '../src/lib/editor/live/commands.ts';
 import { isProse } from '../src/lib/editor/live/blocks.ts';
-import { hide, toggleType } from '../src/lib/editor/live/edit.ts';
+import { hide } from '../src/lib/editor/live/edit.ts';
 import { nextClozeNumber } from '../src/lib/utils/cards.ts';
 import { addColumn, addRow, dropColumn, dropRow, readTable, writeRow, writeTable } from '../src/lib/editor/live/table.ts';
 
@@ -34,7 +34,8 @@ const run = (s: EditorState, c: StateCommand): EditorState => {
 const typeIn = (s: EditorState, text: string): EditorState =>
   [...text].reduce((now, ch) => (ch === '\n' ? run(now, enter) : now.update(now.replaceSelection(ch), { userEvent: 'input.type' }).state), s);
 const cut = (s: EditorState): EditorState => s.update(s.replaceSelection(''), { userEvent: 'delete.selection' }).state;
-const bold: StateCommand = apply((t, b, f, e, m) => toggleType(t, b, f, e, 'strong', m));
+const bold = format('strong');
+const italic = format('em');
 
 const after = (sample: string, ...steps: (StateCommand | string)[]): string =>
   show(steps.reduce((s, step) => (typeof step === 'string' ? typeIn(s, step) : run(s, step)), open(sample)));
@@ -74,6 +75,11 @@ check('supprimer devant un mot en gras', after('|**mot**', deleteForward), '|**o
 check('effacer une lettre accentuée composée', after('e\u0301|', backspace), '|');
 check('effacer un trait', after('a\n---\n|b', backspace), 'a\n|b');
 check('gras, espace, gras retiré', after('|', bold, 'un deux', bold, ' trois'), '**un deux** trois|');
+check('gras retiré après l’espace', after('|', bold, 'un ', bold, 'x'), '**un** x|');
+check('gras demandé deux fois : rien', after('|', bold, bold, 'x'), 'x|');
+check('gras et italique ensemble', after('|', bold, italic, 'x'), '***x|***');
+check('italique ajouté après l’espace d’un gras', after('|', bold, 'un ', italic, 'x'), '**un** ***x|***');
+check('gras retiré, italique gardé', after('|', bold, italic, 'un ', bold, 'x'), '***un*** *x|*');
 check('taper le Markdown marche toujours', after('|', '**un** et *deux*'), '**un** et *deux*|');
 check('bloc de code ouvert et refermé', after('|', '```x'), '```\nx|\n```\n');
 check('effacer un bloc de code vide', after('```\n|\n```', backspace), '|');
@@ -165,7 +171,7 @@ for (let round = 0; round < 150 && !raw; round++) {
     else if (kind === 3) s = run(s, s.selection.main.empty ? backspace : (x) => (x.dispatch(x.state.update(x.state.replaceSelection(''), { userEvent: 'delete.selection' })), true));
     else if (kind === 4 && s.selection.main.empty) s = run(s, deleteForward);
     else if (kind === 5) s = typeIn(s, '\n');
-    else if (kind === 6) s = run(s, apply((x, y, f, e, m) => toggleType(x, y, f, e, (['strong', 'em', 'mark'] as const)[rand(3)], m)));
+    else if (kind === 6) s = run(s, format((['strong', 'em', 'mark'] as const)[rand(3)]));
     else if (kind === 7) s = run(s, apply((x, y, f, e, m) => hide(x, y, f, e, nextClozeNumber(s.doc.toString()), m)));
     else if (kind === 8) s = compose(s, '^', ['ê', ''][rand(2)]);
     else s = run(s, lineStyle((['h2', 'bullet', 'number', 'task', 'text'] as const)[rand(5)]));
