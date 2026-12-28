@@ -151,6 +151,34 @@ L'icône installée est `backend/assets/notecore.png` (256×256) dans
   des méthodes Go depuis le navigateur sur `http://localhost:34115`.
 
 
+## Signer et publier une version
+
+L'application n'installe une mise à jour que si `SHA256SUMS` porte la signature
+du mainteneur. La clé privée reste sur son ordinateur : jamais dans le dépôt, ni
+dans les secrets GitHub, où un compte volé suffirait à s'en servir.
+
+**Une seule fois**, créer la clé (choisir une phrase de passe) et mettre la
+partie publique dans l'application :
+
+```bash
+ssh-keygen -t ed25519 -C notecore-release -f ~/.ssh/notecore-release
+cp ~/.ssh/notecore-release.pub backend/internal/bindings/release_key.pub
+```
+
+Commiter `release_key.pub`, et garder une copie de la clé privée en lieu sûr.
+**Clé perdue ou changée** : les versions déjà installées refuseront toutes les
+mises à jour suivantes, il faudra les installer à la main une fois.
+
+**À chaque version** :
+
+1. pousser l'étiquette `vX.Y.Z` ; `release.yml` relance les tests, construit les
+   livrables et les dépose dans un brouillon, invisible des utilisateurs ;
+2. lancer `packaging/sign-release.sh vX.Y.Z` : il vérifie les empreintes, signe,
+   contrôle que la clé est bien celle de l'application, puis publie.
+
+Un brouillon publié à la main sans signature ne casse rien : l'application
+signale la version, mais refuse de l'installer elle-même.
+
 ## Installateurs et paquets (livrables d'installation)
 
 Tout est produit par `.github/workflows/release.yml` (étiquette `v*`, ou
