@@ -39,12 +39,13 @@
     selectedNoteId,
     togglePin
   } from '../stores/workspace';
+  import { locale, tr, trn } from '../i18n.ts';
 
   /** Filtres de la zone Notes : autrefois des entrées de sidebar. */
   const NOTE_FILTERS = [
-    { kind: 'all', label: 'Toutes' },
-    { kind: 'favorites', label: 'Favoris' },
-    { kind: 'inbox', label: 'À classer' }
+    { kind: 'all', label: tr('All') },
+    { kind: 'favorites', label: tr('Favorites') },
+    { kind: 'inbox', label: tr('Unsorted') }
   ] as const;
 
   function setFilter(kind: (typeof NOTE_FILTERS)[number]['kind']): void {
@@ -55,17 +56,17 @@
   const viewTitle = derived([currentView, folders], ([$view, $folders]) => {
     switch ($view.kind) {
       case 'all':
-        return 'Toutes les notes';
+        return tr('All notes');
       case 'favorites':
-        return 'Favoris';
+        return tr('Favorites');
       case 'folder':
-        return $folders.find((f) => f.id === $view.folderId)?.name ?? 'Dossier';
+        return $folders.find((f) => f.id === $view.folderId)?.name ?? tr('Folder');
       case 'inbox':
-        return 'À classer';
+        return tr('Unsorted');
       case 'tag':
         return `#${$view.tag}`;
       default:
-        return 'Notes';
+        return tr('Notes');
     }
   });
 
@@ -79,34 +80,34 @@
       case 'favorites':
         return {
           icon: 'notes' as const,
-          title: 'Aucun favori',
-          message: 'Ajoutez une étoile à une note pour la retrouver ici.'
+          title: tr('No favorites'),
+          message: tr('Star a note to find it here.')
         };
       case 'folder': {
-        const name = $folders.find((f) => f.id === $view.folderId)?.name ?? 'Ce dossier';
+        const name = $folders.find((f) => f.id === $view.folderId)?.name ?? tr('This folder');
         return {
           icon: 'notes' as const,
-          title: `« ${name} » est vide`,
-          message: 'Créez une note dans ce dossier pour le remplir.'
+          title: tr('“{name}” is empty', { name }),
+          message: tr('Create a note in this folder to fill it.')
         };
       }
       case 'inbox':
         return {
           icon: 'notes' as const,
-          title: 'Tout est rangé',
-          message: 'Les notes sans dossier apparaîtront ici, avec des propositions de rangement.'
+          title: tr('Everything is sorted'),
+          message: tr('Notes without a folder will appear here, with suggestions.')
         };
       case 'tag':
         return {
           icon: 'notes' as const,
-          title: `Aucune note #${$view.tag}`,
-          message: 'Les notes portant cette étiquette apparaîtront ici.'
+          title: tr('No note tagged #{tag}', { tag: $view.tag }),
+          message: tr('Notes with this tag will appear here.')
         };
       default:
         return {
           icon: 'notes' as const,
-          title: 'Aucune note',
-          message: 'Créez une note pour commencer.'
+          title: tr('No notes'),
+          message: tr('Create a note to get started.')
         };
     }
   });
@@ -154,10 +155,10 @@
   function moveSelectionTo(): void {
     const ids = [...$selectedIds];
     folderPicker.set({
-      title: `Ranger ${ids.length} note${ids.length > 1 ? 's' : ''} dans…`,
+      title: trn(ids.length, 'Move {n} note to…', 'Move {n} notes to…'),
       exclude: [],
       current: null,
-      rootLabel: 'Sans dossier (racine)',
+      rootLabel: tr('No folder (top level)'),
       onpick: (target) => void moveNotesTo(ids, target)
     });
   }
@@ -173,12 +174,12 @@
     tidying = true;
     tidyMessage = '';
     const n = await acceptAllConfident();
-    tidyMessage = n > 0 ? `${n} note${n > 1 ? 's' : ''} rangée${n > 1 ? 's' : ''}. Les autres attendent votre décision.` : '';
+    tidyMessage = n > 0 ? trn(n, '{n} note moved. The others are waiting for your decision.', '{n} notes moved. The others are waiting for your decision.') : '';
     tidying = false;
     setTimeout(() => (tidyMessage = ''), 6000);
   }
 
-  const confidenceLabel = { high: 'Très probable', medium: 'Probable', low: 'Possible' } as const;
+  const confidenceLabel = { high: tr('Very likely'), medium: tr('Likely'), low: tr('Possible') } as const;
 
   /** Création depuis un état vide : la note rejoint la vue active. */
   function createNoteHere(): void {
@@ -194,15 +195,15 @@
     const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const date = new Date(iso);
     const diffDays = Math.round((day(now) - day(date)) / 86_400_000);
-    if (diffDays <= 0) return "Aujourd'hui";
-    if (diffDays === 1) return 'Hier';
-    if (diffDays < 7) return '7 derniers jours';
-    if (diffDays < 31) return '30 derniers jours';
+    if (diffDays <= 0) return tr('Today');
+    if (diffDays === 1) return tr('Yesterday');
+    if (diffDays < 7) return tr('Last 7 days');
+    if (diffDays < 31) return tr('Last 30 days');
     // Écrire une date coûte cher : une fois par mois, pas une fois par note.
     const key = date.getFullYear() * 12 + date.getMonth();
     let month = months.get(key);
     if (!month) {
-      month = date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      month = date.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
       months.set(key, (month = month[0].toUpperCase() + month.slice(1)));
     }
     return month;
@@ -216,7 +217,7 @@
     const now = new Date();
     let last = '';
     for (const [rank, note] of $filteredNotes.entries()) {
-      const label = searchingText ? '' : note.isPinned ? 'Favoris' : periodLabel(note.updatedAt, now);
+      const label = searchingText ? '' : note.isPinned ? tr('Favorites') : periodLabel(note.updatedAt, now);
       // Dans « Favoris », l'intertitre redirait le titre.
       if (label !== last && !(note.isPinned && $currentView.kind === 'favorites')) out.push({ key: label, height: out.length ? 40 : 30, label });
       last = label;
@@ -279,20 +280,20 @@
   }
 </script>
 
-<section class="note-list" aria-label="Liste des notes">
+<section class="note-list" aria-label={tr('List of notes')}>
   <header>
     {#if parents}<p class="parents">{parents}</p>{/if}
     <div class="head-row">
       <h2>{#if folderId}<i class="square" data-cover={$covers.get(folderId)}></i>{/if}<span>{$viewTitle}</span> <small>{$filteredNotes.length}</small></h2>
-      <button class="icon-btn" aria-pressed={searching} title="Filtrer cette liste" aria-label="Filtrer cette liste" onclick={() => void toggleSearch()}>
+      <button class="icon-btn" aria-pressed={searching} title={tr('Filter this list')} aria-label={tr('Filter this list')} onclick={() => void toggleSearch()}>
         <Icon name="search" />
       </button>
       {#if folderId}
-        <button class="icon-btn" title="Nouvelle note dans ce dossier" aria-label="Nouvelle note dans ce dossier" onclick={createNoteHere}>
+        <button class="icon-btn" title={tr('New note in this folder')} aria-label={tr('New note in this folder')} onclick={createNoteHere}>
           <Icon name="plus" size={17} stroke={2} />
         </button>
       {/if}
-      <button class="icon-btn" title="Masquer la liste" aria-label="Masquer la liste des notes" onclick={() => listCollapsed.set(true)}>
+      <button class="icon-btn" title={tr('Hide the list')} aria-label={tr('Hide the note list')} onclick={() => listCollapsed.set(true)}>
         <Icon name="chevron-left" />
       </button>
     </div>
@@ -304,19 +305,19 @@
       <input
         id={SEARCH_INPUT_ID}
         type="search"
-        placeholder="Titre, contenu ou étiquette"
+        placeholder={tr('Title, content or tag')}
         bind:value={$searchQuery}
-        aria-label="Rechercher dans cette liste"
+        aria-label={tr('Search this list')}
         onkeydown={(e) => e.key === 'Escape' && void toggleSearch()}
       />
-      <button class="icon-btn sm" title="Fermer la recherche" aria-label="Fermer la recherche" onclick={() => void toggleSearch()}>
+      <button class="icon-btn sm" title={tr('Close the search')} aria-label={tr('Close the search')} onclick={() => void toggleSearch()}>
         <Icon name="x" size={13} />
       </button>
     </div>
   {/if}
 
   {#if !folderId && $currentView.kind !== 'tag'}
-    <div class="filters" role="group" aria-label="Filtrer les notes">
+    <div class="filters" role="group" aria-label={tr('Filter notes')}>
       {#each NOTE_FILTERS as f (f.kind)}
         <button aria-pressed={$currentView.kind === f.kind} onclick={() => setFilter(f.kind)}>
           {f.label}
@@ -329,22 +330,22 @@
 
   {#if $selectedIds.size > 0}
     <div class="selbar" role="status">
-      <strong>{$selectedIds.size}</strong> sélectionnée{$selectedIds.size > 1 ? 's' : ''}
+      <strong>{trn($selectedIds.size, '{n} selected', '{n} notes selected')}</strong>
       <span class="grow"></span>
-      <button class="btn sm primary" onclick={moveSelectionTo}>Ranger dans…</button>
-      <button class="btn sm ghost" onclick={clearSelection}>Annuler</button>
+      <button class="btn sm primary" onclick={moveSelectionTo}>{tr('Move to…')}</button>
+      <button class="btn sm ghost" onclick={clearSelection}>{tr('Cancel')}</button>
     </div>
   {:else if $currentView.kind === 'inbox' && $filteredNotes.length > 0}
     <div class="tidy">
       <p>
         {#if confidentCount > 0}
-          <strong>{confidentCount}</strong> note{confidentCount > 1 ? 's' : ''} {confidentCount > 1 ? 'ont' : 'a'} un dossier évident.
+          {trn(confidentCount, '{n} note has an obvious folder.', '{n} notes have an obvious folder.')}
         {:else}
-          Aucune proposition évidente : choisissez note par note.
+          {tr('No obvious suggestion: decide note by note.')}
         {/if}
       </p>
       {#if confidentCount > 0}
-        <button class="btn sm primary" disabled={tidying} onclick={() => void tidyAll()}>Ranger les {confidentCount} sûre{confidentCount > 1 ? 's' : ''}</button>
+        <button class="btn sm primary" disabled={tidying} onclick={() => void tidyAll()}>{trn(confidentCount, 'Move the sure one', 'Move the {n} sure ones')}</button>
       {/if}
       {#if tidyMessage}<small>{tidyMessage}</small>{/if}
     </div>
@@ -355,24 +356,24 @@
     {#if $hasAnyNote && $searchPending}
       <EmptyState
         icon="search"
-        title="Recherche…"
-        message="Le moteur de recherche parcourt le titre, le contenu et les étiquettes de vos notes."
+        title={tr('Searching…')}
+        message={tr('The search goes through the title, content and tags of your notes.')}
       />
     {:else if !$hasAnyNote}
       <EmptyState
         icon="notes"
-        title="Aucune note créée"
-        message="Créez votre première note pour commencer. Vous la rangerez quand vous voudrez."
-        actionLabel="Créer une note"
+        title={tr('No notes yet')}
+        message={tr('Create your first note to get started. File it whenever you like.')}
+        actionLabel={tr('Create a note')}
         onaction={createNoteHere}
       />
     {:else if $filteredNotes.length === 0}
       {#if $searchQuery.trim()}
         <EmptyState
           icon="search"
-          title="Aucun résultat"
-          message={`Aucune note ne correspond à « ${$searchQuery.trim()} ». Vérifiez l'orthographe ou essayez d'autres mots.`}
-          actionLabel="Effacer la recherche"
+          title={tr('No results')}
+          message={tr('No note matches “{query}”. Check the spelling or try other words.', { query: $searchQuery.trim() })}
+          actionLabel={tr('Clear the search')}
           onaction={() => searchQuery.set('')}
         />
       {:else}
@@ -380,7 +381,7 @@
           icon={$emptyView.icon}
           title={$emptyView.title}
           message={$emptyView.message}
-          actionLabel="Créer une note"
+          actionLabel={tr('Create a note')}
           onaction={createNoteHere}
         />
       {/if}
@@ -415,21 +416,21 @@
                 onclick={(e) => onItemClick(e, note.id)}
               >
                 {#if folderId === null}<span class="square" data-cover={note.folderId ? $covers.get(note.folderId) : undefined}></span>{/if}
-                <span class="title">{note.title || 'Sans titre'}</span>
-                <time datetime={note.updatedAt} title={`Modifiée le ${formatFullDate(note.updatedAt)}`}>{formatShort(note.updatedAt)}</time>
+                <span class="title">{note.title || tr('Untitled')}</span>
+                <time datetime={note.updatedAt} title={tr('Edited on {date}', { date: formatFullDate(note.updatedAt) })}>{formatShort(note.updatedAt)}</time>
                 <span class="excerpt" class:long={searchingText}>
-                  {#if note.folderId !== folderId}<span class="where">{(note.folderId && folderNames.get(note.folderId)) || 'À classer'}</span>{/if}
+                  {#if note.folderId !== folderId}<span class="where">{(note.folderId && folderNames.get(note.folderId)) || tr('Unsorted')}</span>{/if}
                   {#if hit}
-                    {#if hit.kind === 'attachment'}<span class="pj-badge">Fichier joint</span>{/if}
+                    {#if hit.kind === 'attachment'}<span class="pj-badge">{tr('Attachment')}</span>{/if}
                     {#each snippetParts(hit.excerpt) as part}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
-                  {:else}{excerpt(note.content) || 'Note vide'}{/if}
+                  {:else}{excerpt(note.content) || tr('Empty note')}{/if}
                 </span>
               </button>
               <button
                 class="icon-btn sm pin"
                 class:pinned={note.isPinned}
                 aria-pressed={note.isPinned}
-                title={note.isPinned ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                title={note.isPinned ? tr('Remove from favorites') : tr('Add to favorites')}
                 onclick={() => void togglePin(note.id)}
               >
                 <Icon name="star" size={14} filled={note.isPinned} />
@@ -437,14 +438,14 @@
               {#if $currentView.kind === 'inbox'}
                 <div class="suggest">
                   {#if top}
-                    <span class="why" title={[top.tags.length ? `Étiquettes en commun : ${top.tags.join(', ')}` : '', top.terms.length ? `Mots en commun : ${top.terms.join(', ')}` : ''].filter(Boolean).join(' — ') || 'Vocabulaire proche des notes de ce dossier'}>
+                    <span class="why" title={[top.tags.length ? tr('Tags in common: {tags}', { tags: top.tags.join(', ') }) : '', top.terms.length ? tr('Words in common: {words}', { words: top.terms.join(', ') }) : ''].filter(Boolean).join(' — ') || tr('Vocabulary close to the notes of this folder')}>
                       <span class="square" data-cover={$covers.get(top.folderId)}></span>
                       <span class="path">{pathLabel(top.path)}</span>
                       <em class={top.confidence}>{confidenceLabel[top.confidence]}</em>
                     </span>
-                    <button class="btn sm" onclick={() => void acceptSuggestion(note.id, top.folderId)}>Ranger</button>
+                    <button class="btn sm" onclick={() => void acceptSuggestion(note.id, top.folderId)}>{tr('Move')}</button>
                   {:else}
-                    <span class="why muted">Pas de dossier proche</span>
+                    <span class="why muted">{tr('No close folder')}</span>
                   {/if}
                 </div>
               {/if}
