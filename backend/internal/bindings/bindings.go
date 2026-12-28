@@ -12,6 +12,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sync"
@@ -44,6 +45,8 @@ type NoteCore struct {
 	mu          sync.Mutex
 	pending     *pendingImport
 	tempDirs    []string
+	// Commande à lancer une fois l'application fermée (mise à jour).
+	afterExit *exec.Cmd
 	// Dossier des données de l'utilisateur, montré dans le guide de prise en main.
 	dataDir string
 }

@@ -114,7 +114,7 @@ func run() error {
 		log.Printf("pièces jointes : indexation impossible : %v", err)
 	}
 
-	return wails.Run(&options.App{
+	err = wails.Run(&options.App{
 		Title:  "NoteCore",
 		Width:  1024,
 		Height: 720,
@@ -133,4 +133,13 @@ func run() error {
 		AssetServer: &assetserver.Options{Assets: dist},
 		Bind:        []interface{}{api},
 	})
+	if err != nil {
+		return err
+	}
+	// La nouvelle version ouvre la même base : elle ne démarre qu'une fois
+	// celle-ci refermée.
+	if err := db.Close(); err != nil {
+		log.Printf("fermeture de la base : %v", err)
+	}
+	return api.RunAfterExit()
 }
