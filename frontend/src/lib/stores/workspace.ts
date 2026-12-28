@@ -304,7 +304,9 @@ export async function initWorkspace(): Promise<void> {
 /** Relit notes et dossiers (après un import, par exemple), sans toucher à la sélection. */
 export async function reloadData(): Promise<void> {
   const [loadedNotes, loadedFolders] = await Promise.all([api.listNotes(), api.listFolders()]);
-  notes.set(loadedNotes ?? []);
+  // La base ne connaît pas encore les modifications en file : elles restent
+  // affichées par-dessus ce qui vient d'être relu.
+  notes.set((loadedNotes ?? []).map((n) => ({ ...n, ...saveQueue.pendingFor(n.id) })));
   folders.set(loadedFolders ?? []);
   void refreshReview();
   void refreshInbox();
