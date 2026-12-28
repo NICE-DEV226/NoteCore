@@ -32,6 +32,15 @@ export function formatRelative(iso: string): string {
   return "à l'instant";
 }
 
+/** Date sur une largeur presque fixe, pour une colonne : « 14:32 », « lun. », « 19 déc. », « nov. 2025 ». */
+export function formatShort(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (now.getTime() - date.getTime() < 6 * 86_400_000) return date.toLocaleDateString('fr-FR', { weekday: 'short' });
+  if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+}
+
 export function formatFullDate(iso: string): string {
   return new Date(iso).toLocaleDateString('fr-FR', {
     day: 'numeric',
@@ -96,11 +105,18 @@ export function bare(line: string): string {
 export function excerpt(content: string, max = 90): string {
   // Le début suffit : inutile de lire toute la note pour deux lignes de liste.
   const lines = content.slice(0, max * 20).split('\n');
-  const out = readBlocks(lines).map((b, i) => {
-    if (b.kind === 'table') return /^[\s|:-]+$/.test(lines[i]) ? '' : splitCells(lines[i]).map(bare).join(' ');
-    return isProse(b) ? bare(lines[i].slice(b.prefix)) : '';
-  });
-  const flat = out.join(' ').replace(/\s+/g, ' ').trim();
+  const blocks = readBlocks(lines);
+  const text = (titles: boolean): string =>
+    blocks
+      .map((b, i) => {
+        if (b.kind === 'table') return /^[\s|:-]+$/.test(lines[i]) ? '' : splitCells(lines[i]).map(bare).join(' ');
+        return isProse(b) && (titles || b.kind !== 'heading') ? bare(lines[i].slice(b.prefix)) : '';
+      })
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  // Un intertitre collé au texte se lit mal ; seul, il vaut mieux que rien.
+  const flat = text(false) || text(true);
   if (flat.length <= max) return flat;
   return `${flat.slice(0, max).trimEnd()}…`;
 }

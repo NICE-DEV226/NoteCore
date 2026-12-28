@@ -62,11 +62,11 @@ export const splitNote = derived([notes, splitNoteId], ([$notes, $id]) =>
   $id ? ($notes.find((n) => n.id === $id) ?? null) : null
 );
 
-/** Étiquettes en usage, triées, pour la zone latérale. */
+/** Étiquettes en usage, de A à Z, avec le nombre de notes de chacune. */
 export const allTags = derived(notes, ($notes) => {
-  const set = new Set<string>();
-  for (const n of $notes) for (const t of n.tags ?? []) set.add(t);
-  return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
+  const counts = new Map<string, number>();
+  for (const n of $notes) for (const t of n.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => a.tag.localeCompare(b.tag, 'fr'));
 });
 
 /**
@@ -147,11 +147,6 @@ export const filteredNotes = derived(
       case 'favorites':
         list = list.filter((n) => n.isPinned);
         break;
-      case 'recent':
-        list = [...list]
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-          .slice(0, 10);
-        break;
       case 'folder': {
         // Un dossier montre ses notes ET celles de ses sous-dossiers.
         const ids = subtreeIds($folders, $view.folderId);
@@ -191,7 +186,8 @@ export const filteredNotes = derived(
     // Favoris d'abord, puis modification la plus récente.
     return [...list].sort((a, b) => {
       if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-      return b.updatedAt.localeCompare(a.updatedAt);
+      // Dates ISO : l'ordre des caractères suffit, et ne coûte rien sur des milliers de notes.
+      return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0;
     });
   }
 );

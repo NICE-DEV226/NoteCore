@@ -101,7 +101,8 @@
     }
 
     const byId = new Map($notes.map((n) => [n.id, n]));
-    for (const h of hits ?? []) {
+    // Au-delà, on précise sa recherche plutôt que de faire défiler.
+    for (const h of (hits ?? []).slice(0, 40)) {
       const n = byId.get(h.noteId);
       if (!n) continue;
       out.push({

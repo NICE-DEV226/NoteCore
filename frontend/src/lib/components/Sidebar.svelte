@@ -69,6 +69,14 @@
   const inList = $derived($page === 'notes');
   const folderActive = (id: string): boolean => inList && $currentView.kind === 'folder' && $currentView.folderId === id;
   const tagActive = (tag: string): boolean => inList && $currentView.kind === 'tag' && $currentView.tag === tag;
+  /** Les plus utilisées, toujours de A à Z ; celle qu'on regarde reste visible. */
+  const FEW_TAGS = 7;
+  let everyTag = $state(false);
+  const shownTags = $derived.by(() => {
+    if (everyTag || $allTags.length <= FEW_TAGS) return $allTags;
+    const few = new Set([...$allTags].sort((a, b) => b.count - a.count).slice(0, FEW_TAGS));
+    return $allTags.filter((t) => few.has(t) || tagActive(t.tag));
+  });
   const notesActive = $derived(inList && $currentView.kind !== 'folder' && $currentView.kind !== 'tag');
 
   const toReview = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
@@ -442,16 +450,22 @@
       {#if $allTags.length > 0}
         <section aria-label="Étiquettes">
           <div class="section-head"><h2>Étiquettes</h2></div>
-          <div class="tags">
-            {#each $allTags as tag (tag)}
-              <button
-                class="tag tag-text"
-                class:active={tagActive(tag)}
-                aria-pressed={tagActive(tag)}
-                onclick={() => openView(tagActive(tag) ? { kind: 'all' } : { kind: 'tag', tag })}>{tag}</button
-              >
+          <ul>
+            {#each shownTags as { tag, count } (tag)}
+              <li>
+                <button class="nav-item tag" class:active={tagActive(tag)} aria-current={tagActive(tag) ? 'page' : undefined} onclick={() => openView({ kind: 'tag', tag })}>
+                  <span class="hash" aria-hidden="true">#</span>
+                  <span class="nav-label">{tag}</span>
+                  <span class="count">{count}</span>
+                </button>
+              </li>
             {/each}
-          </div>
+          </ul>
+          {#if $allTags.length > FEW_TAGS}
+            <button class="nav-item tag more-tags" aria-expanded={everyTag} onclick={() => (everyTag = !everyTag)}>
+              {everyTag ? 'Seulement les plus utilisées' : `Voir les ${$allTags.length} étiquettes`}
+            </button>
+          {/if}
         </section>
       {/if}
     </div>
@@ -789,33 +803,19 @@
     line-height: 1.4;
   }
 
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1px;
-    padding: 0 0.15rem;
-  }
+  /* Même ligne que les dossiers : le dièse tombe sous leur repère de couleur. */
   .tag {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding: 0.2rem 0.4rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-soft);
-    font: inherit;
+    padding-left: calc(18px + 0.4rem);
+  }
+  .hash {
+    flex-shrink: 0;
+    width: 10px;
+    color: var(--text-faint);
+    text-align: center;
+  }
+  .more-tags {
+    color: var(--text-faint);
     font-size: var(--t-sm);
-    cursor: pointer;
-  }
-  .tag:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .tag.active {
-    background: var(--active);
-    color: var(--text);
-    font-weight: 600;
   }
 
   .footer {

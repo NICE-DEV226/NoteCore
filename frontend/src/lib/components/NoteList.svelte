@@ -2,17 +2,19 @@
   /**
    * Zone B — Liste des notes (cahier des charges §4.2)
    * Recherche (titre, contenu, étiquettes — §3.3), filtres, état vide,
-   * extraits et dates de modification (§4.2). Dans un dossier, l'en-tête
-   * porte son repère de couleur.
+   * extraits et dates de modification (§4.2). Chaque note a la même hauteur :
+   * l'œil suit une colonne de titres, et seules les lignes visibles existent.
    */
   import Icon from './Icon.svelte';
   import EmptyState from './EmptyState.svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { derived, get } from 'svelte/store';
   import { dragging, folderPicker, listCollapsed } from '../stores/ui';
   import { folderPath, pathLabel } from '../utils/folders';
   import type { Note } from '../api/types';
-  import { excerpt, formatRelative, snippetParts } from '../utils/format';
+  import { excerpt, formatFullDate, formatShort, snippetParts } from '../utils/format';
+  import { offsets, reveal, visible } from '../utils/rows';
+  import { display } from '../stores/display';
   import { SEARCH_INPUT_ID } from '../constants';
   import {
     acceptAllConfident,
@@ -41,7 +43,6 @@
   /** Filtres de la zone Notes : autrefois des entrées de sidebar. */
   const NOTE_FILTERS = [
     { kind: 'all', label: 'Toutes' },
-    { kind: 'recent', label: 'Récentes' },
     { kind: 'favorites', label: 'Favoris' },
     { kind: 'inbox', label: 'À classer' }
   ] as const;
@@ -57,8 +58,6 @@
         return 'Toutes les notes';
       case 'favorites':
         return 'Favoris';
-      case 'recent':
-        return 'Récentes';
       case 'folder':
         return $folders.find((f) => f.id === $view.folderId)?.name ?? 'Dossier';
       case 'inbox':
@@ -82,12 +81,6 @@
           icon: 'notes' as const,
           title: 'Aucun favori',
           message: 'Ajoutez une étoile à une note pour la retrouver ici.'
-        };
-      case 'recent':
-        return {
-          icon: 'notes' as const,
-          title: 'Aucune note récente',
-          message: 'Vos notes les plus récemment modifiées apparaîtront ici.'
         };
       case 'folder': {
         const name = $folders.find((f) => f.id === $view.folderId)?.name ?? 'Ce dossier';
@@ -193,33 +186,77 @@
     void createNote(view.kind === 'folder' ? view.folderId : null);
   }
 
-  /** Regroupe les notes (déjà triées : épinglées, puis récentes) par période. */
-  interface Group {
-    label: string;
-    notes: Note[];
-  }
+  // --- lignes : intertitres et notes ---------------------------------------
+  type Row = { key: string; height: number } & ({ label: string } | { note: Note; rank: number });
 
+  const months = new Map<number, string>();
   function periodLabel(iso: string, now: Date): string {
     const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    const diffDays = Math.round((day(now) - day(new Date(iso))) / 86_400_000);
+    const date = new Date(iso);
+    const diffDays = Math.round((day(now) - day(date)) / 86_400_000);
     if (diffDays <= 0) return "Aujourd'hui";
     if (diffDays === 1) return 'Hier';
-    if (diffDays < 7) return 'Cette semaine';
-    if (diffDays < 31) return 'Ce mois-ci';
-    return 'Plus ancien';
+    if (diffDays < 7) return '7 derniers jours';
+    if (diffDays < 31) return '30 derniers jours';
+    // Écrire une date coûte cher : une fois par mois, pas une fois par note.
+    const key = date.getFullYear() * 12 + date.getMonth();
+    let month = months.get(key);
+    if (!month) {
+      month = date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      months.set(key, (month = month[0].toUpperCase() + month.slice(1)));
+    }
+    return month;
   }
 
-  function groupNotes(list: Note[], searching: boolean): Group[] {
-    if (searching) return [{ label: '', notes: list }];
-    const groups: Group[] = [];
+  const searchingText = $derived($searchQuery.trim().length > 0);
+  const rowHeight = $derived(($display.density === 'compact' ? 46 : 56) + (searchingText ? 18 : 0) + ($currentView.kind === 'inbox' ? 38 : 0));
+
+  const rows = $derived.by(() => {
+    const out: Row[] = [];
     const now = new Date();
-    for (const note of list) {
-      const label = note.isPinned ? 'Épinglées' : periodLabel(note.updatedAt, now);
-      const last = groups[groups.length - 1];
-      if (last && last.label === label) last.notes.push(note);
-      else groups.push({ label, notes: [note] });
+    let last = '';
+    for (const [rank, note] of $filteredNotes.entries()) {
+      const label = searchingText ? '' : note.isPinned ? 'Favoris' : periodLabel(note.updatedAt, now);
+      // Dans « Favoris », l'intertitre redirait le titre.
+      if (label !== last && !(note.isPinned && $currentView.kind === 'favorites')) out.push({ key: label, height: out.length ? 40 : 30, label });
+      last = label;
+      out.push({ key: note.id, height: rowHeight, note, rank });
     }
-    return groups;
+    return out;
+  });
+  const tops = $derived(offsets(rows.map((r) => r.height)));
+
+  let scroller = $state<HTMLElement>();
+  let scrollTop = $state(0);
+  let paneHeight = $state(0);
+  const range = $derived(visible(tops, scrollTop, paneHeight));
+
+  function show(i: number): void {
+    if (scroller) scroller.scrollTop = reveal(tops, i, scroller.scrollTop, paneHeight);
+  }
+
+  // La note qu'on vient d'ouvrir ailleurs (recherche, accueil) se voit aussi ici.
+  $effect(() => {
+    const id = $selectedNoteId;
+    if (!id || !paneHeight) return;
+    untrack(() => {
+      const i = rows.findIndex((r) => r.key === id);
+      if (i >= 0) show(i);
+    });
+  });
+
+  /** Flèches : d'une note à l'autre, sans quitter le clavier. */
+  async function onListKey(e: KeyboardEvent): Promise<void> {
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    const from = (e.target as HTMLElement).closest<HTMLElement>('[data-row]');
+    if (!step || !from) return;
+    e.preventDefault();
+    let i = Number(from.dataset.row) + step;
+    while (rows[i] && 'label' in rows[i]) i += step;
+    if (!rows[i]) return;
+    show(i);
+    await tick();
+    scroller?.querySelector<HTMLElement>(`[data-row="${i}"] .item`)?.focus();
   }
 
   /** Dossier ouvert : sa couverture remplace l'en-tête, ses parents le situent. */
@@ -240,17 +277,13 @@
     await tick();
     document.getElementById(SEARCH_INPUT_ID)?.focus();
   }
-
-  const groups = $derived(
-    groupNotes($filteredNotes, $searchQuery.trim().length > 0 || $currentView.kind === 'recent')
-  );
 </script>
 
 <section class="note-list" aria-label="Liste des notes">
   <header>
     {#if parents}<p class="parents">{parents}</p>{/if}
     <div class="head-row">
-      <h2>{#if folderId}<i class="square" data-cover={$covers.get(folderId)}></i>{/if}<span>{$viewTitle}</span></h2>
+      <h2>{#if folderId}<i class="square" data-cover={$covers.get(folderId)}></i>{/if}<span>{$viewTitle}</span> <small>{$filteredNotes.length}</small></h2>
       <button class="icon-btn" aria-pressed={searching} title="Filtrer cette liste" aria-label="Filtrer cette liste" onclick={() => void toggleSearch()}>
         <Icon name="search" />
       </button>
@@ -263,7 +296,6 @@
         <Icon name="chevron-left" />
       </button>
     </div>
-    <p class="list-count">{$filteredNotes.length} note{$filteredNotes.length > 1 ? 's' : ''}</p>
   </header>
 
   {#if searching}
@@ -318,7 +350,8 @@
     </div>
   {/if}
 
-  <div class="list-inner">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="list-inner" bind:this={scroller} bind:clientHeight={paneHeight} onscroll={() => (scrollTop = scroller?.scrollTop ?? 0)} onkeydown={(e) => void onListKey(e)}>
     {#if $hasAnyNote && $searchPending}
       <EmptyState
         icon="search"
@@ -352,78 +385,73 @@
         />
       {/if}
     {:else}
-      {#each groups as group (group.label)}
-        <section class="group">
-          {#if group.label}
-            <h3 class="group-label">{group.label}</h3>
-          {/if}
-          <ul>
-            {#each group.notes as note (note.id)}
-              {@const hit = $remoteSearchHits?.get(note.id) ?? null}
-              <li
-                class="item-row"
-                class:active={$selectedNoteId === note.id}
-                class:picked={$selectedIds.has(note.id)}
-                draggable="true"
-                ondragstart={(e) => onItemDragStart(e, note.id)}
-                ondragend={() => dragging.set(null)}
+      <ul style:height="{tops[rows.length]}px">
+        {#each rows.slice(...range) as row, k (row.key)}
+          {@const i = range[0] + k}
+          {#if 'label' in row}
+            <li class="group-label" style:top="{tops[i]}px" style:height="{row.height}px"><h3>{row.label}</h3></li>
+          {:else}
+            {@const note = row.note}
+            {@const hit = $remoteSearchHits?.get(note.id) ?? null}
+            {@const top = $currentView.kind === 'inbox' ? $inboxSuggestions.get(note.id)?.[0] : undefined}
+            <li
+              class="item-row"
+              class:active={$selectedNoteId === note.id}
+              class:picked={$selectedIds.has(note.id)}
+              style:top="{tops[i]}px"
+              style:height="{row.height}px"
+              data-row={i}
+              aria-posinset={row.rank + 1}
+              aria-setsize={$filteredNotes.length}
+              draggable="true"
+              ondragstart={(e) => onItemDragStart(e, note.id)}
+              ondragend={() => dragging.set(null)}
+            >
+              <button
+                class="item"
+                class:plain={folderId !== null}
+                aria-current={$selectedNoteId === note.id ? 'true' : undefined}
+                aria-pressed={$selectedIds.has(note.id) ? 'true' : undefined}
+                onclick={(e) => onItemClick(e, note.id)}
               >
-                <button
-                  class="item"
-                  aria-current={$selectedNoteId === note.id ? 'true' : undefined}
-                  aria-pressed={$selectedIds.has(note.id) ? 'true' : undefined}
-                  onclick={(e) => onItemClick(e, note.id)}
-                >
-                  <span class="title">{note.title || 'Sans titre'}</span>
+                {#if folderId === null}<span class="square" data-cover={note.folderId ? $covers.get(note.folderId) : undefined}></span>{/if}
+                <span class="title">{note.title || 'Sans titre'}</span>
+                <time datetime={note.updatedAt} title={`Modifiée le ${formatFullDate(note.updatedAt)}`}>{formatShort(note.updatedAt)}</time>
+                <span class="excerpt" class:long={searchingText}>
+                  {#if note.folderId !== folderId}<span class="where">{(note.folderId && folderNames.get(note.folderId)) || 'À classer'}</span>{/if}
                   {#if hit}
-                    <span class="excerpt">
-                      {#if hit.kind === 'attachment'}<span class="pj-badge">PJ</span>{/if}
-                      {#each snippetParts(hit.excerpt) as part}{#if part.hit}<mark>{part.text}</mark
-                          >{:else}{part.text}{/if}{/each}
+                    {#if hit.kind === 'attachment'}<span class="pj-badge">Fichier joint</span>{/if}
+                    {#each snippetParts(hit.excerpt) as part}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
+                  {:else}{excerpt(note.content) || 'Note vide'}{/if}
+                </span>
+              </button>
+              <button
+                class="icon-btn sm pin"
+                class:pinned={note.isPinned}
+                aria-pressed={note.isPinned}
+                title={note.isPinned ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                onclick={() => void togglePin(note.id)}
+              >
+                <Icon name="star" size={14} filled={note.isPinned} />
+              </button>
+              {#if $currentView.kind === 'inbox'}
+                <div class="suggest">
+                  {#if top}
+                    <span class="why" title={[top.tags.length ? `Étiquettes en commun : ${top.tags.join(', ')}` : '', top.terms.length ? `Mots en commun : ${top.terms.join(', ')}` : ''].filter(Boolean).join(' — ') || 'Vocabulaire proche des notes de ce dossier'}>
+                      <span class="square" data-cover={$covers.get(top.folderId)}></span>
+                      <span class="path">{pathLabel(top.path)}</span>
+                      <em class={top.confidence}>{confidenceLabel[top.confidence]}</em>
                     </span>
+                    <button class="btn sm" onclick={() => void acceptSuggestion(note.id, top.folderId)}>Ranger</button>
                   {:else}
-                    <span class="excerpt">{excerpt(note.content, 140) || 'Note vide'}</span>
+                    <span class="why muted">Pas de dossier proche</span>
                   {/if}
-                  <span class="meta">
-                    {#if note.folderId !== folderId}
-                      <span class="where">
-                        <span class="square" data-cover={note.folderId ? $covers.get(note.folderId) : undefined}></span>
-                        <span class="where-name">{(note.folderId && folderNames.get(note.folderId)) || 'À classer'}</span>
-                      </span>
-                    {/if}
-                    <span class="when">{formatRelative(note.updatedAt)}</span>
-                    {#each (note.tags ?? []).slice(0, 2) as tag (tag)}<span class="tag-text">{tag}</span>{/each}
-                  </span>
-                </button>
-                <button
-                  class="icon-btn sm pin"
-                  class:pinned={note.isPinned}
-                  aria-pressed={note.isPinned}
-                  title={note.isPinned ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                  onclick={() => void togglePin(note.id)}
-                >
-                  <Icon name="star" size={14} filled={note.isPinned} />
-                </button>
-                {#if $currentView.kind === 'inbox'}
-                  {@const top = $inboxSuggestions.get(note.id)?.[0]}
-                  <div class="suggest" class:none={!top}>
-                    {#if top}
-                      <span class="why" title={[top.tags.length ? `Étiquettes en commun : ${top.tags.join(', ')}` : '', top.terms.length ? `Mots en commun : ${top.terms.join(', ')}` : ''].filter(Boolean).join(' — ') || 'Vocabulaire proche des notes de ce dossier'}>
-                        <span class="square" data-cover={$covers.get(top.folderId)}></span>
-                        <span class="path">{pathLabel(top.path)}</span>
-                        <em class={top.confidence}>{confidenceLabel[top.confidence]}</em>
-                      </span>
-                      <button class="btn sm" onclick={() => void acceptSuggestion(note.id, top.folderId)}>Ranger</button>
-                    {:else}
-                      <span class="why muted">Pas de proposition : trop peu de texte ou aucun dossier proche.</span>
-                    {/if}
-                  </div>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/each}
+                </div>
+              {/if}
+            </li>
+          {/if}
+        {/each}
+      </ul>
     {/if}
   </div>
 </section>
@@ -463,12 +491,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .parents,
-  .list-count {
+  h2 small {
+    color: var(--text-faint);
+    font-family: var(--font-ui);
+    font-size: var(--t-sm);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+  .parents {
     margin: 0;
     color: var(--text-faint);
     font-size: var(--t-sm);
-    font-variant-numeric: tabular-nums;
   }
 
   .filters {
@@ -542,22 +576,29 @@
     overflow-y: auto;
     padding: 0.25rem 0.5rem 1rem;
   }
-  .group-label {
-    margin: 1rem 0.5rem 0.3rem;
-    color: var(--text-faint);
-    font-size: var(--t-xs);
-    font-weight: 600;
-  }
   ul {
-    display: grid;
-    gap: 1px;
+    position: relative;
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  li {
+    position: absolute;
+    inset-inline: 0;
+  }
+  .group-label {
+    display: flex;
+    align-items: flex-end;
+    padding: 0 0.6rem 0.4rem;
+  }
+  h3 {
+    margin: 0;
+    color: var(--text-faint);
+    font-size: var(--t-xs);
+    font-weight: 600;
+  }
 
   .item-row {
-    position: relative;
     border-radius: var(--radius);
   }
   .item-row:hover {
@@ -571,35 +612,62 @@
     background: var(--accent-soft);
     box-shadow: 0 0 0 1px var(--accent);
   }
+  /* Repère, titre, date : trois colonnes que l'œil descend sans les chercher. */
   .item {
     display: grid;
-    gap: 0.15rem;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 0.65rem;
     width: 100%;
-    padding: var(--item-pad) 0.6rem;
+    padding: var(--item-pad) 0.7rem 0 0.6rem;
     border: none;
     border-radius: var(--radius);
     background: transparent;
     color: inherit;
     font: inherit;
+    line-height: 1.35;
     text-align: left;
     cursor: pointer;
   }
+  .item.plain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .item-row:not(:has(.suggest)) .item {
+    height: 100%;
+    align-content: start;
+  }
   .title {
-    padding-right: 1.4rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 650;
+    font-weight: 600;
+  }
+  time {
+    color: var(--text-faint);
+    font-size: var(--t-xs);
+    font-variant-numeric: tabular-nums;
   }
   .excerpt {
+    grid-column: 2 / -1;
+    overflow: hidden;
+    color: var(--text-faint);
+    font-size: var(--t-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .plain .excerpt {
+    grid-column: 1 / -1;
+  }
+  .excerpt.long {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
-    overflow: hidden;
+    white-space: normal;
+  }
+  .where {
+    margin-right: 0.45rem;
     color: var(--text-soft);
-    font-size: var(--t-sm);
-    line-height: 1.4;
   }
   .excerpt :global(mark) {
     border-radius: 2px;
@@ -614,45 +682,24 @@
     font-size: var(--t-xs);
     font-weight: 600;
   }
-  .meta {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-width: 0;
-    margin-top: 0.15rem;
-    overflow: hidden;
-    color: var(--text-faint);
-    font-size: var(--t-xs);
-  }
-  .where {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-width: 0;
-    color: var(--text-soft);
-  }
-  .where-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .when {
-    flex-shrink: 0;
-  }
+  /* L'étoile prend la place de la date au survol : rien ne s'ajoute au repos. */
   .pin {
     position: absolute;
-    top: 0.4rem;
-    right: 0.3rem;
+    top: calc(var(--item-pad) - 0.25rem);
+    right: 0.35rem;
     opacity: 0;
-  }
-  .item-row:hover .pin,
-  .pin:focus-visible,
-  .pin.pinned {
-    opacity: 1;
   }
   .pin.pinned {
     background: transparent;
     color: var(--warning);
+  }
+  .item-row:hover .pin,
+  .pin:focus-visible {
+    opacity: 1;
+  }
+  .item-row:hover time,
+  .item-row:has(.pin:focus-visible) time {
+    visibility: hidden;
   }
 
   .selbar {
@@ -687,7 +734,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0 0.5rem 0.6rem 0.6rem;
+    height: 38px;
+    padding: 0 0.6rem 0.4rem calc(0.6rem + 10px + 0.65rem);
     font-size: var(--t-sm);
   }
   .why {

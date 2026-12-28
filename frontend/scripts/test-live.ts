@@ -225,7 +225,8 @@ check('numéro de carte libre', nextClozeNumber('{{c1::a}} {{c4::b}}'), 5);
 const TASKS = '- [ ] un\n```\n- [ ] code\n```\n> - [x] deux';
 check('cocher la bonne case dans l’aperçu', [toggleNthTask(TASKS, 0), toggleNthTask(TASKS, 1), toggleNthTask(TASKS, 2)], [TASKS.replace('[ ] un', '[x] un'), TASKS.replace('[x] deux', '[ ] deux'), null]);
 
-check('extrait dans la liste : aucun symbole', excerpt('# Titre\n- **un** {{c1::deux::aide}}\nQ ? :: R\n```\ncode\n```\n| a | b |\n|---|---|\n| *c* | 5 = 5 |'), 'Titre un deux Q ? R a b c 5 = 5');
+check('extrait dans la liste : aucun symbole', excerpt('# Titre\n- **un** {{c1::deux::aide}}\nQ ? :: R\n```\ncode\n```\n| a | b |\n|---|---|\n| *c* | 5 = 5 |'), 'un deux Q ? R a b c 5 = 5');
+check('extrait d’une note qui n’a que des titres', excerpt('# Un\n## **Deux**'), 'Un Deux');
 check('extrait de recherche', snippetParts('le {{c1::«noyau»::aide}} et **ceci** :: cela').map((p) => p.text).join(''), 'le noyau et ceci cela');
 check('nombre de mots', countWords('- [ ] un mot ::  deux\n| a | b |\n---'), 5);
 

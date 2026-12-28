@@ -118,7 +118,6 @@ export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 export type View =
   | { kind: 'all' }
   | { kind: 'favorites' }
-  | { kind: 'recent' }
   | { kind: 'inbox' }
   | { kind: 'folder'; folderId: string }
   | { kind: 'tag'; tag: string };
