@@ -17,6 +17,13 @@ permissions:
   contents: read
 
 jobs:
+  # Mêmes contrôles que sur une pull request : une version ne sort jamais d'un
+  # commit dont les tests ont échoué ou ont été annulés.
+  tests:
+    name: Tests
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ci.yml
+
   linux:
     name: Linux x64 (.deb, .tar.gz)
     runs-on: ubuntu-24.04
@@ -253,7 +260,7 @@ jobs:
 
   publish:
     name: Publier le release (étiquette v*)
-    needs: [linux, windows, darwin, arch]
+    needs: [tests, linux, windows, darwin, arch]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
