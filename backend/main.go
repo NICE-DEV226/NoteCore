@@ -128,6 +128,13 @@ func run() error {
 		// La dernière saisie est écrite avant que la fenêtre disparaisse.
 		OnBeforeClose: api.BeforeClose,
 		OnShutdown:    func(context.Context) { api.Shutdown() },
+		// Deux fenêtres sur la même base garderaient chacune leur copie des
+		// notes et s'écraseraient l'une l'autre : un second lancement
+		// ramène la première au premier plan.
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId:               "com.notecore.app",
+			OnSecondInstanceLaunch: api.ShowWindow,
+		},
 		Linux: &linux.Options{
 			Icon:        appIcon,
 			ProgramName: "notecore",

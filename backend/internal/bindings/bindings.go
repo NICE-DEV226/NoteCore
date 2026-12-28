@@ -18,6 +18,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wailsapp/wails/v2/pkg/options"
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
 	"notecore/backend/internal/exporter"
 	"notecore/backend/internal/notes"
 	"notecore/backend/internal/preferences"
@@ -72,6 +75,13 @@ func (n *NoteCore) Startup(ctx context.Context) {
 	// Le miroir Markdown reflete l'état final : une passe au démarrage
 	// rattrape ce qui a changé pendant que l'application était fermée.
 	n.scheduleExportSync()
+}
+
+// ShowWindow ramène la fenêtre au premier plan quand l'utilisateur lance
+// l'application une seconde fois.
+func (n *NoteCore) ShowWindow(options.SecondInstanceData) {
+	wailsruntime.WindowUnminimise(n.callContext())
+	wailsruntime.WindowShow(n.callContext())
 }
 
 // SetStartupReport conserve le chemin de la copie de la base écrite avant
