@@ -558,6 +558,8 @@ export async function renameFolder(id: string, name: string): Promise<boolean> {
 
 /** Supprime un dossier sans rien perdre : notes et sous-dossiers montent d'un niveau. */
 export async function deleteFolder(id: string): Promise<boolean> {
+  // Un rangement dans ce dossier peut encore attendre d'être écrit.
+  await flushSave();
   folderError.set(null);
   try {
     const parent = get(folders).find((f) => f.id === id)?.parentId ?? null;
