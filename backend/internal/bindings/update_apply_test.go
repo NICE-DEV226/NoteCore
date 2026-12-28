@@ -5,13 +5,18 @@ import (
 	"testing"
 )
 
+func appendAsset(rel ghRelease, name, url string) ghRelease {
+	rel.Assets = append(rel.Assets, struct {
+		Name               string `json:"name"`
+		BrowserDownloadURL string `json:"browser_download_url"`
+	}{Name: name, BrowserDownloadURL: url})
+	return rel
+}
+
 func releaseWithAssets(names ...string) ghRelease {
-	var rel ghRelease
+	rel := ghRelease{TagName: "v0.6.0"}
 	for _, n := range names {
-		rel.Assets = append(rel.Assets, struct {
-			Name               string `json:"name"`
-			BrowserDownloadURL string `json:"browser_download_url"`
-		}{Name: n, BrowserDownloadURL: "https://example.test/" + n})
+		rel = appendAsset(rel, n, "https://example.test/"+n)
 	}
 	return rel
 }

@@ -2,8 +2,12 @@ package bindings
 
 import (
 	"bytes"
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -40,5 +44,41 @@ func TestVerifySignature(t *testing.T) {
 		if verifySignature(c.key, c.sums, c.armored) == nil {
 			t.Errorf("%s : acceptée", c.name)
 		}
+	}
+}
+
+func TestSignedChecksum(t *testing.T) {
+	server := httptest.NewServer(http.FileServer(http.Dir("testdata")))
+	defer server.Close()
+	key, err := os.ReadFile("testdata/test_key.pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := releaseKey
+	defer func() { releaseKey = previous }()
+	releaseKey = string(key)
+
+	const asset = "notecore-v0.8.0-linux-x64.tar.gz"
+	release := func(files map[string]string) ghRelease {
+		var rel ghRelease
+		for name, file := range files {
+			rel = appendAsset(rel, name, server.URL+"/"+file)
+		}
+		return rel
+	}
+	signed := release(map[string]string{"SHA256SUMS": "SHA256SUMS", "SHA256SUMS.sig": "SHA256SUMS.sig"})
+	if got, err := signedChecksum(context.Background(), signed, asset); err != nil || got != "aaa111" {
+		t.Fatalf("version signée : %q, %v", got, err)
+	}
+	if _, err := signedChecksum(context.Background(), signed, "autre.zip"); err == nil {
+		t.Error("artefact absent des empreintes signées : accepté")
+	}
+	unsigned := release(map[string]string{"SHA256SUMS": "SHA256SUMS"})
+	if _, err := signedChecksum(context.Background(), unsigned, asset); err == nil || !strings.Contains(err.Error(), "SHA256SUMS.sig") {
+		t.Errorf("version non signée : %v", err)
+	}
+	forged := release(map[string]string{"SHA256SUMS": "SHA256SUMS", "SHA256SUMS.sig": "autre_cle.sig"})
+	if _, err := signedChecksum(context.Background(), forged, asset); err == nil {
+		t.Error("signature d'une autre clé : acceptée")
 	}
 }

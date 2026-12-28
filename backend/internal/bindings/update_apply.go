@@ -22,9 +22,10 @@ import (
 // Mise à jour dans l'application : là où CheckForUpdate se contente de
 // prévenir, ApplyUpdate enchaîne tout — release GitHub, choix de
 // l'artefact adapté à la plateforme et au mode d'installation,
-// téléchargement, vérification SHA256 (SHA256SUMS de la release),
-// installation puis relance. Chaque étape échoue proprement : une
-// connexion coupée ou un paquet corrompu n'installe jamais rien.
+// vérification de la signature des empreintes, téléchargement,
+// vérification SHA256, installation puis relance. Chaque étape échoue
+// proprement : une connexion coupée, un paquet corrompu ou une version
+// non signée n'installe jamais rien.
 //
 // Méthodes d'installation détectées :
 //   - local   : ~/.local (install.sh utilisateur) → extraction directe
@@ -86,6 +87,13 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 		return UpdateResult{}, err
 	}
 
+	// La signature d'abord : rien n'est téléchargé d'une version que le
+	// mainteneur n'a pas signée.
+	expected, err := signedChecksum(ctx, rel, plan.assetName)
+	if err != nil {
+		return UpdateResult{}, fmt.Errorf("%w. Vous pouvez installer la version depuis %s", err, rel.HTMLURL)
+	}
+
 	// Téléchargement dans un dossier temporaire : pour pacman/dpkg le
 	// paquet doit survivre à l'invite d'authentification pkexec, /tmp
 	// convient (nettoyé au prochain démarrage du système).
@@ -105,9 +113,8 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 		return UpdateResult{}, fmt.Errorf("téléchargement : %w", err)
 	}
 
-	// Empreinte croisée avec le SHA256SUMS publié : un binaire altéré
-	// ou tronqué ne passe jamais à l'installation.
-	if err := n.verifyChecksum(ctx, rel, plan.assetName, pkgPath); err != nil {
+	// Un binaire altéré ou tronqué ne passe jamais à l'installation.
+	if err := checkFileSHA256(pkgPath, expected); err != nil {
 		return UpdateResult{}, err
 	}
 
@@ -296,40 +303,52 @@ func downloadFile(ctx context.Context, url, dest string, onProgress func(int)) e
 	return out.Close()
 }
 
-// verifyChecksum contrôle le fichier téléchargé contre le SHA256SUMS
-// de la release. L'asset doit y figurer : une release sans empreintes
-// ne peut pas être vérifiée et n'est donc pas installée.
-func (n *NoteCore) verifyChecksum(ctx context.Context, rel ghRelease, assetName, path string) error {
-	var sumsURL string
-	for _, a := range rel.Assets {
-		if a.Name == "SHA256SUMS" {
-			sumsURL = a.BrowserDownloadURL
-			break
-		}
-	}
-	if sumsURL == "" {
-		return fmt.Errorf("la release ne publie pas de SHA256SUMS : installation refusée")
-	}
-
-	tmp, err := os.CreateTemp("", "notecore-sums-")
+// signedChecksum renvoie l'empreinte attendue d'un artefact, lue dans un
+// SHA256SUMS dont la signature est valide.
+func signedChecksum(ctx context.Context, rel ghRelease, assetName string) (string, error) {
+	sums, err := fetchSmallAsset(ctx, rel, "SHA256SUMS")
 	if err != nil {
-		return err
+		return "", err
 	}
-	defer os.Remove(tmp.Name())
-	tmp.Close()
-
-	if err := downloadFile(ctx, sumsURL, tmp.Name(), func(int) {}); err != nil {
-		return fmt.Errorf("empreintes : %w", err)
-	}
-	data, err := os.ReadFile(tmp.Name())
+	signature, err := fetchSmallAsset(ctx, rel, "SHA256SUMS.sig")
 	if err != nil {
-		return err
+		return "", err
 	}
-	expected, ok := sha256ForAsset(string(data), assetName)
+	if err := verifySignature(releaseKey, sums, signature); err != nil {
+		return "", err
+	}
+	expected, ok := sha256ForAsset(string(sums), assetName)
 	if !ok {
-		return fmt.Errorf("aucune empreinte pour %s dans SHA256SUMS", assetName)
+		return "", fmt.Errorf("aucune empreinte pour %s dans SHA256SUMS", assetName)
 	}
+	return expected, nil
+}
 
+// fetchSmallAsset lit en mémoire un petit fichier texte de la release.
+func fetchSmallAsset(ctx context.Context, rel ghRelease, name string) ([]byte, error) {
+	for _, a := range rel.Assets {
+		if a.Name != name {
+			continue
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.BrowserDownloadURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("User-Agent", "NoteCore")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("lecture de %s : %w", name, err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("lecture de %s : HTTP %d", name, resp.StatusCode)
+		}
+		return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	}
+	return nil, fmt.Errorf("la version ne publie pas %s : installation refusée", name)
+}
+
+func checkFileSHA256(path, expected string) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -340,7 +359,7 @@ func (n *NoteCore) verifyChecksum(ctx context.Context, rel ghRelease, assetName,
 		return err
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); !strings.EqualFold(got, expected) {
-		return fmt.Errorf("empreinte SHA256 invalide pour %s", assetName)
+		return fmt.Errorf("empreinte SHA256 invalide pour %s", filepath.Base(path))
 	}
 	return nil
 }
