@@ -3,7 +3,7 @@
 ## Prérequis
 
 - **Go 1.27+** (`go version`, aligné sur `backend/go.mod`)
-- **Node 20+ et npm** (frontend)
+- **Node 22.6+ et npm** (frontend ; `npm test` exécute du TypeScript directement)
 - **CLI Wails v2.16.0** — version épinglée, identique à celle de la CI :
   ```
   go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
