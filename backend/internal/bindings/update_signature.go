@@ -8,9 +8,9 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/pem"
-	"errors"
-	"fmt"
 	"strings"
+
+	"notecore/backend/internal/lang"
 )
 
 // Signature des versions publiées. L'empreinte SHA-256 vient de la même
@@ -32,9 +32,9 @@ const signatureNamespace = "notecore-release"
 
 // errUntrusted : la version publiée n'est pas signée par le mainteneur.
 var (
-	errUntrusted    = errors.New("n'installez pas cette version, même à la main")
-	errBadSignature = fmt.Errorf("la signature de la version n'est pas valable : %w", errUntrusted)
-	errUnsigned     = fmt.Errorf("la version publiée n'est pas signée : %w", errUntrusted)
+	errUntrusted    = lang.New("do not install this version, even by hand")
+	errBadSignature = lang.Errorf("the signature of this version is not valid: %w", errUntrusted)
+	errUnsigned     = lang.Errorf("the published version is not signed: %w", errUntrusted)
 )
 
 // verifySignature contrôle que `armored` signe `message` avec la clé
@@ -42,15 +42,15 @@ var (
 func verifySignature(publicKey string, message, armored []byte) error {
 	fields := strings.Fields(publicKey)
 	if len(fields) < 2 || fields[0] != "ssh-ed25519" {
-		return errors.New("clé de signature absente de cette version de NoteCore")
+		return lang.New("this version of NoteCore has no signing key")
 	}
 	trusted, err := base64.StdEncoding.DecodeString(fields[1])
 	if err != nil {
-		return errors.New("clé de signature illisible")
+		return lang.New("unreadable signing key")
 	}
 	keyFields, ok := sshStrings(trusted, 2)
 	if !ok || len(keyFields[1]) != ed25519.PublicKeySize {
-		return errors.New("clé de signature illisible")
+		return lang.New("unreadable signing key")
 	}
 
 	block, _ := pem.Decode(armored)

@@ -19,6 +19,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/storage"
 )
 
@@ -48,7 +49,7 @@ const (
 func maxDatabaseBytes(path string) (int64, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return 0, fmt.Errorf("taille de la sauvegarde : %w", err)
+		return 0, lang.Errorf("size of the backup: %w", err)
 	}
 	return max(trustedDatabaseBytes, info.Size()*maxCompressionRatio), nil
 }
@@ -107,11 +108,11 @@ type BackupManifest struct {
 // colonnes). Une version courante <= 0 désactive ce contrôle.
 func CheckRestorable(manifest *BackupManifest, currentSchemaVersion int) error {
 	if manifest == nil {
-		return fmt.Errorf("sauvegarde non validée")
+		return lang.Errorf("backup not validated")
 	}
 	if currentSchemaVersion > 0 && manifest.SchemaVersion > currentSchemaVersion {
-		return fmt.Errorf(
-			"sauvegarde issue d'une version plus récente (schéma %d > %d) : mettez NoteCore à jour avant de restaurer",
+		return lang.Errorf(
+			"this backup comes from a newer version (schema %d > %d): update NoteCore before restoring",
 			manifest.SchemaVersion, currentSchemaVersion,
 		)
 	}
@@ -146,7 +147,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 		return err
 	}
 	if _, err := db.Exec(`ATTACH DATABASE ? AS restore_source`, tmpDB); err != nil {
-		return fmt.Errorf("préparation de la restauration : %w", err)
+		return lang.Errorf("preparing the restore: %w", err)
 	}
 	defer db.Exec(`DETACH DATABASE restore_source`)
 
@@ -162,7 +163,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 	if err := db.QueryRow(
 		`SELECT COUNT(*) FROM pragma_table_info('folders', 'restore_source') WHERE name = 'parent_id'`,
 	).Scan(&parentCols); err != nil {
-		return fmt.Errorf("inspection du schéma sauvegardé : %w", err)
+		return lang.Errorf("inspecting the saved schema: %w", err)
 	}
 	hasParent := parentCols > 0
 	// Couleur des matières (schéma 8).
@@ -170,7 +171,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 	if err := db.QueryRow(
 		`SELECT COUNT(*) FROM pragma_table_info('folders', 'restore_source') WHERE name = 'color'`,
 	).Scan(&colorCols); err != nil {
-		return fmt.Errorf("inspection du schéma sauvegardé : %w", err)
+		return lang.Errorf("inspecting the saved schema: %w", err)
 	}
 	// Corbeille (schéma 5) : une sauvegarde plus ancienne n'a pas la colonne ;
 	// ses notes restaurées sont toutes actives, ce qui est le bon défaut.
@@ -178,7 +179,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 	if err := db.QueryRow(
 		`SELECT COUNT(*) FROM pragma_table_info('notes', 'restore_source') WHERE name = 'deleted_at'`,
 	).Scan(&deletedCols); err != nil {
-		return fmt.Errorf("inspection du schéma sauvegardé : %w", err)
+		return lang.Errorf("inspecting the saved schema: %w", err)
 	}
 	hasDeletedAt := deletedCols > 0
 	// Même règle pour les cartes de révision (schéma 3, ADR-007).
@@ -206,7 +207,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 
 	tx, err := db.Begin()
 	if err != nil {
-		return fmt.Errorf("début de la restauration : %w", err)
+		return lang.Errorf("beginning the restore: %w", err)
 	}
 	rollback := func(cause error) error {
 		_ = tx.Rollback()
@@ -304,7 +305,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 	)
 	for _, statement := range statements {
 		if _, err := tx.Exec(statement); err != nil {
-			return rollback(fmt.Errorf("restauration : %w", err))
+			return rollback(lang.Errorf("restore: %w", err))
 		}
 	}
 	// Une sauvegarde piégée ou corrompue ne doit pas introduire une arborescence
@@ -317,7 +318,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("validation finale de la restauration : %w", err)
+		return lang.Errorf("final check of the restore: %w", err)
 	}
 	return nil
 }
@@ -329,7 +330,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 func extractDatabase(path string, expectedSize int64) (string, error) {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		return "", fmt.Errorf("ouverture de la sauvegarde : %w", err)
+		return "", lang.Errorf("opening the backup: %w", err)
 	}
 	defer zr.Close()
 	for _, entry := range zr.File {
@@ -341,11 +342,11 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 			return "", err
 		}
 		if entry.UncompressedSize64 > uint64(limit) {
-			return "", fmt.Errorf("base sauvegardée trop volumineuse (%d octets)", entry.UncompressedSize64)
+			return "", lang.Errorf("saved database too large (%d bytes)", entry.UncompressedSize64)
 		}
 		tmp, err := os.CreateTemp("", "notecore-restore-*.db")
 		if err != nil {
-			return "", fmt.Errorf("fichier temporaire de restauration : %w", err)
+			return "", lang.Errorf("temporary file for the restore: %w", err)
 		}
 		reader, err := entry.Open()
 		var written int64
@@ -355,22 +356,22 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 		}
 		switch {
 		case err == nil && written > limit:
-			err = fmt.Errorf("base extraite trop volumineuse (%d octets)", written)
+			err = lang.Errorf("extracted database too large (%d bytes)", written)
 		case err == nil && expectedSize > 0 && written != expectedSize:
-			err = fmt.Errorf("taille extraite divergente : %d octets lus, %d annoncés", written, expectedSize)
+			err = lang.Errorf("extracted size differs: %d bytes read, %d announced", written, expectedSize)
 		}
 		closeErr := tmp.Close()
 		if err != nil {
 			os.Remove(tmp.Name())
-			return "", fmt.Errorf("extraction de la base : %w", err)
+			return "", lang.Errorf("extracting the database: %w", err)
 		}
 		if closeErr != nil {
 			os.Remove(tmp.Name())
-			return "", fmt.Errorf("fermeture de la base temporaire : %w", closeErr)
+			return "", lang.Errorf("closing the temporary database: %w", closeErr)
 		}
 		return tmp.Name(), nil
 	}
-	return "", fmt.Errorf("archive incomplète : la base est absente")
+	return "", lang.Errorf("incomplete archive: the database is missing")
 }
 
 // openReadOnly ouvre un fichier de base sans pouvoir le modifier. Le chemin est
@@ -386,15 +387,15 @@ func openReadOnly(path string) (*sql.DB, error) {
 func checkDatabaseFile(path string, schemaVersion int) error {
 	db, err := openReadOnly(path)
 	if err != nil {
-		return fmt.Errorf("ouverture de la base sauvegardée : %w", err)
+		return lang.Errorf("opening the saved database: %w", err)
 	}
 	defer db.Close()
 	var result string
 	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
-		return fmt.Errorf("vérification de la base sauvegardée : %w", err)
+		return lang.Errorf("checking the saved database: %w", err)
 	}
 	if result != "ok" {
-		return fmt.Errorf("base sauvegardée invalide : %s", result)
+		return lang.Errorf("invalid saved database: %s", result)
 	}
 	for _, table := range requiredTables(schemaVersion) {
 		exists, err := tableExists(db, table)
@@ -402,7 +403,7 @@ func checkDatabaseFile(path string, schemaVersion int) error {
 			return err
 		}
 		if !exists {
-			return fmt.Errorf("sauvegarde incompatible : table « %s » absente", table)
+			return lang.Errorf("incompatible backup: table “%s” is missing", table)
 		}
 	}
 	return nil
@@ -413,12 +414,12 @@ func checkDatabaseFile(path string, schemaVersion int) error {
 func countNotes(path string) (int, error) {
 	db, err := openReadOnly(path)
 	if err != nil {
-		return 0, fmt.Errorf("ouverture de la copie : %w", err)
+		return 0, lang.Errorf("opening the copy: %w", err)
 	}
 	defer db.Close()
 	var count int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM notes`).Scan(&count); err != nil {
-		return 0, fmt.Errorf("comptage des notes : %w", err)
+		return 0, lang.Errorf("counting the notes: %w", err)
 	}
 	return count, nil
 }
@@ -429,7 +430,7 @@ func tableExists(db *sql.DB, name string) (bool, error) {
 		`SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?`, name,
 	).Scan(&found)
 	if err != nil {
-		return false, fmt.Errorf("inspection du schéma sauvegardé : %w", err)
+		return false, lang.Errorf("inspecting the saved schema: %w", err)
 	}
 	return found > 0, nil
 }
@@ -443,7 +444,7 @@ func attachedTableExists(db *sql.DB, schema, name string) (bool, error) {
 		name,
 	).Scan(&found)
 	if err != nil {
-		return false, fmt.Errorf("inspection du schéma sauvegardé : %w", err)
+		return false, lang.Errorf("inspecting the saved schema: %w", err)
 	}
 	return found > 0, nil
 }
@@ -457,12 +458,12 @@ func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 	_ = os.Remove(tmpDB)
 	defer os.Remove(tmpDB)
 	if _, err := db.Exec("VACUUM INTO ?", tmpDB); err != nil {
-		return fmt.Errorf("copie de la base : %w", err)
+		return lang.Errorf("copying the database: %w", err)
 	}
 	// La copie contient toutes les notes : elle ne doit être lisible que
 	// par l'utilisateur, quel que soit l'umask.
 	if err := os.Chmod(tmpDB, 0o600); err != nil {
-		return fmt.Errorf("permissions de la copie : %w", err)
+		return lang.Errorf("permissions of the copy: %w", err)
 	}
 
 	sha, size, err := checksumFile(tmpDB)
@@ -485,7 +486,7 @@ func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 	}
 	manifestRaw, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
-		return fmt.Errorf("manifeste : %w", err)
+		return lang.Errorf("manifest: %w", err)
 	}
 
 	// 2. ZIP -> .tmp dans le MÊME répertoire, puis renommage atomique.
@@ -498,16 +499,16 @@ func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 	// une sauvegarde précédente : « créée » doit vouloir dire « restaurable ».
 	if _, err := ValidateBackup(tmpZip); err != nil {
 		os.Remove(tmpZip)
-		return fmt.Errorf("la sauvegarde relue est inutilisable : %w", err)
+		return lang.Errorf("the backup cannot be used when read back: %w", err)
 	}
 	if err := os.Rename(tmpZip, dest); err != nil {
 		os.Remove(tmpZip)
-		return fmt.Errorf("installation de la sauvegarde : %w", err)
+		return lang.Errorf("installing the backup: %w", err)
 	}
 	// Le fichier renommé remplace un éventuel prédécesseur aux
 	// permissions plus larges.
 	if err := os.Chmod(dest, 0o600); err != nil {
-		return fmt.Errorf("permissions de la sauvegarde : %w", err)
+		return lang.Errorf("permissions of the backup: %w", err)
 	}
 	syncDir(filepath.Dir(dest))
 	return nil
@@ -518,7 +519,7 @@ func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 func writeZip(tmpZip, tmpDB string, manifestRaw []byte) error {
 	out, err := os.OpenFile(tmpZip, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
-		return fmt.Errorf("création du fichier temporaire : %w", err)
+		return lang.Errorf("creating the temporary file: %w", err)
 	}
 
 	zw := zip.NewWriter(out)
@@ -526,40 +527,40 @@ func writeZip(tmpZip, tmpDB string, manifestRaw []byte) error {
 	dbEntry, err := zw.Create("notecore.db")
 	if err != nil {
 		out.Close()
-		return fmt.Errorf("entrée base : %w", err)
+		return lang.Errorf("database entry: %w", err)
 	}
 	src, err := os.Open(tmpDB)
 	if err != nil {
 		out.Close()
-		return fmt.Errorf("lecture de la copie : %w", err)
+		return lang.Errorf("reading the copy: %w", err)
 	}
 	if _, err := io.Copy(dbEntry, src); err != nil {
 		src.Close()
 		out.Close()
-		return fmt.Errorf("copie base : %w", err)
+		return lang.Errorf("database copy: %w", err)
 	}
 	src.Close()
 
 	manifestEntry, err := zw.Create("manifest.json")
 	if err != nil {
 		out.Close()
-		return fmt.Errorf("entrée manifeste : %w", err)
+		return lang.Errorf("manifest entry: %w", err)
 	}
 	if _, err := manifestEntry.Write(manifestRaw); err != nil {
 		out.Close()
-		return fmt.Errorf("écriture manifeste : %w", err)
+		return lang.Errorf("writing the manifest: %w", err)
 	}
 
 	if err := zw.Close(); err != nil {
 		out.Close()
-		return fmt.Errorf("clôture zip : %w", err)
+		return lang.Errorf("closing the zip: %w", err)
 	}
 	if err := out.Sync(); err != nil {
 		out.Close()
-		return fmt.Errorf("synchronisation de la sauvegarde : %w", err)
+		return lang.Errorf("syncing the backup: %w", err)
 	}
 	if err := out.Close(); err != nil {
-		return fmt.Errorf("clôture fichier : %w", err)
+		return lang.Errorf("closing the file: %w", err)
 	}
 	return nil
 }
@@ -580,14 +581,14 @@ func syncDir(dir string) {
 func checksumFile(path string) (string, int64, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return "", 0, fmt.Errorf("lecture : %w", err)
+		return "", 0, lang.Errorf("reading: %w", err)
 	}
 	defer f.Close()
 
 	h := sha256.New()
 	n, err := io.Copy(h, f)
 	if err != nil {
-		return "", 0, fmt.Errorf("hash : %w", err)
+		return "", 0, fmt.Errorf("hash: %w", err)
 	}
 	return hex.EncodeToString(h.Sum(nil)), n, nil
 }
@@ -598,12 +599,12 @@ func checksumFile(path string) (string, int64, error) {
 func ValidateBackup(path string) (*BackupManifest, error) {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		return nil, fmt.Errorf("archive illisible : %w", err)
+		return nil, lang.Errorf("unreadable archive: %w", err)
 	}
 	defer zr.Close()
 
 	if len(zr.File) > maxArchiveEntries {
-		return nil, fmt.Errorf("archive suspecte : %d entrées", len(zr.File))
+		return nil, lang.Errorf("suspicious archive: %d entries", len(zr.File))
 	}
 
 	var dbEntry, manifestEntry *zip.File
@@ -616,47 +617,47 @@ func ValidateBackup(path string) (*BackupManifest, error) {
 		}
 	}
 	if dbEntry == nil {
-		return nil, fmt.Errorf("archive incomplète : la base est absente")
+		return nil, lang.Errorf("incomplete archive: the database is missing")
 	}
 	if manifestEntry == nil {
-		return nil, fmt.Errorf("archive incomplète : le manifeste est absent")
+		return nil, lang.Errorf("incomplete archive: the manifest is missing")
 	}
 	limit, err := maxDatabaseBytes(path)
 	if err != nil {
 		return nil, err
 	}
 	if dbEntry.UncompressedSize64 > uint64(limit) {
-		return nil, fmt.Errorf("sauvegarde trop volumineuse (%d octets)", dbEntry.UncompressedSize64)
+		return nil, lang.Errorf("backup too large (%d bytes)", dbEntry.UncompressedSize64)
 	}
 	if manifestEntry.UncompressedSize64 > uint64(maxManifestBytes) {
-		return nil, fmt.Errorf("manifeste anormalement volumineux")
+		return nil, lang.Errorf("manifest abnormally large")
 	}
 
 	manifestRaw, err := readZipEntry(manifestEntry, maxManifestBytes)
 	if err != nil {
-		return nil, fmt.Errorf("manifeste illisible : %w", err)
+		return nil, lang.Errorf("unreadable manifest: %w", err)
 	}
 	var manifest BackupManifest
 	if err := json.Unmarshal(manifestRaw, &manifest); err != nil {
-		return nil, fmt.Errorf("manifeste invalide : %w", err)
+		return nil, lang.Errorf("invalid manifest: %w", err)
 	}
 	if manifest.Format != FormatBackup {
-		return nil, fmt.Errorf("format inconnu %q (attendu %s)", manifest.Format, FormatBackup)
+		return nil, lang.Errorf("unknown format %q (expected %s)", manifest.Format, FormatBackup)
 	}
 	if manifest.Version <= 0 || manifest.Version > backupFormatVersion {
-		return nil, fmt.Errorf("version de sauvegarde non prise en charge : %d", manifest.Version)
+		return nil, lang.Errorf("unsupported backup version: %d", manifest.Version)
 	}
 	if manifest.SchemaVersion <= 0 {
-		return nil, fmt.Errorf("manifeste invalide : version de schéma absente")
+		return nil, lang.Errorf("invalid manifest: schema version missing")
 	}
 	if manifest.SHA256 == "" {
-		return nil, fmt.Errorf("manifeste invalide : empreinte absente")
+		return nil, lang.Errorf("invalid manifest: checksum missing")
 	}
 	if manifest.Size <= 0 {
-		return nil, fmt.Errorf("manifeste invalide : taille absente")
+		return nil, lang.Errorf("invalid manifest: size missing")
 	}
 	if manifest.Size > limit {
-		return nil, fmt.Errorf("sauvegarde trop volumineuse (%d octets)", manifest.Size)
+		return nil, lang.Errorf("backup too large (%d bytes)", manifest.Size)
 	}
 
 	sha, size, err := checksumZipEntry(dbEntry, limit)
@@ -664,10 +665,10 @@ func ValidateBackup(path string) (*BackupManifest, error) {
 		return nil, err
 	}
 	if size != manifest.Size {
-		return nil, fmt.Errorf("taille divergente : %d octets lus, %d annoncés", size, manifest.Size)
+		return nil, lang.Errorf("size differs: %d bytes read, %d announced", size, manifest.Size)
 	}
 	if manifest.SHA256 != sha {
-		return nil, fmt.Errorf("empreinte divergente : la sauvegarde est corrompue")
+		return nil, lang.Errorf("checksum differs: the backup is corrupted")
 	}
 	return &manifest, nil
 }
@@ -684,7 +685,7 @@ func readZipEntry(entry *zip.File, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("entrée %q trop volumineuse", entry.Name)
+		return nil, lang.Errorf("entry %q too large", entry.Name)
 	}
 	return data, nil
 }
@@ -695,17 +696,17 @@ func readZipEntry(entry *zip.File, limit int64) ([]byte, error) {
 func checksumZipEntry(entry *zip.File, limit int64) (string, int64, error) {
 	rc, err := entry.Open()
 	if err != nil {
-		return "", 0, fmt.Errorf("lecture base : %w", err)
+		return "", 0, lang.Errorf("reading the database: %w", err)
 	}
 	defer rc.Close()
 
 	h := sha256.New()
 	n, err := io.Copy(h, io.LimitReader(rc, limit+1))
 	if err != nil {
-		return "", 0, fmt.Errorf("hash de la base : %w", err)
+		return "", 0, lang.Errorf("hashing the database: %w", err)
 	}
 	if n > limit {
-		return "", 0, fmt.Errorf("base sauvegardée trop volumineuse (%d octets)", n)
+		return "", 0, lang.Errorf("saved database too large (%d bytes)", n)
 	}
 	return hex.EncodeToString(h.Sum(nil)), n, nil
 }
@@ -729,10 +730,10 @@ func checkFolderTree(tx *sql.Tx) error {
 		SELECT COUNT(*) FROM chain WHERE cur = start OR depth > ?`,
 		maxRestoredDepth, maxRestoredDepth).Scan(&bad)
 	if err != nil {
-		return fmt.Errorf("contrôle des dossiers restaurés : %w", err)
+		return lang.Errorf("checking the restored folders: %w", err)
 	}
 	if bad > 0 {
-		return fmt.Errorf("sauvegarde refusée : l'arborescence des dossiers est invalide (boucle ou profondeur excessive)")
+		return lang.Errorf("backup refused: the folder tree is invalid (loop or excessive depth)")
 	}
 	return nil
 }

@@ -8,6 +8,7 @@ import { renderText } from '../markdown.ts';
 import { blocksField, settled } from './core.ts';
 import { addColumn, addRow, dropColumn, dropRow, lineOfRow, readTable, writeRow, writeTable, type Table } from './table.ts';
 import { services } from './widgets.ts';
+import { tr } from '../../i18n.ts';
 
 interface Place {
   row: number;
@@ -68,20 +69,20 @@ export class TableWidget extends WidgetType {
     dom.dataset.shape = `${rows.length}x${align.join()}`;
     const table = document.createElement('table');
     rows.forEach((cells, row) => {
-      const tr = document.createElement('tr');
+      const line = document.createElement('tr');
       cells.forEach((raw, col) => {
         const cell = document.createElement(row === 0 ? 'th' : 'td');
         cell.contentEditable = 'plaintext-only';
         cell.dataset.row = String(row);
         cell.dataset.col = String(col);
         cell.spellcheck = view.contentDOM.spellcheck;
-        cell.setAttribute('aria-label', row === 0 ? `Titre de la colonne ${col + 1}` : `Ligne ${row}, colonne ${col + 1}`);
+        cell.setAttribute('aria-label', row === 0 ? tr('Column {n} heading', { n: col + 1 }) : tr('Row {row}, column {column}', { row, column: col + 1 }));
         const side = align[col];
         if (side.endsWith(':')) cell.style.textAlign = side.startsWith(':') ? 'center' : 'right';
         paint(cell, raw);
-        tr.append(cell);
+        line.append(cell);
       });
-      table.append(tr);
+      table.append(line);
     });
 
     const scroll = document.createElement('div');
@@ -145,10 +146,10 @@ export class TableWidget extends WidgetType {
       });
       bar.append(b);
     };
-    add('+ Ligne', (t, p) => [addRow(t, p.row), { row: p.row + 1, col: 0 }]);
-    add('+ Colonne', (t, p) => [addColumn(t, p.col), { row: 0, col: p.col + 1 }]);
-    add('Supprimer la ligne', (t, p) => [dropRow(t, p.row), { ...p, row: Math.max(0, p.row - 1) }]);
-    add('Supprimer la colonne', (t, p) => [dropColumn(t, p.col), { ...p, col: Math.max(0, p.col - 1) }]);
+    add(tr('+ Row'), (t, p) => [addRow(t, p.row), { row: p.row + 1, col: 0 }]);
+    add(tr('+ Column'), (t, p) => [addColumn(t, p.col), { row: 0, col: p.col + 1 }]);
+    add(tr('Delete the row'), (t, p) => [dropRow(t, p.row), { ...p, row: Math.max(0, p.row - 1) }]);
+    add(tr('Delete the column'), (t, p) => [dropColumn(t, p.col), { ...p, col: Math.max(0, p.col - 1) }]);
     return bar;
   }
 

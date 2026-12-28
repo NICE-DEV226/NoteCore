@@ -2,11 +2,12 @@ package bindings
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"time"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"notecore/backend/internal/lang"
 )
 
 // Export Markdown unidirectionnel : NoteCore reste la source de vérité,
@@ -27,16 +28,16 @@ func (n *NoteCore) MarkdownExportDir() (string, error) {
 // et lance une première synchronisation. "" = annulé.
 func (n *NoteCore) ChooseMarkdownExportDir() (string, error) {
 	dir, err := wailsruntime.OpenDirectoryDialog(n.callContext(), wailsruntime.OpenDialogOptions{
-		Title: "Exporter les notes en Markdown",
+		Title: lang.T("Export notes as Markdown"),
 	})
 	if err != nil {
-		return "", fmt.Errorf("dialog de dossier : %w", err)
+		return "", lang.Errorf("folder dialog: %w", err)
 	}
 	if dir == "" {
 		return "", nil
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", fmt.Errorf("création du dossier : %w", err)
+		return "", lang.Errorf("creating the folder: %w", err)
 	}
 	if err := n.prefs.Set(n.callContext(), markdownExportDirSetting, dir); err != nil {
 		return "", err
@@ -51,7 +52,7 @@ func (n *NoteCore) ChooseMarkdownExportDir() (string, error) {
 func (n *NoteCore) SetMarkdownExportDir(dir string) error {
 	if dir != "" {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("création du dossier : %w", err)
+			return lang.Errorf("creating the folder: %w", err)
 		}
 	}
 	if err := n.prefs.Set(n.callContext(), markdownExportDirSetting, dir); err != nil {

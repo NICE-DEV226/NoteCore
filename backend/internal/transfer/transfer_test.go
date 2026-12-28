@@ -756,7 +756,7 @@ func TestRestoreBackupRefuseUneArborescenceCorrompue(t *testing.T) {
 	// On restaure dans une base saine contenant une note à préserver.
 	db2, svc2 := makeDB(t)
 	keep, _ := svc2.CreateNote(ctx, "à préserver", "")
-	if err := RestoreBackup(db2, schemaVersion, dest); err == nil || !strings.Contains(err.Error(), "arborescence") {
+	if err := RestoreBackup(db2, schemaVersion, dest); err == nil || !strings.Contains(err.Error(), "folder tree") {
 		t.Fatalf("la sauvegarde piégée doit être refusée : %v", err)
 	}
 	if got, err := svc2.GetNote(ctx, keep.ID); err != nil || got.Title != "à préserver" {
@@ -843,7 +843,7 @@ func TestValidateBackupRefuseUneTailleMensongere(t *testing.T) {
 	if err := out.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ValidateBackup(path); err == nil || !strings.Contains(err.Error(), "volumineuse") {
+	if _, err := ValidateBackup(path); err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Fatalf("la bombe zip doit être refusée pour sa taille : %v", err)
 	}
 }

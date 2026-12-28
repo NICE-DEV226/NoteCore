@@ -5,6 +5,7 @@
  */
 
 import type { Folder, Note } from '../api/types';
+import { locale } from '../i18n.ts';
 
 export interface FolderNode {
   folder: Folder;
@@ -18,7 +19,7 @@ export interface FolderNode {
 
 const MAX_DEPTH = 12;
 
-const byName = (a: Folder, b: Folder): number => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
+const byName = (a: Folder, b: Folder): number => a.name.localeCompare(b.name, locale, { sensitivity: 'base' });
 
 /** Construit l'arbre ; un dossier dont le parent est introuvable remonte à la racine. */
 export function buildTree(folders: Folder[], notes: Pick<Note, 'folderId'>[]): FolderNode[] {

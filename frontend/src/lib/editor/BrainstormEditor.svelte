@@ -12,6 +12,7 @@
   import { tick } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import { checkboxState, isOutline, parseOutline, serializeOutline, taskText, type OutlineNode as Node } from './outline';
+  import { tr } from '../i18n.ts';
 
   let {
     content,
@@ -331,22 +332,21 @@
 </script>
 
 {#if !editable}
-<div class="convert" role="group" aria-label="Conversion en plan">
-  <p class="convert-title">Cette note n'est pas un plan</p>
+<div class="convert" role="group" aria-label={tr('Convert to an outline')}>
+  <p class="convert-title">{tr('This note is not an outline')}</p>
   <p>
-    Le mode Brainstorm n'écrit que des puces. La convertir transformerait chaque ligne en puce :
-    titres, tableaux, blocs de code et paragraphes perdraient leur mise en forme.
+    {tr('Brainstorm mode only writes bullets. Converting the note would turn every line into a bullet: headings, tables, code blocks and paragraphs would lose their formatting.')}
   </p>
   <div class="convert-actions">
-    <button class="convert-btn main" onclick={oncancel}>Revenir à l'édition</button>
-    <button class="convert-btn" onclick={convert}>Convertir en plan</button>
+    <button class="convert-btn main" onclick={oncancel}>{tr('Back to editing')}</button>
+    <button class="convert-btn" onclick={convert}>{tr('Convert to an outline')}</button>
   </div>
 </div>
 {:else}
-<div class="outline" role="tree" aria-label="Plan de brainstorm">
+<div class="outline" role="tree" aria-label={tr('Brainstorm outline')}>
   {#if zoomRange}
-    <nav class="crumbs" aria-label="Position dans le plan">
-      <button class="crumb" onclick={() => { zoomId = null; }}>Plan</button>
+    <nav class="crumbs" aria-label={tr('Position in the outline')}>
+      <button class="crumb" onclick={() => { zoomId = null; }}>{tr('Outline')}</button>
       {#each zoomTrail as ancestor (ancestor.id)}
         <Icon name="chevron-right" size={11} />
         <button class="crumb" onclick={() => { zoomId = ancestor.id; }}>{ancestor.text || '…'}</button>
@@ -370,8 +370,8 @@
       {#if children}
         <button
           class="twisty"
-          title={collapsed.has(n.id) ? 'Déplier' : 'Replier'}
-          aria-label={collapsed.has(n.id) ? 'Déplier la branche' : 'Replier la branche'}
+          title={collapsed.has(n.id) ? tr('Expand') : tr('Collapse')}
+          aria-label={collapsed.has(n.id) ? tr('Expand the branch') : tr('Collapse the branch')}
           onclick={() => toggleCollapse(index)}
         >
           <Icon name={collapsed.has(n.id) ? 'chevron-right' : 'chevron-down'} size={12} stroke={2.4} />
@@ -385,7 +385,7 @@
           class:done={state === 'done'}
           role="checkbox"
           aria-checked={state === 'done'}
-          aria-label={state === 'done' ? 'Marquer à faire' : 'Marquer fait'}
+          aria-label={state === 'done' ? tr('Mark as to do') : tr('Mark as done')}
           onclick={() => toggleTask(index)}
         ></button>
       {:else}
@@ -397,10 +397,10 @@
         class:task-text={state !== 'none'}
         class:done={state === 'done'}
         value={taskText(n.text)}
-        placeholder={index === 0 && n.text === '' ? 'Idée principale…' : ''}
+        placeholder={index === 0 && n.text === '' ? tr('Main idea…') : ''}
         spellcheck={spellcheck}
         autocomplete="off"
-        aria-label={`Élément ${index + 1}`}
+        aria-label={tr('Item {n}', { n: index + 1 })}
         oninput={(e) => {
           const v = (e.target as HTMLInputElement).value;
           if (state === 'todo') n.text = `[ ] ${v}`;
@@ -413,8 +413,7 @@
     </div>
   {/each}
   <p class="hint">
-    Entrée : nouvelle puce · Tab : indenter · Maj+Tab : désindenter · Alt+↑/↓ : déplacer ·
-    Ctrl+Maj+→ : zoom sur la branche · Échap : dézoomer · flèches : naviguer
+    {tr('Enter: new bullet · Tab: indent · Shift+Tab: outdent · Alt+↑/↓: move · Ctrl+Shift+→: zoom into the branch · Esc: zoom out · arrows: navigate')}
   </p>
 </div>
 {/if}

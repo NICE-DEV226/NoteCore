@@ -17,6 +17,7 @@ import {
   THEME_SETTING_KEY,
   type ThemePref
 } from './theme';
+import { tr } from '../i18n.ts';
 
 // Amorce synchrone (cache local) : le thème est correct dès le premier
 // rendu, avant même la réponse du backend.
@@ -35,7 +36,7 @@ export function setThemePref(pref: ThemePref): void {
   // Amorce locale immédiate, puis persistance de référence côté backend.
   writeThemePref(pref);
   void api.setSetting(THEME_SETTING_KEY, pref).catch((err) => {
-    console.warn('Enregistrement de la préférence de thème impossible :', err);
+    console.warn(tr('Could not save the theme preference:'), err);
   });
 }
 
@@ -57,7 +58,7 @@ export async function loadPreferences(): Promise<void> {
     // de vérité sans perdre le choix existant (migration douce).
     await api.setSetting(THEME_SETTING_KEY, get(theme).pref);
   } catch (err) {
-    console.warn('Chargement des préférences impossible :', err);
+    console.warn(tr('Could not load the preferences:'), err);
   }
 }
 

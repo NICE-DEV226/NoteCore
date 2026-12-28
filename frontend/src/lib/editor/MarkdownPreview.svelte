@@ -6,6 +6,7 @@
   import { resolveNoteByTitle } from '../wiki';
   import type { Note } from '../api/types';
   import type katex from 'katex';
+  import { tr } from '../i18n.ts';
 
   /** Contenu Markdown brut de la note. */
   let { content = '', onTaskToggle, onWikiLink }: { content?: string; onTaskToggle?: (index: number) => void; onWikiLink?: (noteId: string) => void } = $props();
@@ -92,7 +93,7 @@
   function missingNode(label: string): HTMLElement {
     const span = document.createElement('span');
     span.className = 'md-attachment-missing';
-    span.textContent = `Pièce jointe indisponible : ${label}`;
+    span.textContent = tr('Attachment unavailable: {name}', { name: label });
     return span;
   }
 
@@ -126,7 +127,7 @@
         a.title = note.title;
       } else {
         delete a.dataset.noteId;
-        a.title = 'Aucune note ne porte ce titre';
+        a.title = tr('No note has this title');
       }
     });
 

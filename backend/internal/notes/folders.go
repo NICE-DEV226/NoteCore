@@ -10,10 +10,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
+
+	"notecore/backend/internal/lang"
 )
 
 // MaxFolderDepth borne la profondeur de l'arborescence : au-delà, elle ne se
@@ -25,7 +26,7 @@ func (s *Service) ListFolders(ctx context.Context) ([]Folder, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, parent_id, name, color, created_at, updated_at FROM folders ORDER BY name COLLATE NOCASE`)
 	if err != nil {
-		return nil, fmt.Errorf("lecture des dossiers : %w", err)
+		return nil, lang.Errorf("reading the folders: %w", err)
 	}
 	defer rows.Close()
 
@@ -34,7 +35,7 @@ func (s *Service) ListFolders(ctx context.Context) ([]Folder, error) {
 		var f Folder
 		var parent sql.NullString
 		if err := rows.Scan(&f.ID, &parent, &f.Name, &f.Color, &f.CreatedAt, &f.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan dossier : %w", err)
+			return nil, lang.Errorf("scanning a folder: %w", err)
 		}
 		if parent.Valid {
 			v := parent.String
@@ -51,7 +52,7 @@ func folderParents(ctx context.Context, q interface {
 }) (map[string]string, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, COALESCE(parent_id, '') FROM folders`)
 	if err != nil {
-		return nil, fmt.Errorf("lecture des dossiers : %w", err)
+		return nil, lang.Errorf("reading the folders: %w", err)
 	}
 	defer rows.Close()
 	parents := make(map[string]string)
@@ -110,7 +111,7 @@ func isDescendant(parents map[string]string, candidate, ancestor string) bool {
 }
 
 func uniqueFolderMessage(name string) error {
-	return fmt.Errorf("un dossier « %s » existe déjà à cet endroit (majuscules/minuscules confondues)", name)
+	return lang.Errorf("a folder “%s” already exists here (upper and lower case count as the same)", name)
 }
 
 // CreateFolder crée un dossier à la racine.
@@ -122,7 +123,7 @@ func (s *Service) CreateFolder(ctx context.Context, name string) (Folder, error)
 func (s *Service) CreateFolderIn(ctx context.Context, name, parentID string) (Folder, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return Folder{}, fmt.Errorf("nom de dossier vide")
+		return Folder{}, lang.Errorf("empty folder name")
 	}
 	parentID = strings.TrimSpace(parentID)
 
@@ -132,10 +133,10 @@ func (s *Service) CreateFolderIn(ctx context.Context, name, parentID string) (Fo
 			return Folder{}, err
 		}
 		if _, ok := parents[parentID]; !ok {
-			return Folder{}, fmt.Errorf("dossier parent %q introuvable", parentID)
+			return Folder{}, lang.Errorf("parent folder %q not found", parentID)
 		}
 		if depthOf(parents, parentID) >= MaxFolderDepth {
-			return Folder{}, fmt.Errorf("profondeur maximale atteinte (%d niveaux)", MaxFolderDepth)
+			return Folder{}, lang.Errorf("maximum depth reached (%d levels)", MaxFolderDepth)
 		}
 	}
 
@@ -158,7 +159,7 @@ func (s *Service) CreateFolderIn(ctx context.Context, name, parentID string) (Fo
 		if isUniqueConstraint(err) {
 			return Folder{}, uniqueFolderMessage(name)
 		}
-		return Folder{}, fmt.Errorf("création dossier : %w", err)
+		return Folder{}, lang.Errorf("creating a folder: %w", err)
 	}
 	return f, nil
 }
@@ -172,14 +173,14 @@ func nextColor(ctx context.Context, q interface {
 }) (string, error) {
 	rows, err := q.QueryContext(ctx, `SELECT color FROM folders WHERE parent_id IS NULL`)
 	if err != nil {
-		return "", fmt.Errorf("lecture des couleurs : %w", err)
+		return "", lang.Errorf("reading the colors: %w", err)
 	}
 	defer rows.Close()
 	used := map[string]int{}
 	for rows.Next() {
 		var c string
 		if err := rows.Scan(&c); err != nil {
-			return "", fmt.Errorf("lecture des couleurs : %w", err)
+			return "", lang.Errorf("reading the colors: %w", err)
 		}
 		used[c]++
 	}
@@ -195,14 +196,14 @@ func nextColor(ctx context.Context, q interface {
 // SetFolderColor change la couleur d'un dossier ; "" = celle du parent.
 func (s *Service) SetFolderColor(ctx context.Context, id, color string) error {
 	if color != "" && !slices.Contains(FolderColors, color) {
-		return fmt.Errorf("couleur %q inconnue", color)
+		return lang.Errorf("unknown color %q", color)
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE folders SET color = ? WHERE id = ?`, color, id)
 	if err != nil {
-		return fmt.Errorf("couleur du dossier : %w", err)
+		return lang.Errorf("folder color: %w", err)
 	}
 	if rows, _ := res.RowsAffected(); rows == 0 {
-		return fmt.Errorf("dossier %q introuvable", id)
+		return lang.Errorf("folder %q not found", id)
 	}
 	return nil
 }
@@ -211,7 +212,7 @@ func (s *Service) SetFolderColor(ctx context.Context, id, color string) error {
 func (s *Service) RenameFolder(ctx context.Context, id, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return fmt.Errorf("nom de dossier vide")
+		return lang.Errorf("empty folder name")
 	}
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE folders SET name = ?, updated_at = ? WHERE id = ?`,
@@ -220,10 +221,10 @@ func (s *Service) RenameFolder(ctx context.Context, id, name string) error {
 		if isUniqueConstraint(err) {
 			return uniqueFolderMessage(name)
 		}
-		return fmt.Errorf("renommage dossier : %w", err)
+		return lang.Errorf("renaming the folder: %w", err)
 	}
 	if rows, _ := res.RowsAffected(); rows == 0 {
-		return fmt.Errorf("dossier %q introuvable", id)
+		return lang.Errorf("folder %q not found", id)
 	}
 	return nil
 }
@@ -235,7 +236,7 @@ func (s *Service) MoveFolder(ctx context.Context, id, newParentID string) error 
 	newParentID = strings.TrimSpace(newParentID)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("déplacement de dossier : %w", err)
+		return lang.Errorf("moving the folder: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -244,17 +245,17 @@ func (s *Service) MoveFolder(ctx context.Context, id, newParentID string) error 
 		return err
 	}
 	if _, ok := parents[id]; !ok {
-		return fmt.Errorf("dossier %q introuvable", id)
+		return lang.Errorf("folder %q not found", id)
 	}
 	if newParentID != "" {
 		if _, ok := parents[newParentID]; !ok {
-			return fmt.Errorf("dossier de destination %q introuvable", newParentID)
+			return lang.Errorf("destination folder %q not found", newParentID)
 		}
 		if newParentID == id || isDescendant(parents, newParentID, id) {
-			return errors.New("un dossier ne peut pas être déplacé dans lui-même ni dans l'un de ses sous-dossiers")
+			return lang.New("a folder cannot be moved into itself or one of its subfolders")
 		}
 		if depthOf(parents, newParentID)+subtreeHeight(parents, id) > MaxFolderDepth {
-			return fmt.Errorf("profondeur maximale dépassée (%d niveaux)", MaxFolderDepth)
+			return lang.Errorf("maximum depth exceeded (%d levels)", MaxFolderDepth)
 		}
 	}
 	if parents[id] == newParentID {
@@ -272,7 +273,7 @@ func (s *Service) MoveFolder(ctx context.Context, id, newParentID string) error 
 			_ = tx.QueryRowContext(ctx, `SELECT name FROM folders WHERE id = ?`, id).Scan(&name)
 			return uniqueFolderMessage(name)
 		}
-		return fmt.Errorf("déplacement de dossier : %w", err)
+		return lang.Errorf("moving the folder: %w", err)
 	}
 	return tx.Commit()
 }
@@ -284,17 +285,17 @@ func (s *Service) MoveFolder(ctx context.Context, id, newParentID string) error 
 func (s *Service) DeleteFolder(ctx context.Context, folderID string) ([]Note, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("démarrage suppression dossier : %w", err)
+		return nil, lang.Errorf("starting to delete the folder: %w", err)
 	}
 	defer tx.Rollback()
 
 	var parent sql.NullString
 	err = tx.QueryRowContext(ctx, `SELECT parent_id FROM folders WHERE id = ?`, folderID).Scan(&parent)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("dossier %q introuvable", folderID)
+		return nil, lang.Errorf("folder %q not found", folderID)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("lecture du dossier : %w", err)
+		return nil, lang.Errorf("reading the folder: %w", err)
 	}
 
 	// Inventaire avant suppression (règle : aucune perte silencieuse).
@@ -311,18 +312,18 @@ func (s *Service) DeleteFolder(ctx context.Context, folderID string) ([]Note, er
 	// ferait échouer l'opération : on le dit, plutôt que de renommer en silence.
 	if _, err := tx.ExecContext(ctx, `UPDATE folders SET parent_id = ? WHERE parent_id = ?`, parentArg, folderID); err != nil {
 		if isUniqueConstraint(err) {
-			return nil, errors.New("un sous-dossier porte le même nom qu'un dossier du niveau au-dessus : renommez-l'un des deux avant de supprimer ce dossier")
+			return nil, lang.New("a subfolder has the same name as a folder one level up: rename one of them before deleting this folder")
 		}
-		return nil, fmt.Errorf("remontée des sous-dossiers : %w", err)
+		return nil, lang.Errorf("moving the subfolders up: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE notes SET folder_id = ? WHERE folder_id = ?`, parentArg, folderID); err != nil {
-		return nil, fmt.Errorf("remontée des notes : %w", err)
+		return nil, lang.Errorf("moving the notes up: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM folders WHERE id = ?`, folderID); err != nil {
-		return nil, fmt.Errorf("suppression dossier : %w", err)
+		return nil, lang.Errorf("deleting the folder: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit suppression dossier : %w", err)
+		return nil, lang.Errorf("committing the folder deletion: %w", err)
 	}
 	for i := range moved {
 		if parent.Valid {
@@ -342,13 +343,13 @@ func (s *Service) MoveNotes(ctx context.Context, noteIDs []string, folderID stri
 		return nil
 	}
 	if len(noteIDs) > 5000 {
-		return errors.New("trop de notes à la fois (maximum 5000)")
+		return lang.New("too many notes at once (5000 at most)")
 	}
 	folderID = strings.TrimSpace(folderID)
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("déplacement des notes : %w", err)
+		return lang.Errorf("moving the notes: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -359,17 +360,17 @@ func (s *Service) MoveNotes(ctx context.Context, noteIDs []string, folderID stri
 			return err
 		}
 		if !exists {
-			return fmt.Errorf("dossier %q introuvable", folderID)
+			return lang.Errorf("folder %q not found", folderID)
 		}
 		folderArg = folderID
 	}
 	for _, id := range noteIDs {
 		res, err := tx.ExecContext(ctx, `UPDATE notes SET folder_id = ? WHERE id = ?`, folderArg, id)
 		if err != nil {
-			return fmt.Errorf("déplacement de la note %q : %w", id, err)
+			return lang.Errorf("moving the note %q: %w", id, err)
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("note %q introuvable : rien n'a été déplacé", id)
+			return lang.Errorf("note %q not found: nothing was moved", id)
 		}
 	}
 	return tx.Commit()
@@ -428,9 +429,9 @@ func validateSpecs(specs []FolderSpec) error {
 		name := strings.TrimSpace(sp.Name)
 		switch {
 		case name == "":
-			return errors.New("un dossier du modèle n'a pas de nom")
+			return lang.New("a folder of the template has no name")
 		case len([]rune(name)) > maxFolderName:
-			return fmt.Errorf("le nom « %.30s… » dépasse %d caractères", name, maxFolderName)
+			return lang.Errorf("the name “%.30s…” is longer than %d characters", name, maxFolderName)
 		}
 		if err := validateSpecs(sp.Children); err != nil {
 			return err
@@ -446,19 +447,19 @@ func validateSpecs(specs []FolderSpec) error {
 func (s *Service) CreateFolderTree(ctx context.Context, parentID string, specs []FolderSpec) (TreeResult, error) {
 	var res TreeResult
 	if len(specs) == 0 {
-		return res, errors.New("le modèle est vide")
+		return res, lang.New("the template is empty")
 	}
 	if err := validateSpecs(specs); err != nil {
 		return res, err
 	}
 	if n := countSpecs(specs); n > maxTreeNodes {
-		return res, fmt.Errorf("modèle trop grand (%d dossiers, maximum %d)", n, maxTreeNodes)
+		return res, lang.Errorf("template too large (%d folders, %d at most)", n, maxTreeNodes)
 	}
 	parentID = strings.TrimSpace(parentID)
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return res, fmt.Errorf("création du modèle : %w", err)
+		return res, lang.Errorf("creating the template: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -469,12 +470,12 @@ func (s *Service) CreateFolderTree(ctx context.Context, parentID string, specs [
 	base := 0
 	if parentID != "" {
 		if _, ok := parents[parentID]; !ok {
-			return res, fmt.Errorf("dossier parent %q introuvable", parentID)
+			return res, lang.Errorf("parent folder %q not found", parentID)
 		}
 		base = depthOf(parents, parentID)
 	}
 	if base+specHeight(specs, 1) > MaxFolderDepth {
-		return res, fmt.Errorf("profondeur maximale dépassée (%d niveaux) : choisissez un dossier moins profond", MaxFolderDepth)
+		return res, lang.Errorf("maximum depth exceeded (%d levels): choose a folder higher up", MaxFolderDepth)
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
@@ -503,11 +504,11 @@ func (s *Service) CreateFolderTree(ctx context.Context, parentID string, specs [
 				if _, err := tx.ExecContext(ctx,
 					`INSERT INTO folders (id, parent_id, name, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
 					id, parentArg, name, f.Color, now, now); err != nil {
-					return fmt.Errorf("création du dossier « %s » : %w", name, err)
+					return lang.Errorf("creating the folder “%s”: %w", name, err)
 				}
 				res.Created = append(res.Created, f)
 			default:
-				return fmt.Errorf("lecture des dossiers : %w", err)
+				return lang.Errorf("reading the folders: %w", err)
 			}
 			if top {
 				res.RootIDs = append(res.RootIDs, id)
@@ -522,7 +523,7 @@ func (s *Service) CreateFolderTree(ctx context.Context, parentID string, specs [
 		return TreeResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return TreeResult{}, fmt.Errorf("création du modèle : %w", err)
+		return TreeResult{}, lang.Errorf("creating the template: %w", err)
 	}
 	return res, nil
 }

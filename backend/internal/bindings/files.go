@@ -5,7 +5,6 @@ package bindings
 
 import (
 	"encoding/base64"
-	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 )
 
@@ -32,7 +32,7 @@ type ArchiveListing struct {
 // ListArchive liste une archive .zip jointe, sans rien extraire.
 func (n *NoteCore) ListArchive(id string) (ArchiveListing, error) {
 	if id == "" {
-		return ArchiveListing{}, fmt.Errorf("pièce jointe non identifiée")
+		return ArchiveListing{}, lang.Errorf("attachment not specified")
 	}
 	entries, truncated, err := n.svc.ListArchive(n.callContext(), id)
 	return ArchiveListing{Entries: entries, Truncated: truncated}, err
@@ -48,7 +48,7 @@ const updateTempPrefix = "notecore-update-"
 // notes.IsOpenable) : une pièce jointe est une donnée, jamais un programme.
 func (n *NoteCore) OpenAttachment(id string) error {
 	if id == "" {
-		return fmt.Errorf("pièce jointe non identifiée")
+		return lang.Errorf("attachment not specified")
 	}
 	ctx := n.callContext()
 	data, err := n.svc.GetAttachmentData(ctx, id)
@@ -56,21 +56,21 @@ func (n *NoteCore) OpenAttachment(id string) error {
 		return err
 	}
 	if !notes.IsOpenable(data.Filename) {
-		return fmt.Errorf("pour votre sécurité, NoteCore ne confie « %s » à une autre application que s'il s'agit d'un document, d'une image, d'un son, d'une vidéo ou d'une archive. Lisez-le dans NoteCore si possible, ou utilisez « Enregistrer sous… »", data.Filename)
+		return lang.Errorf("for your safety, NoteCore only hands “%s” to another application if it is a document, an image, a sound, a video or an archive. Read it in NoteCore if you can, or use “Save as…”", data.Filename)
 	}
 	raw, err := base64.StdEncoding.DecodeString(data.DataBase64)
 	if err != nil {
-		return fmt.Errorf("pièce jointe illisible : %w", err)
+		return lang.Errorf("unreadable attachment: %w", err)
 	}
 
 	dir, err := os.MkdirTemp("", tempPrefix+"*")
 	if err != nil {
-		return fmt.Errorf("dossier temporaire : %w", err)
+		return lang.Errorf("temporary folder: %w", err)
 	}
 	path := filepath.Join(dir, filepath.Base(data.Filename))
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		_ = os.RemoveAll(dir)
-		return fmt.Errorf("copie temporaire : %w", err)
+		return lang.Errorf("temporary copy: %w", err)
 	}
 	markFromInternet(path)
 	n.mu.Lock()

@@ -5,13 +5,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/share"
 )
 
@@ -45,17 +45,17 @@ func (n *NoteCore) ShareToFile(opt ShareOptions) (ShareSaved, error) {
 	if err != nil {
 		return ShareSaved{}, err
 	}
-	filter := wailsruntime.FileFilter{DisplayName: "Paquet NoteCore (*.notecore)", Pattern: "*.notecore"}
+	filter := wailsruntime.FileFilter{DisplayName: lang.T("NoteCore package (*.notecore)"), Pattern: "*.notecore"}
 	if opt.Format == string(share.FormatMarkdown) {
-		filter = wailsruntime.FileFilter{DisplayName: "Archive Markdown (*.zip)", Pattern: "*.zip"}
+		filter = wailsruntime.FileFilter{DisplayName: lang.T("Markdown archive (*.zip)"), Pattern: "*.zip"}
 	}
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           "Enregistrer le paquet à partager",
+		Title:           lang.T("Save the package to share"),
 		DefaultFilename: pkg.Filename,
 		Filters:         []wailsruntime.FileFilter{filter},
 	})
 	if err != nil {
-		return ShareSaved{}, fmt.Errorf("dialog d'enregistrement : %w", err)
+		return ShareSaved{}, lang.Errorf("save dialog: %w", err)
 	}
 	if path == "" {
 		return ShareSaved{}, nil
@@ -71,11 +71,11 @@ func (n *NoteCore) ShareToFile(opt ShareOptions) (ShareSaved, error) {
 func writeFileAtomic(path string, data []byte) error {
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("écriture du paquet : %w", err)
+		return lang.Errorf("writing the package: %w", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
-		return fmt.Errorf("installation du paquet : %w", err)
+		return lang.Errorf("installing the package: %w", err)
 	}
 	return nil
 }
@@ -152,27 +152,27 @@ func (n *NoteCore) runImport(data []byte, passphrase, pendingID string) (ImportR
 // Rien n'est jamais écrasé : voir share.Import.
 func (n *NoteCore) ImportFromFile() (ImportResult, error) {
 	path, err := wailsruntime.OpenFileDialog(n.callContext(), wailsruntime.OpenDialogOptions{
-		Title: "Importer des notes",
+		Title: lang.T("Import notes"),
 		Filters: []wailsruntime.FileFilter{
 			{DisplayName: "Notes (*.notecore, *.md, *.zip, *.txt)", Pattern: "*.notecore;*.md;*.markdown;*.zip;*.txt"},
 		},
 	})
 	if err != nil {
-		return ImportResult{}, fmt.Errorf("dialog d'import : %w", err)
+		return ImportResult{}, lang.Errorf("import dialog: %w", err)
 	}
 	if path == "" {
 		return ImportResult{Cancelled: true}, nil
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return ImportResult{}, fmt.Errorf("lecture de %s : %w", filepath.Base(path), err)
+		return ImportResult{}, lang.Errorf("reading %s: %w", filepath.Base(path), err)
 	}
 	if info.Size() > share.MaxPackageBytes {
-		return ImportResult{}, fmt.Errorf("fichier trop volumineux (maximum %d Mio)", share.MaxPackageBytes>>20)
+		return ImportResult{}, lang.Errorf("file too large (%d MiB at most)", share.MaxPackageBytes>>20)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return ImportResult{}, fmt.Errorf("lecture de %s : %w", filepath.Base(path), err)
+		return ImportResult{}, lang.Errorf("reading %s: %w", filepath.Base(path), err)
 	}
 	return n.runImport(data, "", "")
 }
@@ -183,10 +183,10 @@ func (n *NoteCore) ImportFromFile() (ImportResult, error) {
 func (n *NoteCore) ImportMarkdownFolder() (ImportResult, error) {
 	defer n.scheduleExportSync()
 	dir, err := wailsruntime.OpenDirectoryDialog(n.callContext(), wailsruntime.OpenDialogOptions{
-		Title: "Importer un dossier de notes Markdown",
+		Title: lang.T("Import a folder of Markdown notes"),
 	})
 	if err != nil {
-		return ImportResult{}, fmt.Errorf("dialog d'import : %w", err)
+		return ImportResult{}, lang.Errorf("import dialog: %w", err)
 	}
 	if dir == "" {
 		return ImportResult{Cancelled: true}, nil
@@ -213,7 +213,7 @@ func (n *NoteCore) ImportPending(id, passphrase string) (ImportResult, error) {
 	p := n.pending
 	n.mu.Unlock()
 	if p == nil || p.id != id {
-		return ImportResult{}, errors.New("cet import n'est plus en attente : recommencez")
+		return ImportResult{}, lang.New("this import is no longer waiting: start again")
 	}
 	return n.runImport(p.data, passphrase, p.id)
 }

@@ -7,6 +7,7 @@
   import { covers, folderTree, folders } from '../stores/workspace';
   import { folderPicker } from '../stores/ui';
   import { visibleNodes, type FolderNode } from '../utils/folders';
+  import { tr } from '../i18n.ts';
 
   const cfg = $derived($folderPicker);
   const excluded = $derived(new Set(cfg?.exclude ?? []));
@@ -37,7 +38,7 @@
 
 {#if cfg}
   <Dialog title={cfg.title} onclose={close} {onkey} width="26rem">
-    <div class="list" bind:this={listEl} role="listbox" aria-label="Dossiers">
+    <div class="list" bind:this={listEl} role="listbox" aria-label={tr('Folders')}>
       <button class="choice" role="option" data-autofocus aria-selected={cfg.current === null} onclick={() => pick(null)}>
         <i class="square"></i>
         <span>{cfg.rootLabel}</span>
@@ -49,7 +50,7 @@
           role="option"
           aria-selected={cfg.current === node.folder.id}
           disabled={blocked}
-          title={blocked ? 'Un dossier ne peut pas être placé dans lui-même ni dans un de ses sous-dossiers' : undefined}
+          title={blocked ? tr('A folder cannot be placed inside itself or one of its subfolders') : undefined}
           style:padding-left="{0.7 + node.depth * 1.25}rem"
           onclick={() => pick(node)}
         >
@@ -59,7 +60,7 @@
         </button>
       {/each}
       {#if all.length === 0}
-        <p class="hint none">Aucun dossier pour l'instant.</p>
+        <p class="hint none">{tr('No folders yet.')}</p>
       {/if}
     </div>
   </Dialog>

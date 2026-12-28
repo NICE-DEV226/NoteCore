@@ -25,6 +25,7 @@
   } from '../stores/review';
   import { covers, notes, selectNote } from '../stores/workspace';
   import type { ReviewRating } from '../api/types';
+  import { tr, trn } from '../i18n.ts';
 
   /** Le marqueur de trou devient une pastille ; le reste est du Markdown rendu. */
   function html(md: string): string {
@@ -42,10 +43,10 @@
   const track = $derived([...$answers.map((r) => (r === 1 ? 0.7 : 1)), ...Array<null>(remaining).fill(null)]);
 
   const RATINGS: Array<{ value: ReviewRating; label: string; key: string; interval: 'again' | 'hard' | 'good' | 'easy' }> = [
-    { value: 1, label: 'À revoir', key: '1', interval: 'again' },
-    { value: 2, label: 'Difficile', key: '2', interval: 'hard' },
-    { value: 3, label: 'Bien', key: '3', interval: 'good' },
-    { value: 4, label: 'Facile', key: '4', interval: 'easy' }
+    { value: 1, label: tr('Again'), key: '1', interval: 'again' },
+    { value: 2, label: tr('Hard'), key: '2', interval: 'hard' },
+    { value: 3, label: tr('Good'), key: '3', interval: 'good' },
+    { value: 4, label: tr('Easy'), key: '4', interval: 'easy' }
   ];
 
   function openNote(): void {
@@ -76,21 +77,21 @@
   });
 </script>
 
-<div class="session" role="dialog" aria-modal="true" aria-label="Séance de révision" tabindex="-1" {@attach behave}>
+<div class="session" role="dialog" aria-modal="true" aria-label={tr('Review session')} tabindex="-1" {@attach behave}>
   <header>
-    <button class="icon-btn" title="Quitter la séance (Échap)" aria-label="Quitter la séance" onclick={closeReview}>
+    <button class="icon-btn" title={tr('Leave the session (Esc)')} aria-label={tr('Leave the session')} onclick={closeReview}>
       <Icon name="x" size={18} />
     </button>
     <div class="progress" aria-live="polite">
       {#if card}
         <span class="track" style:--n={track.length}><MemorySquares values={track} /></span>
-        <span>{remaining} carte{remaining > 1 ? 's' : ''} à voir</span>
+        <span>{trn(remaining, '{n} card to go', '{n} cards to go')}</span>
       {/if}
     </div>
     <button
       class="icon-btn"
-      title="Annuler la dernière réponse (Z)"
-      aria-label="Annuler la dernière réponse"
+      title={tr('Undo the last answer (Z)')}
+      aria-label={tr('Undo the last answer')}
       disabled={!$undoable || $reviewBusy}
       onclick={() => void undoAnswer()}
     >
@@ -105,9 +106,9 @@
 
     {#if card}
       <article class="card">
-        <button class="source" onclick={openNote} title="Quitter la séance et ouvrir cette note">
+        <button class="source" onclick={openNote} title={tr('Leave the session and open this note')}>
           <i class="square" data-cover={folderId ? $covers.get(folderId) : undefined}></i>
-          <span>{card.noteTitle || 'Sans titre'}</span>
+          <span>{card.noteTitle || tr('Untitled')}</span>
         </button>
         {#if isCloze}
           <div class="text">{@html $revealed ? backHtml : frontHtml}</div>
@@ -122,11 +123,11 @@
 
       {#if !$revealed}
         <button class="btn primary reveal" onclick={reveal}>
-          Afficher la réponse
-          <kbd>Espace</kbd>
+          {tr('Show the answer')}
+          <kbd>{tr('Space')}</kbd>
         </button>
       {:else}
-        <div class="rates" role="group" aria-label="Votre réponse">
+        <div class="rates" role="group" aria-label={tr('Your answer')}>
           {#each RATINGS as r (r.value)}
             <button class="rate" disabled={$reviewBusy} onclick={() => void answerCard(r.value)}>
               <kbd>{r.key}</kbd>

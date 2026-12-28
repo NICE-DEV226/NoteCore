@@ -1,4 +1,5 @@
 import type { NoteCoreApi } from './contract';
+import { tr } from '../i18n.ts';
 import type { Folder, FolderSpec, FolderSuggestion, InboxItem, MasteryRow, Note, NotePatch, ReviewCard, SearchHit } from './types';
 
 /**
@@ -82,58 +83,54 @@ function makeNote(
 }
 
 function buildSeed(): { notes: Note[]; folders: Folder[] } {
-  const cours = { ...makeFolder('Cours', 60 * 24 * 10), color: 'bleu' };
-  const projets = { ...makeFolder('Projets', 60 * 24 * 9), color: 'violet' };
-  const algo = { ...makeFolder('Algorithmique', 60 * 24 * 7), color: 'orange' };
+  const courses = { ...makeFolder('Courses', 60 * 24 * 10), color: 'bleu' };
+  const projects = { ...makeFolder('Projects', 60 * 24 * 9), color: 'violet' };
+  const algorithms = { ...makeFolder('Algorithms', 60 * 24 * 7), color: 'orange' };
 
   const notes: Note[] = [
     makeNote(
-      "Systèmes d'exploitation — séance 3",
-      `# Processus et ordonnancement
+      'Operating systems — processes',
+      `## Key ideas
 
-## Notions clés
+A **process** is a running program ==with its own context==.
 
-Un **processus** est un programme en cours d'exécution avec son contexte.
+The usual states:
 
-Liste des états usuels :
+1. Ready
+2. Running
+3. Blocked, waiting for input or output
+4. Terminated
 
-1. Prêt
-2. En cours
-3. Bloqué (attente d'E/S)
-4. Terminé
+## Scheduling
 
-## Ordonnancement
-
-À revoir : la notion de *quantum* et la politique du tourniquet.
+To review: the *quantum*, and how round-robin shares the processor.
 
 \`\`\`c
-// exemple simple de boucle d'ordonnancement (pseudocode)
-while (que_non_vide()) {
-    next = prochain_processus();
-    swap_context(&courant, &next);
+// a simple scheduling loop (pseudocode)
+while (!queue_empty()) {
+    next = next_process();
+    swap_context(&current, &next);
 }
 \`\`\`
 
-> Le cahier des charges demande la conservation fidèle des accents, des listes et des blocs de code.
+> A context switch is pure overhead: the processor does no useful work meanwhile.
 
-Voir aussi [la page du cours](https://example.org/ens/os).`,
-      cours.id,
-      ['os', 'systeme'],
+See also [the course page](https://example.org/os).`,
+      courses.id,
+      ['os', 'systems'],
       95,
       60 * 24 * 8,
       true
     ),
     makeNote(
-      'Bases de données — requêtes SQL utiles',
-      `# SQL — le pense-bête
+      'Databases — useful SQL queries',
+      `## Joins
 
-## Jointures
+- \`INNER JOIN\`: matching rows only
+- \`LEFT JOIN\`: every row of the left table
+- \`CROSS JOIN\`: Cartesian product
 
-- \`INNER JOIN\` : lignes appariées uniquement
-- \`LEFT JOIN\` : toutes les lignes de gauche
-- \`CROSS JOIN\` : produit cartésien
-
-## Exemple
+## Example
 
 \`\`\`sql
 SELECT n.title, f.name
@@ -143,107 +140,97 @@ SELECT n.title, f.name
  ORDER BY n.updated_at DESC;
 \`\`\`
 
-À noter : \`NOT NULL\` et \`UNIQUE\` font partie des contraintes d'intégrité.`,
-      cours.id,
-      ['sql', 'bdd'],
+\`NOT NULL\` and \`UNIQUE\` are integrity constraints.`,
+      courses.id,
+      ['sql', 'databases'],
       40
     ),
     makeNote(
-      'Algorithme — tri rapide',
-      `# Quicksort
+      'Quicksort',
+      `## Principle
 
-## Principe
-
-1. Choisir un pivot.
-2. Partitionner le tableau.
-3. Trier récursivement les deux parties.
+1. Choose a pivot.
+2. Partition the array around it.
+3. Sort both parts recursively.
 
 \`\`\`python
-def tri_rapide(t):
+def quicksort(t):
     if len(t) <= 1:
         return t
     pivot = t[0]
-    petits = [x for x in t[1:] if x <= pivot]
-    grands = [x for x in t[1:] if x > pivot]
-    return tri_rapide(petits) + [pivot] + tri_rapide(grands)
+    small = [x for x in t[1:] if x <= pivot]
+    large = [x for x in t[1:] if x > pivot]
+    return quicksort(small) + [pivot] + quicksort(large)
 \`\`\`
 
-Complexité moyenne ==O(n log n)==, pire cas O(n²).`,
-      algo.id,
-      ['algorithmique', 'python'],
+Average complexity ==O(n log n)==, worst case O(n²).`,
+      algorithms.id,
+      ['algorithms', 'python'],
       60 * 24 * 2
     ),
     makeNote(
-      'Projet NoteCore — journal des décisions',
-      `# Journal du projet
+      'Thesis — decision log',
+      `## Done
 
-## Fait
+- Research question approved.
+- Reading list down to twelve papers.
 
-- Cahier des charges relu et validé.
-- Choix de stockage : SQLite unique source de vérité (ADR-002).
-- Maquette de l'interface en trois zones.
+## To do
 
-## À faire
+- [x] Draft the outline
+- [ ] Contact the second reviewer
+- [ ] Clean the interview data
 
-- [x] Créer les états de l'interface
-- [ ] Brancher les bindings Wails
-- [ ] Ajuster la fenêtre d'autosauvegarde
+## Open question
 
-## Question ouverte
-
-Le calendrier avance-t-il assez vite pour préparer l'export ?`,
-      projets.id,
-      ['gestionprojet'],
+Is one term enough for the interviews?`,
+      projects.id,
+      ['thesis'],
       15,
       60 * 24 * 12,
       true
     ),
     makeNote(
-      'Réseaux — le modèle en couches',
-      `# TCP/IP en résumé
+      'Networks — the layered model',
+      `Each layer only talks to the one below it:
 
-Architecture en couches, à mémoriser par cœur :
+- **Application**: HTTP, SMTP, DNS
+- **Transport**: TCP or UDP
+- **Internet**: IP, routing
+- **Link**: Wi-Fi, Ethernet, cable
 
-- **Application** : HTTP, SMTP, DNS
-- **Transport** : TCP ou UDP
-- **Réseau** : IP, routage
-- **Accès** : Wi-Fi, Ethernet, câble
+A \`MAC\` address belongs to the link layer, an IP address to the one above.
 
-Attention au vocabulaire accentué : liaison de données, contrôle d'erreur,
-adresse physique \`MAC\`.
-
-Voir la [RFC 1122](https://www.rfc-editor.org/rfc/rfc1122).`,
-      cours.id,
-      ['réseaux'],
+See [RFC 1122](https://www.rfc-editor.org/rfc/rfc1122).`,
+      courses.id,
+      ['networks'],
       60 * 24 * 5
     ),
     makeNote(
-      'JavaScript — pièges de `this`',
-      `# \`this\` en JavaScript
+      'JavaScript — how `this` is decided',
+      `From the most common case to the rarest:
 
-Règles de résolution, de la plus courante à la plus rare :
-
-1. Appel de méthode : \`obj.m()\` → \`obj\`
-2. Appel nu : \`f()\` → \`undefined\` en module strict
-3. \`new\` : instance en construction
-4. \`call\`, \`apply\`, \`bind\` : valeur transmise explicitement
+1. Method call: \`obj.m()\` → \`obj\`
+2. Plain call: \`f()\` → \`undefined\` in strict mode
+3. \`new\`: the instance being built
+4. \`call\`, \`apply\`, \`bind\`: the value you pass
 
 \`\`\`js
-const compta = {
+const account = {
   total: 0,
-  ajoute(m) { this.total += m; }
+  add(n) { this.total += n; }
 };
-compta.ajoute(5); // this === compta
+account.add(5); // this === account
 \`\`\`
 
-> Dans une fonction fléchée, \`this\` est capturé dans le contexte englobant.`,
-      projets.id,
+> An arrow function keeps the \`this\` of the code around it.`,
+      projects.id,
       ['javascript'],
       230
     )
   ];
 
-  return { notes, folders: [cours, projets, algo] };
+  return { notes, folders: [courses, projects, algorithms] };
 }
 
 const seed = buildSeed();
@@ -294,7 +281,7 @@ function deriveCards(noteId: string, content: string): void {
 }
 
 const humanizeMs = (ms: number): string =>
-  ms < 3_600_000 ? `${Math.max(1, Math.round(ms / 60_000))} min` : ms < 86_400_000 ? `${Math.round(ms / 3_600_000)} h` : `${Math.round(ms / 86_400_000)} j`;
+  ms < 3_600_000 ? `${Math.max(1, Math.round(ms / 60_000))} min` : ms < 86_400_000 ? `${Math.round(ms / 3_600_000)} h` : `${Math.round(ms / 86_400_000)} d`;
 
 function intervalFor(c: MockCard, rating: 1 | 2 | 3 | 4): number {
   if (rating === 1) return 10 * 60_000;
@@ -324,28 +311,28 @@ function cardView(c: MockCard): ReviewCard {
 
 const eod = () => new Date(new Date().setHours(24, 0, 0, 0)).getTime();
 
-// D'autres matières, pour voir l'accueil d'un étudiant en cours d'année.
+// More subjects, to see the home page of someone in the middle of a year.
 {
   const more: Array<[string, string, string, string[]]> = [
-    ['Anglais', 'jaune', 'Vocabulaire du climat', [
-      'drought :: sécheresse', 'flood :: inondation', 'sea level rise :: montée des eaux', 'greenhouse gas :: gaz à effet de serre',
-      'renewable energy :: énergie renouvelable', 'carbon footprint :: empreinte carbone', 'wildfire :: feu de forêt',
-      'to curb emissions :: freiner les émissions', 'endangered species :: espèce menacée', 'heatwave :: canicule',
-      'to tackle :: s’attaquer à', 'landfill :: décharge', 'sustainable :: durable', 'fossil fuel :: combustible fossile',
-      'to melt :: fondre', 'ice sheet :: calotte glaciaire', 'crop :: culture', 'shortage :: pénurie', 'livestock :: bétail',
-      'to deplete :: épuiser', 'awareness :: prise de conscience', 'policy :: politique publique'
+    ['French', 'jaune', 'Climate vocabulary', [
+      'drought :: la sécheresse', 'flood :: une inondation', 'sea level rise :: la montée des eaux', 'greenhouse gas :: un gaz à effet de serre',
+      'renewable energy :: une énergie renouvelable', 'carbon footprint :: une empreinte carbone', 'wildfire :: un feu de forêt',
+      'to curb emissions :: freiner les émissions', 'endangered species :: une espèce menacée', 'heatwave :: une canicule',
+      'to tackle :: s’attaquer à', 'landfill :: une décharge', 'sustainable :: durable', 'fossil fuel :: un combustible fossile',
+      'to melt :: fondre', 'ice sheet :: une calotte glaciaire', 'crop :: une culture', 'shortage :: une pénurie', 'livestock :: le bétail',
+      'to deplete :: épuiser', 'awareness :: une prise de conscience', 'policy :: une politique publique'
     ]],
-    ['Biologie cellulaire', 'vert', 'La cellule eucaryote', [
-      'Où se fait la respiration cellulaire ? :: La mitochondrie', 'Où se fait la photosynthèse ? :: Le chloroplaste',
-      'Que fait un ribosome ? :: Il assemble les protéines', 'Que contient le noyau ? :: L’ADN',
-      'Rôle de l’appareil de Golgi ? :: Trier et modifier les protéines', 'Rôle du lysosome ? :: Digérer les déchets',
-      'De quoi est faite la membrane ? :: Une bicouche lipidique', 'Phases de la mitose ? :: Prophase, métaphase, anaphase, télophase',
-      'Combien d’ATP pour un glucose ? :: Environ 30', 'Qu’est-ce que l’osmose ? :: Le passage de l’eau à travers la membrane',
-      'Que fait l’ARN messager ? :: Il porte la copie d’un gène', 'Qu’est-ce que l’apoptose ? :: La mort programmée de la cellule'
+    ['Cell biology', 'vert', 'The eukaryotic cell', [
+      'Where does cellular respiration happen? :: In the mitochondria', 'Where does photosynthesis happen? :: In the chloroplast',
+      'What does a ribosome do? :: It assembles proteins', 'What does the nucleus hold? :: DNA',
+      'Role of the Golgi apparatus? :: Sorting and modifying proteins', 'Role of a lysosome? :: Digesting waste',
+      'What is the membrane made of? :: A lipid bilayer', 'Phases of mitosis? :: Prophase, metaphase, anaphase, telophase',
+      'How much ATP from one glucose? :: About 30', 'What is osmosis? :: Water moving across the membrane',
+      'What does messenger RNA do? :: It carries the copy of a gene', 'What is apoptosis? :: Programmed cell death'
     ]],
-    ['Histoire', 'rouge', 'L’Europe de 1815 à 1914', [
-      'Congrès de Vienne ? :: 1815', 'Printemps des peuples ? :: 1848', 'Unité italienne ? :: 1861', 'Unité allemande ? :: 1871',
-      'Conférence de Berlin ? :: 1884-1885', 'Entente cordiale ? :: 1904', 'Attentat de Sarajevo ? :: 28 juin 1914'
+    ['History', 'rouge', 'Europe from 1815 to 1914', [
+      'Congress of Vienna? :: 1815', 'Springtime of nations? :: 1848', 'Italian unification? :: 1861', 'German unification? :: 1871',
+      'Berlin conference? :: 1884–1885', 'Entente Cordiale? :: 1904', 'Assassination in Sarajevo? :: 28 June 1914'
     ]]
   ];
   for (const [name, color, title, lines] of more) {
@@ -355,12 +342,12 @@ const eod = () => new Date(new Date().setHours(24, 0, 0, 0)).getTime();
   }
 }
 
-// Quelques cartes d'exemple, écrites comme le ferait un utilisateur.
+// A few sample cards, written the way a user would.
 {
   const extra: Record<string, string> = {
-    Réseaux: '\n\n## À retenir\n- Le modèle {{c1::OSI}} compte {{c2::7}} couches.\n- Quel protocole de transport est fiable ? :: TCP\n- {{c3::UDP::protocole}} privilégie la rapidité.',
-    exploitation: '\n\n## À retenir\nUn {{c1::processus}} possède son propre {{c2::espace d\'adressage}}.\nQuel appel système crée un processus ? :: fork()',
-    SQL: '\n\nUne jointure {{c1::LEFT JOIN}} conserve toutes les lignes de la table de {{c2::gauche}}.'
+    Networks: '\n\n## To remember\n- The {{c1::OSI}} model has {{c2::7}} layers.\n- Which transport protocol is reliable? :: TCP\n- {{c3::UDP::protocol}} favors speed.',
+    Operating: '\n\n## To remember\nA {{c1::process}} has its own {{c2::address space}}.\nWhich system call creates a process? :: fork()',
+    SQL: '\n\nA {{c1::LEFT JOIN}} keeps every row of the {{c2::left}} table.'
   };
   for (const n of seed.notes) {
     const hit = Object.keys(extra).find((k) => n.title.includes(k));
@@ -378,14 +365,14 @@ const eod = () => new Date(new Date().setHours(24, 0, 0, 0)).getTime();
 
 // Fichiers joints d'exemple (lecture, vue « Fichiers »).
 {
-  const reseaux = seed.notes.find((n) => n.title.includes('Réseaux'));
-  const os = seed.notes.find((n) => n.title.includes('exploitation'));
+  const reseaux = seed.notes.find((n) => n.title.includes('Networks'));
+  const os = seed.notes.find((n) => n.title.includes('Operating'));
   const demo: Array<[string | undefined, string, string, string]> = [
-    [reseaux?.id, 'cours-reseaux.pdf', 'application/pdf', 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUiA1IDAgUl0gL0NvdW50IDIgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MjAgNTk1XSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNyAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAxMzUgPj4Kc3RyZWFtCkJUIC9GMSAyNCBUZiA0MCA1MjAgVGQgKE5vdGVDb3JlIC0gZXhlbXBsZSBkZSBQREYpIFRqIEVUIEJUIC9GMSAxMyBUZiA0MCA0ODAgVGQgKEx1IGRhbnMgbGEgdmlzaW9ubmV1c2UsIHNhbnMgbW9kdWxlIGR1IHN5c3RlbWUuKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MjAgNTk1XSAvQ29udGVudHMgNiAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNyAwIFIgPj4gPj4gPj4KZW5kb2JqCjYgMCBvYmoKPDwgL0xlbmd0aCAxMDcgPj4Kc3RyZWFtCkJUIC9GMSAyNCBUZiA0MCA1MjAgVGQgKFBhZ2UgMikgVGogRVQgQlQgL0YxIDEzIFRmIDQwIDQ4MCBUZCAoTGVzIHBhZ2VzIHNvbnQgZGVzc2luZWVzIGEgbGEgZGVtYW5kZS4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA4CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMjEgMDAwMDAgbiAKMDAwMDAwMDI0NyAwMDAwMCBuIAowMDAwMDAwNDMzIDAwMDAwIG4gCjAwMDAwMDA1NTkgMDAwMDAgbiAKMDAwMDAwMDcxNyAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDggL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjc4NwolJUVPRgo='],
-    [reseaux?.id, 'modele-en-couches.svg', 'image/svg+xml', 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0ODAiIGhlaWdodD0iMzAwIj48cmVjdCB3aWR0aD0iNDgwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2UwZTdmZiIvPjxjaXJjbGUgY3g9IjE1MCIgY3k9IjE1MCIgcj0iODAiIGZpbGw9IiM2MzY2ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjkwIiB3aWR0aD0iMTUwIiBoZWlnaHQ9IjEyMCIgcng9IjE0IiBmaWxsPSIjYTViNGZjIi8+PHRleHQgeD0iMjQwIiB5PSIyNzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIyIiBmaWxsPSIjMzEyZTgxIj5Nb2RlbGUgZW4gY291Y2hlczwvdGV4dD48L3N2Zz4='],
-    [reseaux?.id, 'protocoles.csv', 'text/csv', 'Q291Y2hlO1Byb3RvY29sZTtQb3J0CkFwcGxpY2F0aW9uO0hUVFA7ODAKQXBwbGljYXRpb247SFRUUFM7NDQzClRyYW5zcG9ydDtUQ1A7LQpUcmFuc3BvcnQ7VURQOy0KUmVzZWF1O0lQOy0K'],
-    [os?.id, 'journal.txt', 'text/plain', 'IyBKb3VybmFsIGRlIGJvcmQKCjIwMjYtMTAtMTggIG1pZ3JhdGlvbiBkdSBzY2hlbWEgdjMKMjAyNi0xMC0xOSAgdGVzdHMgZHUgbW90ZXVyIEZTUlMKMjAyNi0xMC0yMCAgcGFydGFnZSBob3JzIGNvbm5leGlvbgo='],
-    [os?.id, 'tp-processus.zip', 'application/zip', 'UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==']
+    [reseaux?.id, 'networks-lecture.pdf', 'application/pdf', 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUiA1IDAgUl0gL0NvdW50IDIgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MjAgNTk1XSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNyAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAxMzUgPj4Kc3RyZWFtCkJUIC9GMSAyNCBUZiA0MCA1MjAgVGQgKE5ldHdvcmtzIC0gbGVjdHVyZSBub3RlcyApIFRqIEVUIEJUIC9GMSAxMyBUZiA0MCA0ODAgVGQgKFJlYWQgaW5zaWRlIE5vdGVDb3JlLCB3aXRoIG5vIHN5c3RlbSBwbHVnLWluLiAgKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MjAgNTk1XSAvQ29udGVudHMgNiAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNyAwIFIgPj4gPj4gPj4KZW5kb2JqCjYgMCBvYmoKPDwgL0xlbmd0aCAxMDcgPj4Kc3RyZWFtCkJUIC9GMSAyNCBUZiA0MCA1MjAgVGQgKFBhZ2UgMikgVGogRVQgQlQgL0YxIDEzIFRmIDQwIDQ4MCBUZCAoUGFnZXMgYXJlIGRyYXduIHdoZW4geW91IHJlYWNoIHRoZW0uICApIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA4CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMjEgMDAwMDAgbiAKMDAwMDAwMDI0NyAwMDAwMCBuIAowMDAwMDAwNDMzIDAwMDAwIG4gCjAwMDAwMDA1NTkgMDAwMDAgbiAKMDAwMDAwMDcxNyAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDggL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjc4NwolJUVPRgo='],
+    [reseaux?.id, 'layered-model.svg', 'image/svg+xml', 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0ODAiIGhlaWdodD0iMzAwIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyMCI+PHJlY3Qgd2lkdGg9IjQ4MCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiNmNmY1ZjEiLz48ZyBmaWxsPSIjMWMxYzIwIj48cmVjdCB4PSI5MCIgeT0iNDAiIHdpZHRoPSIzMDAiIGhlaWdodD0iNDYiLz48cmVjdCB4PSI5MCIgeT0iOTYiIHdpZHRoPSIzMDAiIGhlaWdodD0iNDYiLz48cmVjdCB4PSI5MCIgeT0iMjA4IiB3aWR0aD0iMzAwIiBoZWlnaHQ9IjQ2Ii8+PC9nPjxyZWN0IHg9IjkwIiB5PSIxNTIiIHdpZHRoPSIzMDAiIGhlaWdodD0iNDYiIGZpbGw9IiNmNWU2MjUiLz48ZyB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmIj48dGV4dCB4PSIyNDAiIHk9IjcwIj5BcHBsaWNhdGlvbjwvdGV4dD48dGV4dCB4PSIyNDAiIHk9IjEyNiI+VHJhbnNwb3J0PC90ZXh0Pjx0ZXh0IHg9IjI0MCIgeT0iMjM4Ij5MaW5rPC90ZXh0Pjx0ZXh0IHg9IjI0MCIgeT0iMTgyIiBmaWxsPSIjMWMxYzIwIj5JbnRlcm5ldDwvdGV4dD48L2c+PC9zdmc+'],
+    [reseaux?.id, 'protocols.csv', 'text/csv', 'TGF5ZXI7UHJvdG9jb2w7UG9ydApBcHBsaWNhdGlvbjtIVFRQOzgwCkFwcGxpY2F0aW9uO0hUVFBTOzQ0MwpUcmFuc3BvcnQ7VENQOy0KVHJhbnNwb3J0O1VEUDstCkludGVybmV0O0lQOy0K'],
+    [os?.id, 'lab-log.txt', 'text/plain', 'IyBMYWIgbG9nCgoyMDI2LTEwLTE4ICB0d28gcHJvY2Vzc2VzLCBvbmUgcGlwZQoyMDI2LTEwLTE5ICBtZWFzdXJlZCB0aGUgY29udGV4dCBzd2l0Y2gKMjAyNi0xMC0yMCAgd3JvdGUgdGhlIHJlcG9ydAo='],
+    [os?.id, 'processes-lab.zip', 'application/zip', 'UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==']
   ];
   demo.forEach(([noteId, filename, mime, data], i) => {
     if (!noteId) return;
@@ -424,20 +411,20 @@ function mockSuggest(noteId: string, limit: number): FolderSuggestion[] {
 
 // Un peu d'arborescence et quelques notes à classer, pour montrer la boîte « À classer ».
 {
-  const cours = seed.folders.find((f) => f.name === 'Cours');
-  const reseaux = seed.notes.find((n) => n.title.includes('Réseaux'));
-  const os = seed.notes.find((n) => n.title.includes('exploitation'));
+  const cours = seed.folders.find((f) => f.name === 'Courses');
+  const reseaux = seed.notes.find((n) => n.title.includes('Networks'));
+  const os = seed.notes.find((n) => n.title.includes('Operating'));
   if (cours) {
-    const td = { ...makeFolder('TD', 60 * 24 * 5), parentId: cours.id };
-    const tp = { ...makeFolder('TP', 60 * 24 * 5), parentId: cours.id };
+    const td = { ...makeFolder('Tutorials', 60 * 24 * 5), parentId: cours.id };
+    const tp = { ...makeFolder('Labs', 60 * 24 * 5), parentId: cours.id };
     seed.folders.push(td, tp);
     if (os) os.folderId = td.id;
   }
   if (reseaux) reseaux.folderId = cours?.id ?? reseaux.folderId;
   seed.notes.push(
-    makeNote('Pare-feu et NAT', "Le NAT traduit les adresses IP privées en adresse publique, le pare-feu filtre les paquets selon le protocole et les ports TCP et UDP. Routage et passerelle.", null, ['réseaux'], 25),
-    makeNote('Ordonnanceur Linux', "L'ordonnanceur du noyau choisit le prochain processus : priorité, quantum, tourniquet, changement de contexte et files d'attente.", null, [], 55),
-    makeNote('Idées de projet', 'Faire une appli de notes hors ligne avec révision espacée.', null, [], 130)
+    makeNote('Firewalls and NAT', 'NAT translates private IP addresses into a public one; a firewall filters packets by protocol and by TCP or UDP port. Routing and gateway.', null, ['networks'], 25),
+    makeNote('The Linux scheduler', 'The kernel scheduler picks the next process: priority, quantum, round-robin, context switch and run queues.', null, [], 55),
+    makeNote('Interview questions', 'How do you keep what you read? What do you do with a note a month later?', null, [], 130)
   );
 }
 
@@ -493,7 +480,7 @@ export const mockApi: NoteCoreApi = {
   async createNote(data) {
     await delay();
     const note = makeNote(
-      data.title?.trim() ? data.title : 'Sans titre',
+      data.title?.trim() ? data.title : tr('Untitled'),
       '',
       data.folderId ?? null,
       [],
@@ -559,7 +546,7 @@ export const mockApi: NoteCoreApi = {
     const clean = name.trim();
     const parent = parentId ?? null;
     if (seed.folders.some((f) => (f.parentId ?? null) === parent && f.name.toLowerCase() === clean.toLowerCase())) {
-      throw new Error(`un dossier « ${clean} » existe déjà à cet endroit (majuscules/minuscules confondues)`);
+      throw new Error(`a folder “${clean}” already exists here (upper and lower case count as the same)`);
     }
     const folder = { ...makeFolder(clean, 0), parentId: parent };
     seed.folders.push(folder);
@@ -594,7 +581,7 @@ export const mockApi: NoteCoreApi = {
     const f = seed.folders.find((x) => x.id === id);
     if (!f) throw new Error('dossier introuvable');
     for (let cur: string | null | undefined = parentId; cur; cur = seed.folders.find((x) => x.id === cur)?.parentId) {
-      if (cur === id) throw new Error("un dossier ne peut pas être déplacé dans lui-même ni dans l'un de ses sous-dossiers");
+      if (cur === id) throw new Error('a folder cannot be moved into itself or one of its subfolders');
     }
     f.parentId = parentId;
   },
@@ -773,7 +760,7 @@ export const mockApi: NoteCoreApi = {
   async readAttachment(id) {
     await delay();
     const att = attachments.find((a) => a.id === id);
-    if (!att) throw new Error('pièce jointe introuvable');
+    if (!att) throw new Error('attachment not found');
     return { mime: att.mime, filename: att.filename, dataBase64: att.dataBase64 };
   },
 
@@ -885,7 +872,7 @@ export const mockApi: NoteCoreApi = {
   },
 
   async openAttachment() {
-    throw new Error("L'ouverture avec le système est disponible dans l'application native.");
+    throw new Error('Opening with the system is available in the application.');
   },
 
   async shareToFile() {
@@ -932,7 +919,7 @@ export const mockApi: NoteCoreApi = {
 
   async applyUpdate() {
     await delay();
-    return { method: 'mock', message: 'Mise à jour simulée (mode navigateur).', restart: false };
+    return { method: 'mock', message: 'Simulated update (browser preview).', restart: false };
   },
 
   onUpdateProgress() {

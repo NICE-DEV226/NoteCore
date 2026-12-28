@@ -10,6 +10,7 @@
  */
 
 import type { FolderSpec } from '../api/types';
+import { tr } from '../i18n.ts';
 
 export interface FolderTemplate {
   id: string;
@@ -20,20 +21,23 @@ export interface FolderTemplate {
   custom?: boolean;
 }
 
+/** Replaced by the typed name. Templates saved in either language keep working. */
+export const NAME_PLACEHOLDER = tr('{name}');
+export const NAME_HOLE = /\{(?:name|nom)\}/g;
+
 export const BUILTIN_TEMPLATES: FolderTemplate[] = [
-  { id: 'seul', label: 'Vide', hint: 'Juste le dossier', text: '{nom}' },
-  { id: 'projet', label: 'Projet', hint: 'Cahier des charges à documentation', text: '{nom}\n  Cahier des charges\n  Conception\n  Développement\n  Documentation\n  Réunions' },
-  { id: 'recherche', label: 'Recherche', hint: 'De la bibliographie à la rédaction', text: '{nom}\n  Bibliographie\n  Hypothèses\n  Méthode\n  Données\n  Résultats\n  Rédaction' },
-  { id: 'equipe', label: 'Équipe', hint: 'Réunions, décisions, procédures', text: '{nom}\n  Réunions\n  Décisions\n  Procédures\n  Documentation' },
-  { id: 'matiere', label: 'Matière', hint: 'Cours, TD, TP, révisions, examens', text: '{nom}\n  Cours\n  TD\n  TP\n  Révisions\n  Examens' },
-  { id: 'matiere-simple', label: 'Matière simple', hint: 'Cours, exercices, révisions', text: '{nom}\n  Cours\n  Exercices\n  Révisions' },
-  { id: 'semestre', label: 'Semestre', hint: 'Plusieurs matières d\'un coup', text: '{nom}\n  Matière 1\n    Cours\n    TD\n  Matière 2\n    Cours\n    TD\n  Matière 3\n    Cours\n    TD' },
-  { id: 'annee', label: 'Année', hint: 'Semestres', text: '{nom}\n  Semestre 1\n  Semestre 2' }
+  { id: 'seul', label: tr('Empty'), hint: tr('Just the folder'), text: NAME_PLACEHOLDER },
+  { id: 'projet', label: tr('Project'), hint: tr('From specification to documentation'), text: tr('{name}\n  Specification\n  Design\n  Development\n  Documentation\n  Meetings') },
+  { id: 'recherche', label: tr('Research'), hint: tr('From bibliography to writing'), text: tr('{name}\n  Bibliography\n  Hypotheses\n  Method\n  Data\n  Results\n  Writing') },
+  { id: 'equipe', label: tr('Team'), hint: tr('Meetings, decisions, procedures'), text: tr('{name}\n  Meetings\n  Decisions\n  Procedures\n  Documentation') },
+  { id: 'matiere', label: tr('Course'), hint: tr('Lectures, tutorials, labs, revision, exams'), text: tr('{name}\n  Lectures\n  Tutorials\n  Labs\n  Revision\n  Exams') },
+  { id: 'matiere-simple', label: tr('Simple course'), hint: tr('Lectures, exercises, revision'), text: tr('{name}\n  Lectures\n  Exercises\n  Revision') },
+  { id: 'semestre', label: tr('Term'), hint: tr('Several courses at once'), text: tr('{name}\n  Course 1\n    Lectures\n    Tutorials\n  Course 2\n    Lectures\n    Tutorials\n  Course 3\n    Lectures\n    Tutorials') },
+  { id: 'annee', label: tr('Year'), hint: tr('Terms'), text: tr('{name}\n  Term 1\n  Term 2') }
 ];
 
 export const MAX_NODES = 200;
 export const MAX_NAME = 100;
-export const NAME_PLACEHOLDER = '{nom}';
 
 export interface ParsedStructure {
   tree: FolderSpec[];
@@ -62,7 +66,7 @@ export function parseStructure(text: string, name: string, maxHeight = 8): Parse
     if (line.trim() === '') return;
     const indent = line.match(/^[ \t]*/)![0].replace(/\t/g, '  ').length;
     if (indent % unit !== 0) {
-      errors.push(`Ligne ${i + 1} : indentation irrégulière (utilisez ${unit} espaces par niveau).`);
+      errors.push(tr('Line {line}: uneven indentation (use {unit} spaces per level).', { line: i + 1, unit }));
       return;
     }
     lines.push({ level: indent / unit, raw: line.trim().replace(BULLET, ''), n: i + 1 });
@@ -73,21 +77,21 @@ export function parseStructure(text: string, name: string, maxHeight = 8): Parse
   let total = 0;
   let height = 0;
   let prev = -1;
-  const needsName = text.includes(NAME_PLACEHOLDER);
-  if (needsName && name.trim() === '') errors.push('Donnez un nom : le modèle en a besoin (à la place de « {nom} »).');
+  const needsName = text.search(NAME_HOLE) >= 0;
+  if (needsName && name.trim() === '') errors.push(tr('Give it a name: the template needs one (in place of “{name}”).'));
 
   for (const l of lines) {
     if (l.level > prev + 1) {
-      errors.push(`Ligne ${l.n} : un niveau ne peut pas dépasser le précédent de plus d'un cran.`);
+      errors.push(tr('Line {line}: a level cannot go more than one step deeper than the previous one.', { line: l.n }));
       continue;
     }
-    const label = l.raw.split(NAME_PLACEHOLDER).join(name.trim()).trim();
+    const label = l.raw.replace(NAME_HOLE, () => name.trim()).trim();
     if (label === '') {
-      errors.push(`Ligne ${l.n} : nom de dossier vide.`);
+      errors.push(tr('Line {line}: empty folder name.', { line: l.n }));
       continue;
     }
     if ([...label].length > MAX_NAME) {
-      errors.push(`Ligne ${l.n} : nom trop long (${MAX_NAME} caractères au plus).`);
+      errors.push(tr('Line {line}: name too long ({max} characters at most).', { line: l.n, max: MAX_NAME }));
       continue;
     }
     const node: FolderSpec = { name: label };
@@ -100,9 +104,9 @@ export function parseStructure(text: string, name: string, maxHeight = 8): Parse
     total += 1;
     height = Math.max(height, l.level + 1);
   }
-  if (lines.length === 0 && errors.length === 0) errors.push('Le modèle est vide.');
-  if (total > MAX_NODES) errors.push(`Trop de dossiers (${total}, ${MAX_NODES} au plus).`);
-  if (height > maxHeight) errors.push(`Trop de niveaux (${height}) : ${maxHeight} au plus à cet endroit.`);
+  if (lines.length === 0 && errors.length === 0) errors.push(tr('The template is empty.'));
+  if (total > MAX_NODES) errors.push(tr('Too many folders ({total}, {max} at most).', { total, max: MAX_NODES }));
+  if (height > maxHeight) errors.push(tr('Too many levels ({levels}): {max} at most here.', { levels: height, max: maxHeight }));
 
   const clean = (nodes: FolderSpec[]): FolderSpec[] =>
     nodes.map((n) => ({ name: n.name, ...(n.children && n.children.length ? { children: clean(n.children) } : {}) }));
@@ -137,7 +141,7 @@ export function decodeCustom(key: string, raw: string): FolderTemplate | null {
   try {
     const v = JSON.parse(raw) as { n?: unknown; t?: unknown };
     if (typeof v.n === 'string' && typeof v.t === 'string' && v.n.trim() && v.t.trim()) {
-      return { id: key, label: v.n, hint: 'Votre modèle', text: v.t, custom: true };
+      return { id: key, label: v.n, hint: tr('Your template'), text: v.t, custom: true };
     }
   } catch {
     /* réglage illisible : ignoré */

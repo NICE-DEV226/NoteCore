@@ -4,9 +4,9 @@ package bindings
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/review"
 )
 
@@ -29,7 +29,7 @@ func (n *NoteCore) ReviewNext() (*review.CardView, error) {
 // ReviewAnswer enregistre une réponse : 1 À revoir, 2 Difficile, 3 Bien, 4 Facile.
 func (n *NoteCore) ReviewAnswer(cardID string, rating int) error {
 	if cardID == "" {
-		return fmt.Errorf("carte non identifiée")
+		return lang.Errorf("card not specified")
 	}
 	return n.rev.Answer(n.callContext(), cardID, rating)
 }
@@ -56,7 +56,7 @@ func (n *NoteCore) ReviewMemory() (review.MemoryMap, error) {
 // NoteCards résume les cartes d'une note.
 func (n *NoteCore) NoteCards(noteID string) (review.NoteSummary, error) {
 	if noteID == "" {
-		return review.NoteSummary{}, fmt.Errorf("note non identifiée")
+		return review.NoteSummary{}, lang.Errorf("note not specified")
 	}
 	return n.rev.NoteSummary(n.callContext(), noteID)
 }
@@ -70,10 +70,10 @@ func (n *NoteCore) ReviewSettings() (review.Settings, error) {
 // jour (0 à 500) et rétention visée (0,70 à 0,99).
 func (n *NoteCore) SetReviewSettings(newPerDay int, retention float64) error {
 	if newPerDay < 0 || newPerDay > 500 {
-		return fmt.Errorf("nouvelles cartes par jour : entre 0 et 500")
+		return lang.Errorf("new cards per day: between 0 and 500")
 	}
 	if retention < 0.7 || retention > 0.99 {
-		return fmt.Errorf("rétention visée : entre 70 %% et 99 %%")
+		return lang.Errorf("target retention: between 70%% and 99%%")
 	}
 	ctx := n.callContext()
 	if err := n.prefs.Set(ctx, "review.newPerDay", strconv.Itoa(newPerDay)); err != nil {

@@ -3,9 +3,10 @@ package notes
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"notecore/backend/internal/lang"
 )
 
 // Index FTS des pièces jointes texte (schéma 7) : le contenu des
@@ -155,7 +156,7 @@ func (s *Service) searchAttachmentText(ctx context.Context, match string) ([]Sea
 		 LIMIT 20`,
 		match)
 	if err != nil {
-		return nil, fmt.Errorf("recherche pièces jointes : %w", err)
+		return nil, lang.Errorf("searching attachments: %w", err)
 	}
 	defer rows.Close()
 
@@ -163,7 +164,7 @@ func (s *Service) searchAttachmentText(ctx context.Context, match string) ([]Sea
 	for rows.Next() {
 		var r SearchResult
 		if err := rows.Scan(&r.NoteID, &r.Title, &r.AttachmentName, &r.Excerpt, &r.UpdatedAt, &r.AttachmentID); err != nil {
-			return nil, fmt.Errorf("scan recherche pièces jointes : %w", err)
+			return nil, lang.Errorf("scanning the attachment search: %w", err)
 		}
 		r.Kind = "attachment"
 		out = append(out, r)

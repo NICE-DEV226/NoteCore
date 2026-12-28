@@ -9,6 +9,7 @@
 import { get, writable } from 'svelte/store';
 import { api } from '../api/client';
 import { fontCss, isFontId } from '../fonts';
+import { tr } from '../i18n.ts';
 
 export type DensityChoice = 'comfortable' | 'compact';
 export type RadiusChoice = 'sharp' | 'soft' | 'round';
@@ -81,51 +82,51 @@ export const LIMITS = {
 
 /** Réglages d'ensemble en un clic. */
 export const PRESETS: Array<{ id: string; label: string; hint: string; prefs: Partial<DisplayPrefs> }> = [
-  { id: 'paper', label: 'Papier', hint: 'Serif, aéré', prefs: DEFAULTS },
+  { id: 'paper', label: tr('Paper'), hint: tr('Serif, airy'), prefs: DEFAULTS },
   {
     id: 'book',
-    label: 'Livre',
-    hint: 'Lecture longue',
+    label: tr('Book'),
+    hint: tr('Long reading'),
     prefs: { editorFont: 'lora', headingFont: 'playfair', fontSize: 18, lineHeight: 1.9, width: 40, titleSize: 24, align: 'left', weight: 400 }
   },
   {
     id: 'code',
-    label: 'Développeur',
-    hint: 'Tout en mono',
+    label: tr('Developer'),
+    hint: tr('All in mono'),
     prefs: { editorFont: 'jetbrains-mono', headingFont: 'ui', codeFont: 'jetbrains-mono', fontSize: 15, lineHeight: 1.65, width: 60, titleSize: 22, letterSpacing: 0 }
   },
   {
     id: 'easy',
-    label: 'Lecture facilitée',
-    hint: 'Lexend, espacé',
+    label: tr('Easier reading'),
+    hint: tr('Lexend, spaced'),
     prefs: { uiFont: 'lexend', editorFont: 'lexend', headingFont: 'lexend', fontSize: 19, lineHeight: 2, letterSpacing: 2, paragraphSpacing: 9, width: 42, weight: 400 }
   },
   {
     id: 'notebook',
-    label: 'Cahier',
-    hint: 'Manuscrit',
+    label: tr('Notebook'),
+    hint: tr('Handwritten'),
     prefs: { editorFont: 'caveat', headingFont: 'caveat', fontSize: 22, lineHeight: 1.6, width: 44, titleSize: 30, weight: 500 }
   },
   {
     id: 'dense',
-    label: 'Dense',
-    hint: 'Beaucoup de texte',
+    label: tr('Dense'),
+    hint: tr('Lots of text'),
     prefs: { editorFont: 'inter', headingFont: 'ui', fontSize: 14, lineHeight: 1.5, width: 72, titleSize: 18, density: 'compact', paragraphSpacing: 4 }
   }
 ];
 
 /** Teintes proposées pour l'accent (en plus du curseur libre). */
 export const ACCENT_SWATCHES: Array<{ label: string; hue: number | null }> = [
-  { label: 'Encre', hue: null },
-  { label: 'Indigo', hue: 275 },
-  { label: 'Bleu', hue: 245 },
-  { label: 'Turquoise', hue: 200 },
-  { label: 'Vert', hue: 155 },
-  { label: 'Citron', hue: 105 },
-  { label: 'Ambre', hue: 65 },
-  { label: 'Corail', hue: 30 },
-  { label: 'Rose', hue: 350 },
-  { label: 'Violet', hue: 315 }
+  { label: tr('Ink'), hue: null },
+  { label: tr('Indigo'), hue: 275 },
+  { label: tr('Blue'), hue: 245 },
+  { label: tr('Turquoise'), hue: 200 },
+  { label: tr('Green'), hue: 155 },
+  { label: tr('Lemon'), hue: 105 },
+  { label: tr('Amber'), hue: 65 },
+  { label: tr('Coral'), hue: 30 },
+  { label: tr('Pink'), hue: 350 },
+  { label: tr('Purple'), hue: 315 }
 ];
 
 /** Clé unique de la table `settings` : un objet JSON (≤ 512 octets). */
@@ -216,7 +217,7 @@ function persist(): void {
   persistTimer = setTimeout(() => {
     persistTimer = null;
     void api.setSetting(DISPLAY_SETTING_KEY, JSON.stringify({ v: PREFS_VERSION, ...get(display) })).catch((err) => {
-      console.warn("Enregistrement de la préférence d'affichage impossible :", err);
+      console.warn(tr('Could not save the display preference:'), err);
     });
   }, 250);
 }
@@ -286,6 +287,6 @@ export async function loadDisplayPrefs(): Promise<void> {
   try {
     applyStoredDisplay(await api.getSettings());
   } catch (err) {
-    console.warn("Chargement des préférences d'affichage impossible :", err);
+    console.warn(tr('Could not load the display preferences:'), err);
   }
 }

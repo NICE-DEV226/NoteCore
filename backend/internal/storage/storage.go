@@ -13,6 +13,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // driver SQLite en Go pur : pas de cgo (ADR-005)
+
+	"notecore/backend/internal/lang"
 )
 
 // Open ouvre la base et applique les migrations (chemin court, sans
@@ -41,11 +43,11 @@ type MigrationReport struct {
 // qu'il s'est passé. C'est l'entrée utilisée par l'application.
 func OpenWithReport(path string) (*sql.DB, MigrationReport, error) {
 	if path == "" {
-		return nil, MigrationReport{}, fmt.Errorf("chemin de base vide")
+		return nil, MigrationReport{}, lang.Errorf("empty database path")
 	}
 	if dir := filepath.Dir(path); dir != "" {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return nil, MigrationReport{}, fmt.Errorf("répertoire de la base : %w", err)
+			return nil, MigrationReport{}, lang.Errorf("database folder: %w", err)
 		}
 	}
 
@@ -65,7 +67,7 @@ func OpenWithReport(path string) (*sql.DB, MigrationReport, error) {
 	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
-		return nil, MigrationReport{}, fmt.Errorf("ouverture : %w", err)
+		return nil, MigrationReport{}, lang.Errorf("opening: %w", err)
 	}
 	db.SetMaxOpenConns(1)
 
@@ -267,11 +269,11 @@ func SchemaVersion(db *sql.DB) (int, error) {
 	if _, err := db.Exec(
 		`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`,
 	); err != nil {
-		return 0, fmt.Errorf("registre des migrations : %w", err)
+		return 0, lang.Errorf("migration register: %w", err)
 	}
 	var v int
 	if err := db.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&v); err != nil {
-		return 0, fmt.Errorf("lecture de version : %w", err)
+		return 0, lang.Errorf("reading the version number: %w", err)
 	}
 	return v, nil
 }
@@ -306,14 +308,14 @@ func migrate(db *sql.DB, path string, preexisting bool) (MigrationReport, error)
 	if _, err := db.Exec(
 		`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`,
 	); err != nil {
-		return report, fmt.Errorf("registre des migrations : %w", err)
+		return report, lang.Errorf("migration register: %w", err)
 	}
 
 	var current int
 	if err := db.QueryRow(
 		`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`,
 	).Scan(&current); err != nil {
-		return report, fmt.Errorf("lecture des versions : %w", err)
+		return report, lang.Errorf("reading the versions: %w", err)
 	}
 
 	pending := 0
@@ -330,7 +332,7 @@ func migrate(db *sql.DB, path string, preexisting bool) (MigrationReport, error)
 		// Une copie impossible n'empêche pas la migration : elle est
 		// signalée, jamais silencieuse, et l'ouverture continue.
 		if copy, err := preMigrationCopy(db, path); err != nil {
-			log.Printf("stockage : copie avant migration impossible : %v", err)
+			log.Printf("storage: copy before migration failed: %v", err)
 		} else {
 			report.SafetyCopy = copy
 		}
@@ -342,11 +344,11 @@ func migrate(db *sql.DB, path string, preexisting bool) (MigrationReport, error)
 		}
 		tx, err := db.Begin()
 		if err != nil {
-			return report, fmt.Errorf("migration %d : début : %w", m.version, err)
+			return report, lang.Errorf("migration %d: start: %w", m.version, err)
 		}
 		if _, err := tx.Exec(m.sql); err != nil {
 			tx.Rollback()
-			return report, fmt.Errorf("migration %d : %w", m.version, err)
+			return report, lang.Errorf("migration %d: %w", m.version, err)
 		}
 		// La version est posée dans la MÊME transaction que le schéma :
 		// crash au milieu = transaction annulée, schéma inchangé.
@@ -355,10 +357,10 @@ func migrate(db *sql.DB, path string, preexisting bool) (MigrationReport, error)
 			m.version, time.Now().UTC().Format(time.RFC3339),
 		); err != nil {
 			tx.Rollback()
-			return report, fmt.Errorf("migration %d : version : %w", m.version, err)
+			return report, lang.Errorf("migration %d: version: %w", m.version, err)
 		}
 		if err := tx.Commit(); err != nil {
-			return report, fmt.Errorf("migration %d : commit : %w", m.version, err)
+			return report, lang.Errorf("migration %d: commit: %w", m.version, err)
 		}
 		report.Applied = append(report.Applied, m.version)
 	}
@@ -382,12 +384,12 @@ func preMigrationCopy(db *sql.DB, path string) (string, error) {
 			continue // nom déjà pris : on tente le suivant
 		}
 		if _, err := db.Exec(`VACUUM INTO ?`, dest); err != nil {
-			return "", fmt.Errorf("copie avant migration : %w", err)
+			return "", lang.Errorf("copy before migration: %w", err)
 		}
 		if err := os.Chmod(dest, 0o600); err != nil {
-			return "", fmt.Errorf("permissions de la copie : %w", err)
+			return "", lang.Errorf("permissions of the copy: %w", err)
 		}
 		return dest, nil
 	}
-	return "", fmt.Errorf("copie avant migration : aucun nom disponible")
+	return "", lang.Errorf("copy before migration: no name available")
 }

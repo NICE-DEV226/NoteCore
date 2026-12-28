@@ -10,6 +10,7 @@
  */
 
 import { questionBreak } from '../utils/cards.ts';
+import { tr } from '../i18n.ts';
 
 const escapeHtml = (s: string): string =>
   s
@@ -119,7 +120,7 @@ function renderInline(text: string): string {
   // dans une note, la réponse reste lisible, mise en évidence. Seules les
   // balises sont isolées : la réponse garde son gras, son lien, etc.
   out = out.replace(CLOZE_RE, (_m, n: string, answer: string, hint?: string) => {
-    const title = hint ? `Carte c${n} — indice : ${hint}` : `Carte c${n}`;
+    const title = hint ? tr('Card c{n} — hint: {hint}', { n, hint }) : tr('Card c{n}', { n });
     return `${keep(`<span class="md-cloze" title="${title}">`)}${answer}${keep('</span>')}`;
   });
 
@@ -138,7 +139,7 @@ function renderInline(text: string): string {
     const host = escapeHtml(new URL(src).host);
     return keep(
       `<button type="button" class="md-remote-image" data-src="${escapeHtml(src)}" data-alt="${alt}" ` +
-        `title="Charger l'image depuis ${host}">Image sur Internet (${host}) : afficher</button>`
+        `title="${tr('Load the image from {host}', { host })}">${tr('Image on the Internet ({host}): show', { host })}</button>`
     );
   });
 
@@ -148,7 +149,7 @@ function renderInline(text: string): string {
     const raw = unescapeHtml(url.trim());
     const att = attachmentId(raw);
     if (att) {
-      return `${keep(`<a class="md-attachment-link" data-attachment="${att}" href="#" title="Enregistrer la pièce jointe">`)}${label}${keep('</a>')}`;
+      return `${keep(`<a class="md-attachment-link" data-attachment="${att}" href="#" title="${tr('Save the attachment')}">`)}${label}${keep('</a>')}`;
     }
     const href = safeHref(raw);
     if (!href) return label;

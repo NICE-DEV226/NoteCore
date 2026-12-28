@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 )
 
@@ -291,19 +292,19 @@ func ExportAllArchive(list []notes.Note, folders []notes.Folder, assetsByNote ma
 
 		entry, err := zw.Create("notes/" + name + ".md")
 		if err != nil {
-			return nil, fmt.Errorf("archive : %w", err)
+			return nil, lang.Errorf("archive: %w", err)
 		}
 		if _, err := entry.Write([]byte(ExportNoteMarkdown(n, refs))); err != nil {
-			return nil, fmt.Errorf("écriture de %q : %w", name, err)
+			return nil, lang.Errorf("writing %q: %w", name, err)
 		}
 
 		for _, w := range writes {
 			assetEntry, err := zw.Create("notes/" + w.Path)
 			if err != nil {
-				return nil, fmt.Errorf("archive (pièce jointe) : %w", err)
+				return nil, lang.Errorf("archive (attachment): %w", err)
 			}
 			if _, err := assetEntry.Write(w.Data); err != nil {
-				return nil, fmt.Errorf("écriture de %q : %w", w.Path, err)
+				return nil, lang.Errorf("writing %q: %w", w.Path, err)
 			}
 		}
 
@@ -324,18 +325,18 @@ func ExportAllArchive(list []notes.Note, folders []notes.Folder, assetsByNote ma
 
 	entry, err := zw.Create("manifest.json")
 	if err != nil {
-		return nil, fmt.Errorf("manifeste : %w", err)
+		return nil, lang.Errorf("manifest: %w", err)
 	}
 	raw, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
-		return nil, fmt.Errorf("manifeste JSON : %w", err)
+		return nil, lang.Errorf("JSON manifest: %w", err)
 	}
 	if _, err := entry.Write(raw); err != nil {
-		return nil, fmt.Errorf("écriture manifeste : %w", err)
+		return nil, lang.Errorf("writing the manifest: %w", err)
 	}
 
 	if err := zw.Close(); err != nil {
-		return nil, fmt.Errorf("clôture archive : %w", err)
+		return nil, lang.Errorf("closing the archive: %w", err)
 	}
 	return buf.Bytes(), nil
 }

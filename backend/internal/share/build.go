@@ -6,10 +6,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 	"notecore/backend/internal/transfer"
 )
@@ -91,7 +91,7 @@ type Manifest struct {
 // sans NoteCore.
 func Build(ctx context.Context, svc *notes.Service, sel Selection, format Format, passphrase string, now time.Time) (Package, error) {
 	if passphrase != "" && format != FormatNoteCore {
-		return Package{}, errors.New("le mot de passe n'est disponible que pour le format NoteCore")
+		return Package{}, lang.New("a password is only available for the NoteCore format")
 	}
 	all, err := svc.ListNotes(ctx)
 	if err != nil {
@@ -128,10 +128,10 @@ func Build(ctx context.Context, svc *notes.Service, sel Selection, format Format
 	case ScopeAll:
 		chosen = all
 	default:
-		return Package{}, fmt.Errorf("périmètre de partage inconnu : %q", sel.Scope)
+		return Package{}, lang.Errorf("unknown sharing scope: %q", sel.Scope)
 	}
 	if len(chosen) == 0 {
-		return Package{}, errors.New("aucune note à partager")
+		return Package{}, lang.New("no note to share")
 	}
 
 	if err := checkAttachmentBudget(ctx, svc, chosen); err != nil {
@@ -146,7 +146,7 @@ func Build(ctx context.Context, svc *notes.Service, sel Selection, format Format
 	case FormatNoteCore:
 		data, attCount, err = buildNoteCore(ctx, svc, chosen, folders, now)
 	default:
-		err = fmt.Errorf("format de partage inconnu : %q", format)
+		err = lang.Errorf("unknown sharing format: %q", format)
 	}
 	if err != nil {
 		return Package{}, err
@@ -164,7 +164,7 @@ func Build(ctx context.Context, svc *notes.Service, sel Selection, format Format
 		pkg.Encrypted = true
 	}
 	if len(pkg.Data) > MaxPackageBytes {
-		return Package{}, fmt.Errorf("paquet trop volumineux (maximum %d Mio)", MaxPackageBytes>>20)
+		return Package{}, lang.Errorf("package too large (%d MiB at most)", MaxPackageBytes>>20)
 	}
 	return pkg, nil
 }
@@ -183,7 +183,7 @@ func checkAttachmentBudget(ctx context.Context, svc *notes.Service, chosen []not
 		for _, a := range list {
 			total += a.Size
 			if total > MaxPackageBytes {
-				return fmt.Errorf("pièces jointes trop volumineuses pour un paquet (maximum %d Mio)", MaxPackageBytes>>20)
+				return lang.Errorf("attachments too large for one package (%d MiB at most)", MaxPackageBytes>>20)
 			}
 		}
 	}
@@ -202,7 +202,7 @@ func loadAssets(ctx context.Context, svc *notes.Service, noteID string) ([]notes
 			return nil, nil, err
 		}
 		if blobs[i], err = base64.StdEncoding.DecodeString(d.DataBase64); err != nil {
-			return nil, nil, fmt.Errorf("pièce jointe %q illisible : %w", a.Filename, err)
+			return nil, nil, lang.Errorf("unreadable attachment %q: %w", a.Filename, err)
 		}
 	}
 	return list, blobs, nil
@@ -251,10 +251,10 @@ func buildNoteCore(ctx context.Context, svc *notes.Service, chosen []notes.Note,
 		}
 		w, err := zw.Create(item.File)
 		if err != nil {
-			return nil, 0, fmt.Errorf("paquet : %w", err)
+			return nil, 0, lang.Errorf("package: %w", err)
 		}
 		if _, err := w.Write([]byte(n.Content)); err != nil {
-			return nil, 0, fmt.Errorf("paquet : %w", err)
+			return nil, 0, lang.Errorf("package: %w", err)
 		}
 
 		list, blobs, err := loadAssets(ctx, svc, n.ID)
@@ -265,10 +265,10 @@ func buildNoteCore(ctx context.Context, svc *notes.Service, chosen []notes.Note,
 			file := "attachments/" + a.ID
 			aw, err := zw.Create(file)
 			if err != nil {
-				return nil, 0, fmt.Errorf("paquet : %w", err)
+				return nil, 0, lang.Errorf("package: %w", err)
 			}
 			if _, err := aw.Write(blobs[j]); err != nil {
-				return nil, 0, fmt.Errorf("paquet : %w", err)
+				return nil, 0, lang.Errorf("package: %w", err)
 			}
 			item.Attachments = append(item.Attachments, AttItem{ID: a.ID, Filename: a.Filename, Mime: a.Mime, File: file})
 			attCount++
@@ -278,17 +278,17 @@ func buildNoteCore(ctx context.Context, svc *notes.Service, chosen []notes.Note,
 
 	mw, err := zw.Create("manifest.json")
 	if err != nil {
-		return nil, 0, fmt.Errorf("paquet : %w", err)
+		return nil, 0, lang.Errorf("package: %w", err)
 	}
 	raw, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return nil, 0, err
 	}
 	if _, err := mw.Write(raw); err != nil {
-		return nil, 0, fmt.Errorf("paquet : %w", err)
+		return nil, 0, lang.Errorf("package: %w", err)
 	}
 	if err := zw.Close(); err != nil {
-		return nil, 0, fmt.Errorf("paquet : %w", err)
+		return nil, 0, lang.Errorf("package: %w", err)
 	}
 	return buf.Bytes(), attCount, nil
 }

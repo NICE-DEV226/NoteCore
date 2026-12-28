@@ -10,6 +10,7 @@
   import type { Note } from '../../api/types';
   import type { Target } from './edit';
   import type { Span } from './inline';
+  import { tr, trn } from '../../i18n.ts';
 
   export type Panel = { kind: 'card' } | { kind: 'link' } | { kind: 'span'; span: Span };
 
@@ -77,7 +78,7 @@
   function addCard(): void {
     const line = questionLine(question, answer);
     if (!line) {
-      problem = question.trim() && answer.trim() ? 'Retirez les doubles accolades de ce texte.' : 'Écrivez la question et la réponse.';
+      problem = question.trim() && answer.trim() ? tr('Remove the double braces from this text.') : tr('Write the question and the answer.');
       return;
     }
     oncard(line);
@@ -91,14 +92,14 @@
     const url = address(target);
     if (url) onlink({ url });
     else if (found[0]) onlink({ note: found[0].title.trim() });
-    else problem = 'Ni une adresse web, ni une de vos notes.';
+    else problem = tr('Neither a web address nor one of your notes.');
   }
 
   function save(): void {
     if (!span) return;
     if (span.type === 'link') {
       const url = address(target);
-      if (!url) return void (problem = 'Cette adresse n’est pas valide.');
+      if (!url) return void (problem = tr('This address is not valid.'));
       onedit(span, url);
     } else onedit(span, target);
     onclose(true);
@@ -124,24 +125,24 @@
   }}
 />
 
-<div class="panel" bind:this={root} style={pos} role="dialog" aria-label={panel.kind === 'card' ? 'Nouvelle carte' : panel.kind === 'link' ? 'Nouveau lien' : 'Modifier'}>
+<div class="panel" bind:this={root} style={pos} role="dialog" aria-label={panel.kind === 'card' ? tr('New card') : panel.kind === 'link' ? tr('New link') : tr('Change')}>
   {#if panel.kind === 'card'}
     <label>
-      Question
+      {tr('Question')}
       <textarea rows="2" bind:this={first} bind:value={question} onkeydown={enter(() => (root.querySelectorAll('textarea')[1] as HTMLElement).focus())}></textarea>
     </label>
     <label>
-      Réponse
+      {tr('Answer')}
       <textarea rows="2" bind:value={answer} onkeydown={enter(addCard)}></textarea>
     </label>
     <div class="row">
-      <span class="note" role="status">{problem || (added ? `${added} carte${added > 1 ? 's' : ''} ajoutée${added > 1 ? 's' : ''}` : '')}</span>
-      <button class="btn sm ghost" onclick={() => onclose(true)}>Fermer</button>
-      <button class="btn sm primary" onclick={addCard}>Ajouter</button>
+      <span class="note" role="status">{problem || (added ? trn(added, '{n} card added', '{n} cards added') : '')}</span>
+      <button class="btn sm ghost" onclick={() => onclose(true)}>{tr('Close')}</button>
+      <button class="btn sm primary" onclick={addCard}>{tr('Add')}</button>
     </div>
   {:else if panel.kind === 'link'}
     <label>
-      Adresse web, ou titre d’une note
+      {tr('Web address, or title of a note')}
       <input bind:this={first} bind:value={target} oninput={() => (problem = '')} onkeydown={enter(addLink)} />
     </label>
     {#if found.length}
@@ -154,32 +155,32 @@
     {#if address(target)}
       <div class="row">
         <span class="note"></span>
-        <button class="btn sm primary" onclick={addLink}>Créer le lien</button>
+        <button class="btn sm primary" onclick={addLink}>{tr('Create the link')}</button>
       </div>
     {:else if problem}<span class="note" role="status">{problem}</span>{/if}
   {:else if span}
     {#if span.type === 'wiki'}
       <div class="row">
-        <span class="note">Lien vers « {span.data} »</span>
-        <button class="btn sm ghost" onclick={() => onunwrap(span)}>Retirer</button>
-        <button class="btn sm" onclick={() => onopen(span)}>Ouvrir</button>
+        <span class="note">{tr('Link to “{title}”', { title: span.data })}</span>
+        <button class="btn sm ghost" onclick={() => onunwrap(span)}>{tr('Remove')}</button>
+        <button class="btn sm" onclick={() => onopen(span)}>{tr('Open')}</button>
       </div>
     {:else if span.data.startsWith('attachment:')}
       <div class="row">
-        <span class="note">Fichier joint</span>
-        <button class="btn sm ghost" onclick={() => onunwrap(span)}>Retirer le lien</button>
-        <button class="btn sm" onclick={() => onopen(span)}>Ouvrir</button>
+        <span class="note">{tr('Attachment')}</span>
+        <button class="btn sm ghost" onclick={() => onunwrap(span)}>{tr('Remove the link')}</button>
+        <button class="btn sm" onclick={() => onopen(span)}>{tr('Open')}</button>
       </div>
     {:else}
       <label>
-        {span.type === 'cloze' ? 'Indice montré pendant la révision (facultatif)' : 'Adresse'}
+        {span.type === 'cloze' ? tr('Hint shown while reviewing (optional)') : tr('Address')}
         <input bind:this={first} bind:value={target} oninput={() => (problem = '')} onkeydown={enter(save)} />
       </label>
       <div class="row">
         <span class="note" role="status">{problem}</span>
-        <button class="btn sm ghost" onclick={() => onunwrap(span)}>{span.type === 'cloze' ? 'Retirer la carte' : 'Retirer le lien'}</button>
-        {#if span.type === 'link'}<button class="btn sm" onclick={() => onopen(span)}>Ouvrir</button>{/if}
-        {#if target.trim() !== span.data.trim()}<button class="btn sm primary" onclick={save}>Enregistrer</button>{/if}
+        <button class="btn sm ghost" onclick={() => onunwrap(span)}>{span.type === 'cloze' ? tr('Remove the card') : tr('Remove the link')}</button>
+        {#if span.type === 'link'}<button class="btn sm" onclick={() => onopen(span)}>{tr('Open')}</button>{/if}
+        {#if target.trim() !== span.data.trim()}<button class="btn sm primary" onclick={save}>{tr('Save')}</button>{/if}
       </div>
     {/if}
   {/if}

@@ -3,12 +3,13 @@ package bindings
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"notecore/backend/internal/lang"
 )
 
 // Vérification de mise à jour : un seul appel HTTPS à la sortie du
@@ -61,14 +62,14 @@ func fetchRelease(ctx context.Context) (ghRelease, error) {
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return rel, fmt.Errorf("vérification de mise à jour : %w", err)
+		return rel, lang.Errorf("checking for updates: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return rel, fmt.Errorf("vérification de mise à jour : HTTP %d", resp.StatusCode)
+		return rel, lang.Errorf("checking for updates: HTTP %d", resp.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&rel); err != nil {
-		return rel, fmt.Errorf("vérification de mise à jour : réponse illisible")
+		return rel, lang.Errorf("checking for updates: unreadable answer")
 	}
 	return rel, nil
 }

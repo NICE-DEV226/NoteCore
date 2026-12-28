@@ -1,10 +1,11 @@
 /**
- * Helpers de présentation du texte et des dates (interface en français).
+ * Helpers de présentation du texte et des dates (dans la langue de l'interface).
  */
 import { isProse, readBlocks } from '../editor/live/blocks.ts';
 import { hiddenRanges, parseInline } from '../editor/live/inline.ts';
 import { splitCells } from '../editor/markdown.ts';
 import { questionBreak } from './cards.ts';
+import { locale, tr } from '../i18n.ts';
 
 const unitsMinutes: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['minute', 60_000],
@@ -12,7 +13,7 @@ const unitsMinutes: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['day', 86_400_000]
 ];
 
-const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
+const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
 /** « il y a 3 minutes », « hier », « il y a 2 jours », sinon date courte. */
 export function formatRelative(iso: string): string {
@@ -22,27 +23,27 @@ export function formatRelative(iso: string): string {
 
   // Au-delà de six jours : la date suffit.
   if (abs > 6 * 86_400_000) {
-    return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+    return date.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   for (let i = unitsMinutes.length - 1; i >= 0; i--) {
     const [unit, ms] = unitsMinutes[i];
     if (abs >= ms) return rtf.format(Math.round(deltaMs / ms), unit);
   }
-  return "à l'instant";
+  return tr('just now');
 }
 
 /** Date sur une largeur presque fixe, pour une colonne : « 14:32 », « lun. », « 19 déc. », « nov. 2025 ». */
 export function formatShort(iso: string, now = new Date()): string {
   const date = new Date(iso);
-  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  if (now.getTime() - date.getTime() < 6 * 86_400_000) return date.toLocaleDateString('fr-FR', { weekday: 'short' });
-  if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-  return date.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  if (now.getTime() - date.getTime() < 6 * 86_400_000) return date.toLocaleDateString(locale, { weekday: 'short' });
+  if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString(locale, { month: 'short', year: 'numeric' });
 }
 
 export function formatFullDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('fr-FR', {
+  return new Date(iso).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
@@ -126,10 +127,10 @@ export function formatUntil(iso: string): string {
   const date = new Date(iso);
   const delta = date.getTime() - Date.now();
   if (!iso || Number.isNaN(delta)) return '';
-  if (delta < 60_000) return "dans un instant";
+  if (delta < 60_000) return tr('in a moment');
   for (let i = unitsMinutes.length - 1; i >= 0; i--) {
     const [unit, ms] = unitsMinutes[i];
     if (delta >= ms) return rtf.format(Math.round(delta / ms), unit);
   }
-  return "dans un instant";
+  return tr('in a moment');
 }

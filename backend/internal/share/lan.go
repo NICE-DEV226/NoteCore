@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -17,6 +16,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"notecore/backend/internal/lang"
 )
 
 // Envoi direct sur le réseau local, SANS Internet : un point d'accès, un
@@ -25,7 +26,7 @@ import (
 // UN téléchargement, pendant quelques minutes.
 
 // ErrNoNetwork : aucune interface réseau locale utilisable.
-var ErrNoNetwork = errors.New("aucun réseau local détecté : connectez les deux appareils au même Wi-Fi (Internet n'est pas nécessaire) ou activez un point d'accès")
+var ErrNoNetwork = lang.New("no local network found: connect both devices to the same Wi-Fi (the Internet is not needed) or turn on a hotspot")
 
 const (
 	// DefaultTTL : durée pendant laquelle l'envoi reste disponible.
@@ -116,11 +117,11 @@ func (m *Manager) Start(data []byte, filename string, encrypted bool, ttl time.D
 	}
 	token, err := newToken()
 	if err != nil {
-		return SessionInfo{}, fmt.Errorf("jeton : %w", err)
+		return SessionInfo{}, lang.Errorf("token: %w", err)
 	}
 	ln, err := net.Listen("tcp4", ":0")
 	if err != nil {
-		return SessionInfo{}, fmt.Errorf("ouverture du port : %w", err)
+		return SessionInfo{}, lang.Errorf("opening the port: %w", err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 
@@ -169,18 +170,19 @@ func (m *Manager) serve(s *session, w http.ResponseWriter, r *http.Request) {
 	m.mu.Unlock()
 	payload := s.data.Load()
 	if !live || payload == nil {
-		http.Error(w, "Cet envoi n'est plus disponible.", http.StatusGone)
+		http.Error(w, lang.T("This transfer is no longer available."), http.StatusGone)
 		return
 	}
 
 	if sub == "" { // page d'accueil : un bouton, lisible sur un téléphone
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprintf(w, `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+		fmt.Fprintf(w, `<!doctype html><html lang="%s"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NoteCore</title><body style="font-family:system-ui;max-width:28rem;margin:3rem auto;padding:0 1rem;line-height:1.5">
-<h1>NoteCore</h1><p>Un appareil vous envoie des notes (%s).</p>
-<p><a href="download" style="display:inline-block;padding:.7rem 1.2rem;background:#4f46e5;color:#fff;border-radius:8px;text-decoration:none">Télécharger</a></p>
-<p style="color:#666;font-size:.9rem">Le lien ne fonctionne qu'une fois et expire dans quelques minutes.</p></body></html>`,
-			html.EscapeString(s.filename))
+<h1>NoteCore</h1><p>%s</p>
+<p><a href="download" style="display:inline-block;padding:.7rem 1.2rem;background:#1c1c20;color:#fff;border-radius:8px;text-decoration:none">%s</a></p>
+<p style="color:#666;font-size:.9rem">%s</p></body></html>`,
+			lang.Code(), html.EscapeString(lang.Sprintf("A device is sending you notes (%s).", s.filename)),
+			lang.T("Download"), lang.T("The link works only once and expires in a few minutes."))
 		return
 	}
 
@@ -251,7 +253,7 @@ func (m *Manager) Status() Status {
 // Réception -----------------------------------------------------------------
 
 // ErrNotLocal : l'adresse n'est pas sur le réseau local.
-var ErrNotLocal = errors.New("adresse refusée : elle n'est pas sur le réseau local (NoteCore ne se connecte jamais à Internet)")
+var ErrNotLocal = lang.New("address refused: it is not on the local network (NoteCore never connects to the Internet)")
 
 // loopbackAllowed n'est vrai que dans les tests : l'envoi à soi-même n'a pas de
 // sens, et le bouclage est la porte d'entrée classique des attaques par
@@ -274,7 +276,7 @@ func resolveLocal(ctx context.Context, host string) ([]net.IP, error) {
 	} else {
 		resolved, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 		if err != nil {
-			return nil, fmt.Errorf("adresse introuvable : %w", err)
+			return nil, lang.Errorf("address not found: %w", err)
 		}
 		for _, r := range resolved {
 			ips = append(ips, r.IP)
@@ -322,13 +324,13 @@ func dialLocal(ctx context.Context, network, addr string) (net.Conn, error) {
 func Fetch(ctx context.Context, rawURL string) ([]byte, error) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Host == "" {
-		return nil, errors.New("adresse invalide : collez le lien affiché par l'autre appareil")
+		return nil, lang.New("invalid address: paste the link shown by the other device")
 	}
 	if u.Scheme != "http" {
-		return nil, errors.New("adresse invalide : le lien doit commencer par http://")
+		return nil, lang.New("invalid address: the link must start with http://")
 	}
 	if !strings.HasPrefix(u.Path, "/s/") {
-		return nil, errors.New("adresse invalide : ce n'est pas un lien d'envoi NoteCore")
+		return nil, lang.New("invalid address: this is not a NoteCore transfer link")
 	}
 	if parts := strings.Split(strings.Trim(u.Path, "/"), "/"); len(parts) == 2 { // /s/<jeton> → fichier
 		u.Path = "/s/" + parts[1] + "/download"
@@ -351,21 +353,21 @@ func Fetch(ctx context.Context, rawURL string) ([]byte, error) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("connexion impossible : %w", err)
+		return nil, lang.Errorf("connection failed: %w", err)
 	}
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusGone:
-		return nil, errors.New("cet envoi a déjà été utilisé ou a expiré : demandez-en un nouveau")
+		return nil, lang.New("this transfer was already used or has expired: ask for a new one")
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("l'autre appareil a répondu %d : vérifiez le lien", resp.StatusCode)
+		return nil, lang.Errorf("the other device answered %d: check the link", resp.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, MaxPackageBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("téléchargement interrompu : %w", err)
+		return nil, lang.Errorf("download interrupted: %w", err)
 	}
 	if len(data) > MaxPackageBytes {
-		return nil, fmt.Errorf("envoi trop volumineux (maximum %d Mio)", MaxPackageBytes>>20)
+		return nil, lang.Errorf("transfer too large (%d MiB at most)", MaxPackageBytes>>20)
 	}
 	return data, nil
 }

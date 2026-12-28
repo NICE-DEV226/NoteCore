@@ -17,6 +17,7 @@
   import { closeViewer, formatBytes, kindOf, KIND_LABELS, stepViewer, viewer, type FileKind } from '../stores/files';
   import { selectNote } from '../stores/workspace';
   import type { ArchiveEntry } from '../api/types';
+  import { tr, trn } from '../i18n.ts';
 
   type PdfDoc = { numPages: number; getPage(n: number): Promise<any>; destroy(): Promise<void> };
 
@@ -141,7 +142,7 @@
           if (k === 'table') rows = parseTable(decoded);
         }
       } catch (err) {
-        if (!cancelled) error = err instanceof Error ? err.message : 'Ce fichier ne peut pas être lu.';
+        if (!cancelled) error = err instanceof Error ? err.message : tr('This file cannot be read.');
       } finally {
         if (!cancelled) loading = false;
       }
@@ -250,7 +251,7 @@
     try {
       await api.openAttachment(file.id);
     } catch (err) {
-      notice = err instanceof Error ? err.message : "L'ouverture a échoué.";
+      notice = err instanceof Error ? err.message : tr('The file could not be opened.');
     }
   }
 
@@ -260,7 +261,7 @@
     try {
       await api.saveAttachment(file.id);
     } catch (err) {
-      notice = err instanceof Error ? err.message : "L'enregistrement a échoué.";
+      notice = err instanceof Error ? err.message : tr('The file could not be saved.');
     }
   }
 
@@ -286,31 +287,31 @@
 
 {#if file}
   <div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && closeViewer()}>
-    <div class="dialog viewer" {@attach behave} role="dialog" aria-modal="true" aria-label={`Lecture de ${file.filename}`} tabindex="-1">
+    <div class="dialog viewer" {@attach behave} role="dialog" aria-modal="true" aria-label={tr('Reading {name}', { name: file.filename })} tabindex="-1">
       <header>
         <div class="title">
           <div class="names">
             <strong title={file.filename}>{file.filename}</strong>
-            <span>{KIND_LABELS[kind]}, {formatBytes(file.size)}{#if pdfPages}, {pdfPages} page{pdfPages > 1 ? 's' : ''}{/if}, dans « {file.noteTitle || 'Sans titre'} »</span>
+            <span>{KIND_LABELS[kind]}, {formatBytes(file.size)}{#if pdfPages}{trn(pdfPages, ', {n} page', ', {n} pages')}{/if}{tr(', in “{title}”', { title: file.noteTitle || tr('Untitled') })}</span>
           </div>
         </div>
 
         <div class="actions">
           {#if total > 1}
-            <button class="icon-btn" aria-label="Fichier précédent" title="Précédent (←)" disabled={position <= 0} onclick={() => stepViewer(-1)}><Icon name="chevron-left" size={16} /></button>
+            <button class="icon-btn" aria-label={tr('Previous file')} title={tr('Previous (←)')} disabled={position <= 0} onclick={() => stepViewer(-1)}><Icon name="chevron-left" size={16} /></button>
             <span class="count">{position + 1} / {total}</span>
-            <button class="icon-btn" aria-label="Fichier suivant" title="Suivant (→)" disabled={position >= total - 1} onclick={() => stepViewer(1)}><Icon name="chevron-right" size={16} /></button>
+            <button class="icon-btn" aria-label={tr('Next file')} title={tr('Next (→)')} disabled={position >= total - 1} onclick={() => stepViewer(1)}><Icon name="chevron-right" size={16} /></button>
           {/if}
           {#if kind === 'image' || kind === 'pdf'}
-            <button class="icon-btn" aria-label="Zoom arrière" title="Zoom arrière (-)" onclick={() => zoomBy(0.8)}><Icon name="zoom-out" size={16} /></button>
-            <button class="btn ghost sm" title="Taille d'origine" onclick={() => (zoom = 1)}>{Math.round(zoom * 100)} %</button>
-            <button class="icon-btn" aria-label="Zoom avant" title="Zoom avant (+)" onclick={() => zoomBy(1.25)}><Icon name="zoom-in" size={16} /></button>
+            <button class="icon-btn" aria-label={tr('Zoom out')} title={tr('Zoom out (-)')} onclick={() => zoomBy(0.8)}><Icon name="zoom-out" size={16} /></button>
+            <button class="btn ghost sm" title={tr('Actual size')} onclick={() => (zoom = 1)}>{tr('{n}%', { n: Math.round(zoom * 100) })}</button>
+            <button class="icon-btn" aria-label={tr('Zoom in')} title={tr('Zoom in (+)')} onclick={() => zoomBy(1.25)}><Icon name="zoom-in" size={16} /></button>
           {/if}
           <span class="sep"></span>
-          <button class="btn sm" title="Ouvrir avec l'application du système" onclick={() => void openWithSystem()}>Ouvrir</button>
-          <button class="btn sm" title="Enregistrer une copie" onclick={() => void saveAs()}>Enregistrer</button>
-          <button class="btn sm" title="Aller à la note" onclick={goToNote}>Voir la note</button>
-          <button class="icon-btn" aria-label="Fermer" title="Fermer (Échap)" onclick={closeViewer}><Icon name="x" size={17} /></button>
+          <button class="btn sm" title={tr('Open with the system application')} onclick={() => void openWithSystem()}>{tr('Open')}</button>
+          <button class="btn sm" title={tr('Save a copy')} onclick={() => void saveAs()}>{tr('Save')}</button>
+          <button class="btn sm" title={tr('Go to the note')} onclick={goToNote}>{tr('View note')}</button>
+          <button class="icon-btn" aria-label={tr('Close')} title={tr('Close (Esc)')} onclick={closeViewer}><Icon name="x" size={17} /></button>
         </div>
       </header>
 
@@ -324,7 +325,7 @@
           <div class="pdf" bind:this={pdfEl} hidden={loading || !!error}></div>
         {/if}
         {#if loading}
-          <p class="state">Chargement…</p>
+          <p class="state">{tr('Loading…')}</p>
         {:else if error}
           <p class="state error" role="alert">{error}</p>
         {:else if kind === 'image'}
@@ -348,11 +349,11 @@
                 {/each}
               </tbody>
             </table>
-            {#if rows.length > MAX_ROWS}<p class="hint">Aperçu limité aux {MAX_ROWS} premières lignes.</p>{/if}
+            {#if rows.length > MAX_ROWS}<p class="hint">{tr('Preview limited to the first {max} rows.', { max: MAX_ROWS })}</p>{/if}
           </div>
         {:else if kind === 'text'}
           <pre class="text">{text}</pre>
-          {#if partial}<p class="hint">Fichier volumineux : début affiché seulement. « Ouvrir » le lit en entier.</p>{/if}
+          {#if partial}<p class="hint">{tr('Large file: only the beginning is shown. “Open” reads all of it.')}</p>{/if}
         {:else if kind === 'archive'}
           <ul class="archive">
             {#each entries as e (e.name)}
@@ -363,13 +364,13 @@
               </li>
             {/each}
           </ul>
-          {#if archiveTruncated}<p class="hint">Liste limitée aux premières entrées.</p>{/if}
-          <p class="hint">Le contenu n'est pas extrait : « Enregistrer » copie l'archive, puis ouvrez-la avec votre gestionnaire d'archives.</p>
+          {#if archiveTruncated}<p class="hint">{tr('List limited to the first entries.')}</p>{/if}
+          <p class="hint">{tr('The content is not extracted: “Save” copies the archive, then open it with your archive manager.')}</p>
         {:else}
           <div class="state">
             <Icon name="file" size={34} />
-            <p>NoteCore ne sait pas afficher ce type de fichier.</p>
-            <p class="hint">Ouvrez-le avec l'application de votre système, ou enregistrez-en une copie.</p>
+            <p>{tr('NoteCore cannot display this type of file.')}</p>
+            <p class="hint">{tr('Open it with your system’s application, or save a copy.')}</p>
           </div>
         {/if}
       </div>

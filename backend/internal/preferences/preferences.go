@@ -8,8 +8,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
+
+	"notecore/backend/internal/lang"
 )
 
 // Bornes de défense : un réglage est un couple de textes courts. On
@@ -35,13 +36,13 @@ func New(db *sql.DB) *Store {
 // validate refuse les entrées hors bornes.
 func validate(key, value string) error {
 	if key == "" {
-		return errors.New("clé de réglage vide")
+		return lang.New("empty setting key")
 	}
 	if len(key) > maxKeyLen {
-		return fmt.Errorf("clé de réglage trop longue (max %d)", maxKeyLen)
+		return lang.Errorf("setting key too long (%d at most)", maxKeyLen)
 	}
 	if len(value) > maxValueLen {
-		return fmt.Errorf("valeur de réglage trop longue (max %d)", maxValueLen)
+		return lang.Errorf("setting value too long (%d at most)", maxValueLen)
 	}
 	return nil
 }
@@ -60,7 +61,7 @@ func (s *Store) Get(ctx context.Context, key string) (string, error) {
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("lecture du réglage %q : %w", key, err)
+		return "", lang.Errorf("reading the setting %q: %w", key, err)
 	}
 	return value, nil
 }
@@ -70,7 +71,7 @@ func (s *Store) Get(ctx context.Context, key string) (string, error) {
 func (s *Store) All(ctx context.Context) (map[string]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT key, value FROM settings`)
 	if err != nil {
-		return nil, fmt.Errorf("lecture des réglages : %w", err)
+		return nil, lang.Errorf("reading the settings: %w", err)
 	}
 	defer rows.Close()
 
@@ -78,12 +79,12 @@ func (s *Store) All(ctx context.Context) (map[string]string, error) {
 	for rows.Next() {
 		var key, value string
 		if err := rows.Scan(&key, &value); err != nil {
-			return nil, fmt.Errorf("lecture des réglages : %w", err)
+			return nil, lang.Errorf("reading the settings: %w", err)
 		}
 		out[key] = value
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("lecture des réglages : %w", err)
+		return nil, lang.Errorf("reading the settings: %w", err)
 	}
 	return out, nil
 }
@@ -99,7 +100,7 @@ func (s *Store) Set(ctx context.Context, key, value string) error {
 		INSERT INTO settings(key, value) VALUES(?, ?)
 		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
 	if err != nil {
-		return fmt.Errorf("écriture du réglage %q : %w", key, err)
+		return lang.Errorf("writing the setting %q: %w", key, err)
 	}
 	return nil
 }

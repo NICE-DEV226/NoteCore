@@ -11,6 +11,7 @@
   import { openAt } from '../stores/ui';
   import { folderPath, pathLabel } from '../utils/folders';
   import type { Task } from '../utils/tasks';
+  import { tr, trn } from '../i18n.ts';
 
   let showDone = $state(false);
   /** Cochées pendant cette visite : elles restent en place, on peut se raviser. */
@@ -38,48 +39,47 @@
     void selectNote(noteId);
   }
 
-  const s = (n: number): string => (n > 1 ? 's' : '');
 </script>
 
 <div class="tasks">
   <div class="inner">
     <header>
       <div>
-        <h1>Tâches</h1>
+        <h1>{tr('Tasks')}</h1>
         <p>
-          {#if $openTasks.tasks > 0}{$openTasks.tasks} à faire, dans {$openTasks.notes} note{s($openTasks.notes)}{:else}Les cases à cocher de vos notes, réunies ici.{/if}
+          {#if $openTasks.tasks > 0}{trn($openTasks.notes, '{tasks} open, in {n} note', '{tasks} open, in {n} notes', { tasks: $openTasks.tasks })}{:else}{tr('The checkboxes of your notes, gathered here.')}{/if}
         </p>
       </div>
       {#if doneCount > 0}
         <button class="btn sm" aria-pressed={showDone} onclick={() => (showDone = !showDone)}>
-          {showDone ? 'Masquer les tâches faites' : doneCount > 1 ? `Montrer les ${doneCount} faites` : 'Montrer la tâche faite'}
+          {showDone ? tr('Hide completed tasks') : doneCount > 1 ? tr('Show the {n} completed', { n: doneCount }) : tr('Show the completed task')}
         </button>
       {/if}
     </header>
 
     {#each groups as { note, tasks } (note.id)}
-      <section aria-label={note.title || 'Sans titre'}>
+      <section aria-label={note.title || tr('Untitled')}>
         <h2>
           <button onclick={() => void selectNote(note.id)}>
             <span class="square" data-cover={note.folderId ? $covers.get(note.folderId) : undefined}></span>
-            <span class="title">{note.title || 'Sans titre'}</span>
+            <span class="title">{note.title || tr('Untitled')}</span>
           </button>
-          <span class="place">{note.folderId ? pathLabel(folderPath($folders, note.folderId)) : 'À classer'}</span>
+          <span class="place">{note.folderId ? pathLabel(folderPath($folders, note.folderId)) : tr('Unsorted')}</span>
         </h2>
         <ul>
           {#each tasks as task (task.line)}
             <li class:done={task.done} style:padding-left="{task.depth * 1.5}rem">
               <input type="checkbox" checked={task.done} aria-label={task.text} onchange={() => toggle(note.id, task)} />
-              <button class="text" title="Ouvrir la note à cet endroit" onclick={() => open(note.id, task)}>{task.text}</button>
+              <button class="text" title={tr('Open the note at this place')} onclick={() => open(note.id, task)}>{task.text}</button>
             </li>
           {/each}
         </ul>
       </section>
     {:else}
       {#if doneCount > 0}
-        <EmptyState icon="check-square" title="Tout est fait" message="Il ne reste aucune case à cocher dans vos notes." />
+        <EmptyState icon="check-square" title={tr('All done')} message={tr('There is no open checkbox left in your notes.')} />
       {:else}
-        <EmptyState icon="check-square" title="Aucune tâche" message="Ajoutez une case à cocher dans une note, avec le bouton de la barre d'outils : elle apparaîtra ici." />
+        <EmptyState icon="check-square" title={tr('No tasks')} message={tr('Add a checkbox to a note with the toolbar button: it will appear here.')} />
       {/if}
     {/each}
   </div>

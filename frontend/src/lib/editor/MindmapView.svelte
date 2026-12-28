@@ -6,6 +6,7 @@
    */
   import { buildTree, checkboxState, parseOutline, taskText, type OutlineNode } from './outline';
   import Icon from '../components/Icon.svelte';
+  import { tr } from '../i18n.ts';
 
   let { content }: { content: string } = $props();
 
@@ -161,8 +162,8 @@
   {#if roots.list.length === 0 || (roots.list.length === 1 && !roots.list[0].node.text)}
     <div class="empty">
       <Icon name="sparkles" size={30} />
-      <p>La carte se dessine à partir des puces de la note.</p>
-      <p class="sub">Passe en mode Brainstorm pour structurer tes idées.</p>
+      <p>{tr('The map is drawn from the bullets of the note.')}</p>
+      <p class="sub">{tr('Switch to Brainstorm to structure your ideas.')}</p>
     </div>
   {:else}
     <svg
@@ -170,7 +171,7 @@
       class="canvas"
       viewBox="{view.x} {view.y} {view.w} {view.h}"
       role="img"
-      aria-label="Carte mentale de la note"
+      aria-label={tr('Mind map of the note')}
       onwheel={onWheel}
       onpointerdown={onPointerDown}
       onpointermove={onPointerMove}
@@ -191,11 +192,11 @@
       {/each}
     </svg>
     <div class="tools">
-      <button onclick={() => zoomBy(0.8)} aria-label="Zoom arrière" title="Zoom arrière"><Icon name="zoom-out" size={14} /></button>
-      <button onclick={fit} aria-label="Ajuster" title="Ajuster la carte"><Icon name="focus" size={14} /></button>
-      <button onclick={() => zoomBy(1.25)} aria-label="Zoom avant" title="Zoom avant"><Icon name="zoom-in" size={14} /></button>
+      <button onclick={() => zoomBy(0.8)} aria-label={tr('Zoom out')} title={tr('Zoom out')}><Icon name="zoom-out" size={14} /></button>
+      <button onclick={fit} aria-label={tr('Fit')} title={tr('Fit the map')}><Icon name="focus" size={14} /></button>
+      <button onclick={() => zoomBy(1.25)} aria-label={tr('Zoom in')} title={tr('Zoom in')}><Icon name="zoom-in" size={14} /></button>
     </div>
-    <p class="hint">Molette : zoom · glisser : déplacer</p>
+    <p class="hint">{tr('Wheel: zoom · drag: move')}</p>
   {/if}
 </div>
 
