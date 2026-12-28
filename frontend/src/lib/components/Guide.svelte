@@ -112,7 +112,7 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
             <Brand size={44} />
             <h2 id="guide-title">Un carnet qui reste chez vous.</h2>
             <p class="lead">
-              NoteCore range vos cours et vos idées en Markdown, sans compte ni serveur. Tout fonctionne
+              NoteCore range vos notes et vos idées en Markdown, sans compte ni serveur. Tout fonctionne
               hors ligne, et il vous aide à retenir ce que vous écrivez.
             </p>
             <ul class="points">
@@ -132,18 +132,13 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
               <li><Icon name="undo" size={16} /><span><kbd>{mod}</kbd> <kbd>Z</kbd> annule, <kbd>{mod}</kbd> <kbd>B</kbd> met en gras, <kbd>{mod}</kbd> <kbd>\</kbd> ne garde que le texte à l'écran.</span></li>
             </ul>
           {:else if step === 2}
-            <h2 id="guide-title">Un cahier par matière, chacun sa couleur.</h2>
+            <h2 id="guide-title">Des dossiers, une recherche, rien d'autre à apprendre.</h2>
             <p class="lead">
-              La couleur suit la matière partout : à l'accueil, dans la liste, dans la recherche. Pour la changer,
-              ouvrez le menu <strong>⋯</strong> de la matière.
+              Chaque dossier a une couleur, qui le suit dans les listes et la recherche. Pour la changer, ouvrez
+              son menu <strong>⋯</strong>.
             </p>
-            <div class="shelf" aria-hidden="true">
-              {#each [['bleu', 'Réseaux'], ['vert', 'Algorithmique'], ['rouge', 'Projet'], ['jaune', 'Anglais']] as [cover, name] (cover)}
-                <span data-cover={cover}><b>{name}</b></span>
-              {/each}
-            </div>
             <ul class="points">
-              <li><Icon name="folder-plus" size={16} /><span><strong>Nouvelle matière</strong> crée le cahier et, si vous voulez, ses dossiers Cours, TD, TP.</span></li>
+              <li><Icon name="folder-plus" size={16} /><span><strong>Nouveau dossier</strong>, vide ou à partir d'un modèle : projet, recherche, équipe, matière.</span></li>
               <li><Icon name="inbox" size={16} /><span>Une note sans dossier attend dans <strong>À classer</strong>, avec un dossier proposé.</span></li>
               <li><Icon name="search" size={16} /><span><kbd>{mod}</kbd> <kbd>K</kbd> retrouve une note par son titre ou son contenu, et lance toutes les actions.</span></li>
               <li><Icon name="sliders" size={16} /><span>{FONTS.length} polices, thème clair ou sombre, taille du texte : dans les paramètres.</span></li>
@@ -169,7 +164,7 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
               <li><Icon name="play" size={16} /><span>« Réviser », à gauche, lance la séance. <kbd>Espace</kbd> retourne, <kbd>1</kbd>–<kbd>4</kbd> répondent.</span></li>
               <li class="legend">
                 <span class="demo"><MemorySquares values={[1, 0.85, 0.7, 0.55, null]} /></span>
-                <span>Chaque carte est un carré sur son cahier : <strong>plein</strong>, vous la savez ; il <strong>rapetisse</strong> avec l'oubli ; <strong>vide</strong>, elle reste à apprendre. Sur l'accueil, avancez le curseur jusqu'à votre examen.</span>
+                <span>Chaque carte est un carré : <strong>plein</strong>, vous la savez ; il <strong>rapetisse</strong> avec l'oubli ; <strong>vide</strong>, elle reste à apprendre. Sur l'accueil, un curseur montre ce qu'il en restera à une date donnée.</span>
               </li>
               <li><Icon name="rotate" size={16} /><span>L'algorithme FSRS espace les révisions selon vos réponses, en local.</span></li>
             </ul>
@@ -183,7 +178,7 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
             <ul class="points">
               <li><Icon name="archive" size={16} /><span><strong>Sauvegarde :</strong> Paramètres, puis Données. Une sauvegarde est vérifiée avant d'être restaurée.</span></li>
               <li><Icon name="download" size={16} /><span><strong>Export :</strong> toutes vos notes en Markdown, lisibles sans NoteCore.</span></li>
-              <li><Icon name="share" size={16} /><span><strong>Partage :</strong> envoyez des notes à un camarade par fichier ou sur le Wi-Fi local, sans Internet.</span></li>
+              <li><Icon name="share" size={16} /><span><strong>Partage :</strong> envoyez des notes par fichier ou sur le Wi-Fi local, sans Internet.</span></li>
               <li><Icon name="database" size={16} /><span><strong>Vos notes restent chez vous :</strong> ni compte, ni télémétrie, ni synchronisation.</span></li>
             </ul>
           {/if}
@@ -271,28 +266,6 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
   .points > li:not(.legend) > :global(svg) {
     margin-top: 0.15rem;
     color: var(--text-faint);
-  }
-
-  .shelf {
-    display: flex;
-    gap: 0.8rem;
-  }
-  .shelf span {
-    width: 7.2rem;
-    height: 5rem;
-    padding: 0.6rem 0.5rem 0 1rem;
-    border-radius: 2px 6px 6px 2px;
-    background: var(--cover);
-    box-shadow: inset 7px 0 0 oklch(0 0 0 / 0.18);
-  }
-  .shelf b {
-    display: block;
-    padding: 0.2rem 0.4rem;
-    border-radius: 2px;
-    background: oklch(0.99 0.002 250);
-    color: oklch(0.25 0.026 250);
-    font-size: var(--t-xs);
-    font-weight: 600;
   }
 
   .example {
