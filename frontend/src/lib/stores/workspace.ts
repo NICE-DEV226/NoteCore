@@ -769,6 +769,7 @@ export async function exportSelectedNote(): Promise<void> {
 
 /** Archive toutes les notes avec leur manifeste (§3.7). */
 export async function exportAllNotes(): Promise<void> {
+  await flushSave();
   try {
     const done = await api.exportAllNotes();
     if (done) notifyTransfer('info', 'Archive d’export créée.');
@@ -779,9 +780,14 @@ export async function exportAllNotes(): Promise<void> {
 
 /** Sauvegarde complète vérifiable de la base (VACUUM INTO, ADR-004). */
 export async function createBackup(): Promise<void> {
+  // La sauvegarde lit la base : la dernière saisie doit y être.
+  const complete = await flushSave();
   try {
     const done = await api.createBackup();
-    if (done) notifyTransfer('info', 'Sauvegarde créée.');
+    if (done && complete) notifyTransfer('info', 'Sauvegarde créée.');
+    else if (done) {
+      notifyTransfer('error', "Sauvegarde créée, mais sans vos dernières modifications : elles n'ont pas pu être enregistrées.");
+    }
   } catch (err) {
     notifyTransfer('error', `Échec de la sauvegarde : ${transferErrorText(err)}`);
   }
