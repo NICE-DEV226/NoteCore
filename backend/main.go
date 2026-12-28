@@ -114,7 +114,7 @@ func run() error {
 		log.Printf("pièces jointes : indexation impossible : %v", err)
 	}
 
-	return wails.Run(&options.App{
+	err = wails.Run(&options.App{
 		Title:  "NoteCore",
 		Width:  1024,
 		Height: 720,
@@ -122,10 +122,19 @@ func run() error {
 		// étroit pour une fenêtre à demi-écran sur un portable ou sous
 		// gestionnaire de fenêtres en mosaïque, assez large pour garder
 		// les trois zones lisibles (Workbench.svelte).
-		MinWidth:   720,
-		MinHeight:  560,
-		OnStartup:  api.Startup,
-		OnShutdown: func(context.Context) { api.Shutdown() },
+		MinWidth:  720,
+		MinHeight: 560,
+		OnStartup: api.Startup,
+		// La dernière saisie est écrite avant que la fenêtre disparaisse.
+		OnBeforeClose: api.BeforeClose,
+		OnShutdown:    func(context.Context) { api.Shutdown() },
+		// Deux fenêtres sur la même base garderaient chacune leur copie des
+		// notes et s'écraseraient l'une l'autre : un second lancement
+		// ramène la première au premier plan.
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId:               "com.notecore.app",
+			OnSecondInstanceLaunch: api.ShowWindow,
+		},
 		Linux: &linux.Options{
 			Icon:        appIcon,
 			ProgramName: "notecore",
@@ -133,4 +142,13 @@ func run() error {
 		AssetServer: &assetserver.Options{Assets: dist},
 		Bind:        []interface{}{api},
 	})
+	if err != nil {
+		return err
+	}
+	// La nouvelle version ouvre la même base : elle ne démarre qu'une fois
+	// celle-ci refermée.
+	if err := db.Close(); err != nil {
+		log.Printf("fermeture de la base : %v", err)
+	}
+	return api.RunAfterExit()
 }

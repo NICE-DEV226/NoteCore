@@ -6,6 +6,7 @@
    * discrètes (dates §3.1, dossier §3.2, étiquettes).
    */
   import { tick } from 'svelte';
+  import { get } from 'svelte/store';
   import Icon from './Icon.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import VersionHistory from './VersionHistory.svelte';
@@ -50,6 +51,7 @@
     saveState,
     selectNote,
     selectedNote,
+    updateNote,
     updateSelected,
     folders
   } from '../stores/workspace';
@@ -98,6 +100,19 @@
   /** Remplace le contenu en conservant une étape d'annulation. */
   function applyContent(next: string, group = false): void {
     history.applyContent(next, group);
+  }
+
+  /**
+   * Modifie le contenu d'une note désignée. À employer après une attente :
+   * l'utilisateur a pu en ouvrir une autre, qui ne doit pas être touchée.
+   */
+  function editContent(id: string, edit: (content: string) => string): void {
+    if (note?.id === id) {
+      applyContent(edit(note.content));
+      return;
+    }
+    const target = get(notes).find((n) => n.id === id);
+    if (target) updateNote(id, { content: edit(target.content) });
   }
 
   function undo(): void {
@@ -419,6 +434,7 @@
    *  est ajoutée en fin de note et l'image apparaît aussitôt. */
   async function importFiles(files: File[], kind: 'image' | 'any'): Promise<void> {
     if (!note || files.length === 0) return;
+    const id = note.id;
 
     attachNotice = '';
     attachBusy = true;
@@ -435,12 +451,17 @@
         const dataBase64 = await readFileAsBase64(file);
         // Le type retenu vient du backend (empreinte binaire) : une image
         // importée est insérée comme image, jamais comme un simple lien.
-        const att = await api.addAttachment(note.id, file.name, file.type, dataBase64);
-        attachments = [...attachments, att];
+        const att = await api.addAttachment(id, file.name, file.type, dataBase64);
         const snippet = att.mime.startsWith('image/')
           ? `![${altText(att.filename)}](attachment:${att.id})`
           : `[${altText(att.filename)}](attachment:${att.id})`;
-        insertText(snippet);
+        if (note?.id === id) {
+          attachments = [...attachments, att];
+          insertText(snippet);
+        } else {
+          // Une autre note a été ouverte : la référence rejoint la fin de la bonne.
+          editContent(id, (content) => content + snippet);
+        }
       }
     } catch (err) {
       attachNotice = err instanceof Error ? err.message : "L'ajout de la pièce jointe a échoué.";
@@ -459,17 +480,16 @@
   /** Supprime la pièce jointe confirmée, dans la base et dans le texte. */
   async function removeAttachment(): Promise<void> {
     const att = attachmentPendingDelete;
-    const current = note;
     attachmentPendingDelete = null;
-    if (!att || !current) return;
+    if (!att || !note) return;
+    const id = note.id;
 
     attachmentError = '';
     attachBusy = true;
     try {
       await api.deleteAttachment(att.id);
       attachments = attachments.filter((a) => a.id !== att.id);
-      const cleaned = stripAttachmentRefs(current.content, att.id);
-      if (cleaned !== current.content) applyContent(cleaned);
+      editContent(id, (content) => stripAttachmentRefs(content, att.id));
     } catch (err) {
       attachmentError =
         err instanceof Error ? err.message : 'La suppression de la pièce jointe a échoué.';
@@ -759,6 +779,7 @@
                   content={note.content}
                   spellcheck={$display.spellcheck}
                   onChange={(text) => applyContent(text, true)}
+                  oncancel={() => setMode('edit')}
                 />
               {/key}
             {:else if mode === 'mindmap'}

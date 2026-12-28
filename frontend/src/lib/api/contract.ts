@@ -190,6 +190,13 @@ export interface NoteCoreApi {
   /** Écoute la progression du téléchargement (0-100) ; retourne la fonction d'arrêt. */
   onUpdateProgress(listener: (percent: number) => void): () => void;
 
+  // --- fermeture de la fenêtre ---
+
+  /** La fenêtre va se fermer : écrire, puis confirmClose ou cancelClose. */
+  onCloseRequest(listener: () => void): () => void;
+  confirmClose(): Promise<void>;
+  cancelClose(): Promise<void>;
+
   // --- fichiers joints : parcourir, ouvrir, lire (ADR-006) ---
 
   /** Toutes les pièces jointes, avec la note qui les porte. */

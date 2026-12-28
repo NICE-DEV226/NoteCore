@@ -9,6 +9,7 @@
   import Icon from './Icon.svelte';
   import MarkdownPreview from '../editor/MarkdownPreview.svelte';
   import { api } from '../api/client';
+  import { flushSave } from '../stores/workspace';
   import { formatRelative } from '../utils/format';
   import type { Note, NoteVersion, NoteVersionInfo } from '../api/types';
 
@@ -48,6 +49,11 @@
     busy = true;
     error = '';
     try {
+      // Une saisie encore en file serait écrite par-dessus la version rétablie.
+      if (!(await flushSave())) {
+        error = "Des modifications n'ont pas pu être enregistrées : restauration annulée.";
+        return;
+      }
       const note = await api.restoreNoteVersion(noteId, selected.id);
       onrestored(note);
       onclose();

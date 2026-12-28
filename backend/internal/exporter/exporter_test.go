@@ -174,3 +174,175 @@ func TestSanitize(t *testing.T) {
 }
 
 func strPtrT(s string) *string { return &s }
+
+// exportedBodies relit tous les .md du dossier, par nom de fichier.
+func exportedBodies(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(dir, "*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, p := range paths {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[filepath.Base(p)] = string(raw)
+	}
+	return out
+}
+
+func TestSyncTitresEnCollision(t *testing.T) {
+	svc := newSvc(t)
+	for i, title := range []string{"A", "A", "A-2", "Cours", "cours"} {
+		mustNote(t, svc, title, "contenu "+string(rune('0'+i)))
+	}
+	dir := t.TempDir()
+	if _, err := New(svc).Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	files := exportedBodies(t, dir)
+	seen := map[string]bool{}
+	for name := range files {
+		seen[strings.ToLower(name)] = true
+	}
+	if len(files) != 5 || len(seen) != 5 {
+		t.Fatalf("5 notes doivent donner 5 fichiers distincts, même sans la casse : %v", files)
+	}
+}
+
+func TestSyncNEcrasePasUnFichierDuMemeNom(t *testing.T) {
+	svc := newSvc(t)
+	ctx := context.Background()
+	n := mustNote(t, svc, "Cours", "ma note")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "Cours.md"), []byte("à moi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := New(svc)
+	for _, content := range []string{"ma note", "ma note modifiée"} {
+		if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Content: &content}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Sync(ctx, dir); err != nil {
+			t.Fatal(err)
+		}
+		files := exportedBodies(t, dir)
+		if files["Cours.md"] != "à moi" {
+			t.Fatalf("fichier de l'utilisateur écrasé : %q", files["Cours.md"])
+		}
+		if len(files) != 2 || !strings.Contains(files["Cours-2.md"], content) {
+			t.Fatalf("la note doit rester dans Cours-2.md : %v", files)
+		}
+	}
+	// La note disparaît : son fichier aussi, jamais celui de l'utilisateur.
+	if err := svc.DeleteNote(ctx, n.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if files := exportedBodies(t, dir); len(files) != 1 || files["Cours.md"] != "à moi" {
+		t.Fatalf("nettoyage incorrect : %v", files)
+	}
+}
+
+func TestSyncRetrouveSesFichiersSansManifeste(t *testing.T) {
+	svc := newSvc(t)
+	mustNote(t, svc, "Cours", "x")
+	dir := t.TempDir()
+	s := New(svc)
+	if _, err := s.Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, ManifestName)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if files := exportedBodies(t, dir); len(files) != 1 {
+		t.Fatalf("doublons après perte du manifeste : %v", files)
+	}
+}
+
+// Un export qui échoue en route ne doit pas oublier ce qu'il a déjà écrit :
+// à la passe suivante, ces fichiers passeraient pour ceux de l'utilisateur.
+func TestSyncEchecPartielSansDoublon(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignore les permissions")
+	}
+	svc := newSvc(t)
+	ctx := context.Background()
+	alpha := mustNote(t, svc, "Alpha", "v0")
+	folder, err := svc.CreateFolder(ctx, "Verrou")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked := mustNote(t, svc, "Bloquée", "x")
+	if _, err := svc.UpdateNote(ctx, blocked.ID, notes.Patch{FolderID: &folder.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "Verrou")
+	if err := os.Mkdir(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	s := New(svc)
+	for _, content := range []string{"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"} {
+		if _, err := svc.UpdateNote(ctx, alpha.ID, notes.Patch{Content: &content}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Sync(ctx, dir); err == nil {
+			t.Fatal("l'échec d'un fichier doit être signalé")
+		}
+	}
+	if files := exportedBodies(t, dir); len(files) != 1 || !strings.Contains(files["Alpha.md"], "v8") {
+		t.Fatalf("Alpha.md seul et à jour attendu : %v", files)
+	}
+}
+
+// 80 caractères peuvent dépasser les 255 octets permis pour un nom de fichier.
+func TestSyncTitreTropLongEnOctets(t *testing.T) {
+	svc := newSvc(t)
+	mustNote(t, svc, strings.Repeat("漢", 90), "chinois")
+	mustNote(t, svc, strings.Repeat("🎓", 90), "emoji")
+	dir := t.TempDir()
+	if _, err := New(svc).Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if files := exportedBodies(t, dir); len(files) != 2 {
+		t.Fatalf("2 fichiers attendus : %d", len(files))
+	}
+}
+
+// Sous Linux, « cours.md » et « Cours.md » sont deux fichiers : posséder l'un
+// ne donne aucun droit sur l'autre.
+func TestSyncCasseDifferenteDUnFichierEtranger(t *testing.T) {
+	svc := newSvc(t)
+	ctx := context.Background()
+	n := mustNote(t, svc, "cours", "ma note")
+	dir := t.TempDir()
+	s := New(svc)
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "COURS.md")); err == nil {
+		t.Skip("système de fichiers insensible à la casse")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Cours.md"), []byte("à moi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	title := "Cours"
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	files := exportedBodies(t, dir)
+	if files["Cours.md"] != "à moi" || !strings.Contains(files["Cours-2.md"], "ma note") || len(files) != 2 {
+		t.Fatalf("fichier de l'utilisateur touché : %v", files)
+	}
+}

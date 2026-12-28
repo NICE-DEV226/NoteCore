@@ -4,8 +4,8 @@
 // les fichiers produits ne sont jamais relus ni écrasés par l'utilisateur.
 //
 // Sureté : seuls les fichiers listés dans le manifeste
-// (.notecore-export.json) sont jamais supprimés — un .md étranger dans le
-// dossier n'est pas touché. Les écritures sont atomiques (fichier
+// (.notecore-export.json) sont jamais supprimés ni réécrits — un .md étranger
+// dans le dossier n'est pas touché, même s'il porte le nom d'une note. Les écritures sont atomiques (fichier
 // temporaire + renommage) et un contenu inchangé n'est pas réécrit, pour
 // que git et les outils d'indexation ne voient pas de bruit.
 package exporter
@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,8 +30,10 @@ import (
 const ManifestName = ".notecore-export.json"
 
 const (
-	maxNameLen  = 80 // runes, marge sous les limites des systèmes de fichiers
-	manifestVer = 1
+	maxNameLen = 80 // runes, pour rester lisible
+	// Un nom de fichier est limité à 255 octets ; marge pour « -2.md ».
+	maxNameBytes = 239
+	manifestVer  = 1
 )
 
 // Result résume une synchronisation pour l'interface.
@@ -77,14 +80,52 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		return res, fmt.Errorf("export : lecture des dossiers : %w", err)
 	}
 
-	targets, dirs, err := plan(all, folders)
+	oldManifest, err := readManifest(dir)
+	if err != nil {
+		return res, err
+	}
+	// Un fichier présent mais absent du manifeste appartient à l'utilisateur :
+	// la note prend un autre nom. Un contenu identique vient d'un export dont
+	// le manifeste s'est perdu, il est repris tel quel.
+	foreign := func(rel, body string) bool {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		info, err := os.Lstat(path)
+		if err != nil || sameFile(path, body) {
+			return false
+		}
+		return !slices.ContainsFunc(oldManifest.Files, func(old string) bool {
+			if old == rel {
+				return true
+			}
+			if !strings.EqualFold(old, rel) {
+				return false
+			}
+			// Seule la casse change : un même fichier sous Windows et macOS,
+			// deux fichiers distincts sous Linux.
+			oldInfo, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(old)))
+			return err == nil && os.SameFile(oldInfo, info)
+		})
+	}
+
+	targets, dirs, err := plan(all, folders, foreign)
 	if err != nil {
 		return res, err
 	}
 
-	oldManifest, err := readManifest(dir)
-	if err != nil {
-		return res, err
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return res, fmt.Errorf("export : création du dossier : %w", err)
+	}
+	// Les fichiers à venir sont déclarés avant d'être écrits : après une
+	// interruption, la passe suivante les reconnaît au lieu de les prendre
+	// pour des fichiers de l'utilisateur et d'en créer d'autres à côté.
+	next := manifest{Version: manifestVer, Files: sortedKeys(targets), Dirs: sortedDirKeys(dirs)}
+	if !containsAll(oldManifest.Files, next.Files) {
+		during := next
+		during.Files = append(slices.Clone(next.Files), oldManifest.Files...)
+		during.Dirs = append(slices.Clone(next.Dirs), oldManifest.Dirs...)
+		if err := writeManifest(dir, during); err != nil {
+			return res, err
+		}
 	}
 
 	for _, rel := range oldManifest.Files {
@@ -102,32 +143,34 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		}
 	}
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return res, fmt.Errorf("export : création du dossier : %w", err)
-	}
 	for d := range dirs {
 		if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(d)), 0o755); err != nil {
 			return res, fmt.Errorf("export : création de %s : %w", d, err)
 		}
 	}
 
-	written := 0
-	for rel, body := range targets {
-		path := filepath.Join(dir, filepath.FromSlash(rel))
+	// Un fichier bloqué (verrou, droits) n'empêche pas les autres d'être à jour.
+	failed, firstErr := 0, error(nil)
+	for _, rel := range next.Files {
+		path, body := filepath.Join(dir, filepath.FromSlash(rel)), targets[rel]
 		if sameFile(path, body) {
 			continue
 		}
 		if err := writeAtomic(path, body); err != nil {
-			return res, fmt.Errorf("export de %s : %w", rel, err)
+			failed++
+			if firstErr == nil {
+				firstErr = fmt.Errorf("%s : %w", rel, err)
+			}
 		}
-		written++
 	}
 
-	// Le manifeste est réécrit en dernier : s'il est à jour, la passe
-	// suivante saura exactement ce qui lui appartient.
-	m := manifest{Version: manifestVer, Files: sortedKeys(targets), Dirs: sortedDirKeys(dirs)}
-	if err := writeAtomic(filepath.Join(dir, ManifestName), string(mustJSON(m))); err != nil {
-		return res, fmt.Errorf("export : manifeste : %w", err)
+	// Le manifeste oublie les fichiers retirés.
+	if err := writeManifest(dir, next); err != nil {
+		return res, err
+	}
+
+	if failed > 0 {
+		return res, fmt.Errorf("export : %d fichier(s) non écrit(s), dont %w", failed, firstErr)
 	}
 
 	res.Files = len(targets)
@@ -141,7 +184,8 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 // des dossiers nécessaires. Les noms de fichiers et de dossiers sont
 // désambiguïsés de façon déterministe (tri titre puis identifiant) pour que
 // deux synchronisations successives ne renomment rien sans raison.
-func plan(all []notes.Note, folders []notes.Folder) (map[string]string, map[string]bool, error) {
+// `foreign` signale un chemin occupé par un fichier de l'utilisateur.
+func plan(all []notes.Note, folders []notes.Folder, foreign func(rel, body string) bool) (map[string]string, map[string]bool, error) {
 	byID := make(map[string]notes.Folder, len(folders))
 	for _, f := range folders {
 		byID[f.ID] = f
@@ -213,18 +257,18 @@ func plan(all []notes.Note, folders []notes.Folder) (map[string]string, map[stri
 	})
 
 	targets := make(map[string]string, len(items))
-	counts := map[string]int{}
+	// En minuscules : Windows et macOS confondent « Cours.md » et « cours.md ».
+	used := make(map[string]bool, len(items))
 	for _, it := range items {
-		key := it.relDir + "/" + it.base
-		counts[key]++
-		name := it.base
-		if counts[key] > 1 {
-			name = fmt.Sprintf("%s-%d", it.base, counts[key])
-		}
-		rel := name + ".md"
+		stem := it.base
 		if it.relDir != "" {
-			rel = it.relDir + "/" + rel
+			stem = it.relDir + "/" + it.base
 		}
+		rel := stem + ".md"
+		for i := 2; used[strings.ToLower(rel)] || foreign(rel, it.body); i++ {
+			rel = fmt.Sprintf("%s-%d.md", stem, i)
+		}
+		used[strings.ToLower(rel)] = true
 		targets[rel] = it.body
 	}
 	return targets, dirs, nil
@@ -274,8 +318,12 @@ func sanitize(name string) string {
 		return "sans-titre"
 	}
 	r := []rune(s)
-	if len(r) > maxNameLen {
-		s = strings.TrimRight(string(r[:maxNameLen]), " .-")
+	cut := min(len(r), maxNameLen)
+	for len(string(r[:cut])) > maxNameBytes {
+		cut--
+	}
+	if cut < len(r) {
+		s = strings.TrimRight(string(r[:cut]), " .-")
 		if s == "" {
 			s = "sans-titre"
 		}
@@ -303,7 +351,8 @@ func sameFile(path string, body string) bool {
 // writeAtomic écrit via un temporaire dans le même dossier puis renomme :
 // un lecteur ne voit jamais un fichier à moitié écrit.
 func writeAtomic(path string, body string) error {
-	tmp := path + ".tmp-notecore"
+	// Nom fixe : ajouté au nom final, un suffixe dépasserait la limite.
+	tmp := filepath.Join(filepath.Dir(path), ".notecore-export.tmp")
 	if err := os.WriteFile(tmp, []byte(body), 0o644); err != nil {
 		return err
 	}
@@ -335,6 +384,21 @@ func readManifest(dir string) (manifest, error) {
 		return manifest{}, nil
 	}
 	return m, nil
+}
+
+func writeManifest(dir string, m manifest) error {
+	if err := writeAtomic(filepath.Join(dir, ManifestName), string(mustJSON(m))); err != nil {
+		return fmt.Errorf("export : manifeste : %w", err)
+	}
+	return nil
+}
+
+// containsAll : `sorted` (triée) contient-elle tous ces chemins ?
+func containsAll(sorted, wanted []string) bool {
+	return !slices.ContainsFunc(wanted, func(rel string) bool {
+		_, found := slices.BinarySearch(sorted, rel)
+		return !found
+	})
 }
 
 func mustJSON(v any) []byte {

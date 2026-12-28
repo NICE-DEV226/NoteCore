@@ -9,7 +9,7 @@
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import { api } from '../api/client';
-  import { createNote, selectedNote, updateSelected } from '../stores/workspace';
+  import { createNote, selectedNote, updateNote } from '../stores/workspace';
 
   interface Template {
     id: string;
@@ -85,9 +85,12 @@
     busy = true;
     error = '';
     try {
-      await createNote(null);
-      // createNote sélectionne la nouvelle note ; on y dépose le modèle.
-      updateSelected({ content: t.content });
+      const created = await createNote(null);
+      if (!created) {
+        error = 'Création impossible.';
+        return;
+      }
+      updateNote(created.id, { content: t.content });
       onclose();
     } catch (e) {
       error = e instanceof Error ? e.message : 'Création impossible.';

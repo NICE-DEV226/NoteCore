@@ -89,11 +89,16 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 	// Téléchargement dans un dossier temporaire : pour pacman/dpkg le
 	// paquet doit survivre à l'invite d'authentification pkexec, /tmp
 	// convient (nettoyé au prochain démarrage du système).
-	tmp, err := os.MkdirTemp("", "notecore-update-")
+	tmp, err := os.MkdirTemp("", updateTempPrefix)
 	if err != nil {
 		return UpdateResult{}, fmt.Errorf("dossier temporaire : %w", err)
 	}
-	defer os.RemoveAll(tmp)
+	keepTmp := false
+	defer func() {
+		if !keepTmp {
+			os.RemoveAll(tmp)
+		}
+	}()
 
 	pkgPath := filepath.Join(tmp, plan.assetName)
 	if err := n.downloadFile(ctx, plan.assetURL, pkgPath); err != nil {
@@ -133,21 +138,18 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 		return UpdateResult{Method: plan.method, Message: fmt.Sprintf("NoteCore %s installée — redémarrage.", latest), Restart: true}, nil
 	case "windows":
 		// L'installateur NSIS se lance avec /S (silencieux si supporté,
-		// assistant sinon) ; l'application se ferme pour libérer les
-		// fichiers. Le parcours de l'installeur se charge du reste.
-		if err := exec.Command(pkgPath, "/S").Start(); err != nil {
-			return UpdateResult{}, fmt.Errorf("lancement de l'installateur : %w", err)
-		}
-		time.Sleep(700 * time.Millisecond)
-		wailsruntime.Quit(n.callContext())
+		// assistant sinon) une fois l'application fermée : lancé avant, il
+		// trouverait notecore.exe encore verrouillé. Le dossier temporaire
+		// lui survit, SweepTemp le retire plus tard.
+		keepTmp = true
+		n.quitThenRun(pkgPath, "/S")
 		return UpdateResult{Method: plan.method, Message: "Installateur lancé — l'application redémarre ensuite.", Restart: true}, nil
 	case "macos":
 		appPath, err := applyMacUpdate(pkgPath, exe)
 		if err != nil {
 			return UpdateResult{}, err
 		}
-		_ = exec.Command("open", "-n", appPath).Start()
-		wailsruntime.Quit(n.callContext())
+		n.quitThenRun("open", "-n", appPath)
 		return UpdateResult{Method: plan.method, Message: fmt.Sprintf("NoteCore %s installée — redémarrage.", latest), Restart: true}, nil
 	default: // manual
 		dest := filepath.Join(home, "Downloads", plan.assetName)
@@ -653,15 +655,37 @@ func runBestEffort(name string, args ...string) {
 	}
 }
 
-// relaunchAndQuit démarre la nouvelle version puis quitte
-// l'instance courante. Le nouveau processus ouvre la même base :
-// SQLite/WAL tolère le bref chevauchement le temps de la fermeture.
+// relaunchAndQuit ferme l'application puis démarre la nouvelle version.
 func (n *NoteCore) relaunchAndQuit() {
-	if exe, err := os.Executable(); err == nil {
-		if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
-			exe = resolved
-		}
-		_ = exec.Command(exe).Start()
+	exe, err := os.Executable()
+	if err != nil {
+		wailsruntime.Quit(n.callContext())
+		return
 	}
+	if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
+		exe = resolved
+	}
+	n.quitThenRun(exe)
+}
+
+// quitThenRun demande la fermeture ; main lance la commande ensuite, une fois
+// la dernière saisie écrite et la base fermée (RunAfterExit).
+func (n *NoteCore) quitThenRun(name string, args ...string) {
+	n.mu.Lock()
+	n.afterExit = exec.Command(name, args...)
+	n.mu.Unlock()
 	wailsruntime.Quit(n.callContext())
+}
+
+// RunAfterExit lance la commande prévue par une mise à jour, s'il y en a une.
+// À appeler en tout dernier, base fermée.
+func (n *NoteCore) RunAfterExit() error {
+	n.mu.Lock()
+	cmd := n.afterExit
+	n.afterExit = nil
+	n.mu.Unlock()
+	if cmd == nil {
+		return nil
+	}
+	return cmd.Start()
 }

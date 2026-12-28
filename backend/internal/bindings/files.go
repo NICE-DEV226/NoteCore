@@ -40,6 +40,9 @@ func (n *NoteCore) ListArchive(id string) (ArchiveListing, error) {
 
 const tempPrefix = "notecore-open-"
 
+// updateTempPrefix nomme les dossiers de téléchargement des mises à jour.
+const updateTempPrefix = "notecore-update-"
+
 // OpenAttachment ouvre une pièce jointe avec l'application par défaut du
 // système, mais seulement pour les types passifs (liste blanche, voir
 // notes.IsOpenable) : une pièce jointe est une donnée, jamais un programme.
@@ -91,6 +94,8 @@ func fileURL(path string) string {
 // pas pu se fermer proprement (plantage, coupure).
 func SweepTemp() {
 	matches, _ := filepath.Glob(filepath.Join(os.TempDir(), tempPrefix+"*"))
+	updates, _ := filepath.Glob(filepath.Join(os.TempDir(), updateTempPrefix+"*"))
+	matches = append(matches, updates...)
 	cutoff := time.Now().Add(-24 * time.Hour)
 	for _, m := range matches {
 		if info, err := os.Stat(m); err == nil && info.ModTime().Before(cutoff) {

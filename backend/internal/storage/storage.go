@@ -59,7 +59,10 @@ func OpenWithReport(path string) (*sql.DB, MigrationReport, error) {
 
 	// PRAGMA posés à l'ouverture, pas de valeurs implicites. Connexion
 	// unique et bornée : le pool ne s'élargit pas à l'occasion.
-	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+	// _txlock=immediate : une transaction prend le verrou d'écriture dès son
+	// début. Sinon elle lit, puis échoue sans attendre si un autre processus a
+	// écrit entre-temps — busy_timeout ne couvre pas ce cas.
+	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, MigrationReport{}, fmt.Errorf("ouverture : %w", err)

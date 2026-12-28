@@ -9,6 +9,7 @@ import { derived, get, writable } from 'svelte/store';
 import { api } from '../api/client';
 import { refreshReview, scheduleReviewRefresh } from './review';
 import { filesOpen } from './files';
+import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
 import type {
   Folder,
@@ -26,6 +27,8 @@ import type {
 
 /** Délai sans saisie avant écriture (cahier des charges §3.5 : courte période). */
 const AUTOSAVE_DELAY_MS = 800;
+/** Une saisie sans pause est tout de même écrite à cet intervalle. */
+const AUTOSAVE_MAX_WAIT_MS = 3000;
 
 // ---------------------------------------------------------------------------
 // État brut
@@ -87,8 +90,8 @@ let workspaceListenersReady = false;
 let lastSearchedQuery: string | null = null;
 
 function handleBeforeUnload(e: BeforeUnloadEvent): void {
-  if (!pendingPatch) return;
-  void performSave();
+  if (!saveQueue.hasPending) return;
+  void saveQueue.flush();
   // L'écriture passe par le pont Wails et ne peut pas être attendue :
   // on demande confirmation plutôt que de perdre la saisie en silence.
   e.preventDefault();
@@ -97,13 +100,13 @@ function handleBeforeUnload(e: BeforeUnloadEvent): void {
 
 /** Filet de sécurité : exécuté même si `beforeunload` est ignoré. */
 function handlePageHide(): void {
-  if (pendingPatch) void performSave();
+  if (saveQueue.hasPending) void saveQueue.flush();
 }
 
 /** Fenêtre masquée (fenêtre réduite, session verrouillée) : on écrit tout
  *  de suite plutôt que d'attendre le délai d'autosauvegarde. */
 function handleVisibilityChange(): void {
-  if (document.visibilityState === 'hidden' && pendingPatch) void performSave();
+  if (document.visibilityState === 'hidden' && saveQueue.hasPending) void saveQueue.flush();
 }
 
 /** Relance de la recherche backend, défendue contre les réponses en retard. */
@@ -230,82 +233,44 @@ export const favoritesCount = derived(notes, ($notes) => $notes.filter((n) => n.
 // Autosauvegarde
 // ---------------------------------------------------------------------------
 
-let pendingPatch: { id: string; patch: NotePatch } | null = null;
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearSaveTimer(): void {
-  if (saveTimer !== null) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-  }
-}
-
-function scheduleSave(id: string, patch: NotePatch): void {
-  pendingPatch = { id, patch };
-  saveState.set('dirty');
-  clearSaveTimer();
-  saveTimer = setTimeout(() => void performSave(), AUTOSAVE_DELAY_MS);
-}
-
-/**
- * Les écritures sont jouées l'une après l'autre. Chaque appel du pont Wails
- * s'exécute dans sa propre goroutine : deux `updateNote` simultanés pourraient
- * être validés dans le désordre, et l'ancien état écraserait le plus récent.
- * Chaque écriture relit `pendingPatch` à son tour, donc la dernière saisie
- * l'emporte toujours.
- */
-let saveChain: Promise<void> = Promise.resolve();
-
-function performSave(): Promise<void> {
-  const run = saveChain.then(writePending);
-  saveChain = run.catch(() => undefined);
-  return run;
-}
-
-async function writePending(): Promise<void> {
-  const current = pendingPatch;
-  if (!current) return;
-  const { id, patch } = current;
-  clearSaveTimer();
-  saveState.set('saving');
-  try {
-    const updated = await api.updateNote(id, patch);
-    // Une saisie plus récente peut avoir remplacé ce patch pendant
-    // l'attente : ne retirer de la file que celui qui vient d'être écrit.
-    if (pendingPatch === current) pendingPatch = null;
+const saveQueue = new SaveQueue<NotePatch, Note>({
+  delayMs: AUTOSAVE_DELAY_MS,
+  maxWaitMs: AUTOSAVE_MAX_WAIT_MS,
+  write: (id, patch) => api.updateNote(id, patch),
+  onState: (state) => saveState.set(state),
+  onSaved: (id, updated, superseded) => {
     notes.update((list) =>
       list.map((n) => {
         if (n.id !== id) return n;
         // Une saisie plus récente est en attente : ne pas écraser
         // les champs modifiés localement depuis cette écriture.
-        if (pendingPatch?.id === id) {
-          return { ...n, updatedAt: updated.updatedAt, tags: [...(n.tags ?? [])] };
-        }
-        return { ...updated, tags: [...(updated.tags ?? [])] };
+        if (superseded) return { ...n, updatedAt: updated.updatedAt };
+        // Le backend retire les espaces au bord du titre. Le champ les garde :
+        // sinon « Réunion » + pause + « budget » donne « Réunionbudget ».
+        const title = n.title.trim() === updated.title ? n.title : updated.title;
+        return { ...updated, title, tags: [...(updated.tags ?? [])] };
       })
     );
-    if (!pendingPatch) saveState.set('saved');
     // Le contenu vient de changer : l'index de recherche backend est
     // lui aussi potentiellement périmé — on relance si une requête
     // est active (CDC §3.3 : résultats toujours justes).
     if (get(searchQuery).trim()) scheduleSearch(50);
     // Les cartes de révision suivent le texte de la note (ADR-007).
     scheduleReviewRefresh();
-    scheduleInboxRefresh(2500);
-  } catch {
-    saveState.set('error');
-    // Le patch est conservé pour que « Réessayer » rejoue réellement
-    // l'écriture (CDC §3.5). S'il a été remplacé par une saisie plus
-    // récente, cette dernière porte déjà l'état complet : ne pas écraser.
-    if (!pendingPatch) pendingPatch = current;
+    // Calcul coûteux : plus long que l'écart entre deux écritures, il attend
+    // que la saisie s'arrête.
+    scheduleInboxRefresh(AUTOSAVE_MAX_WAIT_MS + 1000);
   }
+});
+
+/** Annonce « Enregistré », sauf si une autre note attend encore d'être écrite. */
+function markSavedIfIdle(): void {
+  if (!saveQueue.hasPending) saveState.set('saved');
 }
 
-/** Force l'écriture immédiate des modifications en attente. */
-export async function flushSave(): Promise<void> {
-  if (!pendingPatch) return;
-  clearSaveTimer();
-  await performSave();
+/** Force l'écriture immédiate. `false` : des modifications restent non écrites. */
+export function flushSave(): Promise<boolean> {
+  return saveQueue.flush();
 }
 
 // ---------------------------------------------------------------------------
@@ -347,7 +312,9 @@ export async function initWorkspace(): Promise<void> {
 /** Relit notes et dossiers (après un import, par exemple), sans toucher à la sélection. */
 export async function reloadData(): Promise<void> {
   const [loadedNotes, loadedFolders] = await Promise.all([api.listNotes(), api.listFolders()]);
-  notes.set(loadedNotes ?? []);
+  // La base ne connaît pas encore les modifications en file : elles restent
+  // affichées par-dessus ce qui vient d'être relu.
+  notes.set((loadedNotes ?? []).map((n) => ({ ...n, ...saveQueue.pendingFor(n.id) })));
   folders.set(loadedFolders ?? []);
   void refreshReview();
   void refreshInbox();
@@ -399,13 +366,16 @@ export async function selectNote(id: string): Promise<void> {
   selectedNoteId.set(id);
 }
 
-export async function createNote(folderId: string | null = null): Promise<void> {
+/** Renvoie la note créée, ou `null` si la création a échoué. */
+export async function createNote(folderId: string | null = null): Promise<Note | null> {
   await flushSave();
   try {
     const note = await api.createNote({ folderId });
     adoptNewNote(note);
+    return note;
   } catch {
     saveState.set('error');
+    return null;
   }
 }
 
@@ -417,7 +387,7 @@ function adoptNewNote(note: Note): void {
   filesOpen.set(false);
   trashOpen.set(false);
   selectedNoteId.set(note.id);
-  saveState.set('saved');
+  markSavedIfIdle();
 }
 
 /**
@@ -453,24 +423,19 @@ export async function createDailyNote(): Promise<void> {
  */
 export function updateSelected(patch: NotePatch): void {
   const id = get(selectedNoteId);
-  if (!id) return;
-  let updatedNote: Note | null = null;
-  notes.update((list) =>
-    list.map((n) => {
-      if (n.id !== id) return n;
-      updatedNote = { ...n, ...patch };
-      return updatedNote;
-    })
-  );
-  const note = updatedNote as Note | null;
-  if (!note) return;
-  scheduleSave(id, {
-    title: note.title,
-    content: note.content,
-    tags: note.tags ?? [],
-    folderId: note.folderId,
-    isPinned: note.isPinned
-  });
+  if (id) updateNote(id, patch);
+}
+
+/**
+ * Même chose pour une note désignée : à employer après une attente, quand
+ * l'utilisateur a pu ouvrir une autre note entre-temps.
+ */
+export function updateNote(id: string, patch: NotePatch): void {
+  if (!get(notes).some((n) => n.id === id)) return;
+  notes.update((list) => list.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+  // Seuls les champs modifiés : renvoyer aussi le dossier ferait échouer sans
+  // fin une écriture en attente, si ce dossier est supprimé entre-temps.
+  saveQueue.schedule(id, patch);
 }
 
 export async function togglePin(id: string): Promise<void> {
@@ -484,7 +449,7 @@ export async function togglePin(id: string): Promise<void> {
     })
   );
   const note = next as Note | null;
-  if (note) scheduleSave(id, { isPinned: note.isPinned });
+  if (note) saveQueue.schedule(id, { isPinned: note.isPinned });
 }
 
 export async function deleteNote(id: string): Promise<void> {
@@ -494,7 +459,7 @@ export async function deleteNote(id: string): Promise<void> {
     notes.update((list) => list.filter((n) => n.id !== id));
     if (get(selectedNoteId) === id) selectedNoteId.set(null);
     if (get(splitNoteId) === id) splitNoteId.set(null);
-    saveState.set('saved');
+    markSavedIfIdle();
     void refreshTrash();
     void refreshReview();
     announce('Note déplacée à la corbeille — restauration possible depuis « Corbeille ».');
@@ -523,6 +488,8 @@ export async function restoreTrashedNote(id: string): Promise<void> {
 export async function deleteTrashedForever(id: string): Promise<boolean> {
   try {
     await api.deleteNoteForever(id);
+    // La note n'existe plus : une écriture en échec ne réussirait jamais.
+    saveQueue.discard(id);
     trashedNotes.update((list) => list.filter((n) => n.id !== id));
     void refreshReview();
     return true;
@@ -536,6 +503,7 @@ export async function deleteTrashedForever(id: string): Promise<boolean> {
 export async function emptyTrashAll(): Promise<void> {
   try {
     const n = await api.emptyTrash();
+    for (const note of get(trashedNotes)) saveQueue.discard(note.id);
     trashedNotes.set([]);
     void refreshReview();
     announce(n === 0 ? 'La corbeille était déjà vide.' : `${n} note${n > 1 ? 's' : ''} détruite${n > 1 ? 's' : ''} définitivement.`);
@@ -590,6 +558,8 @@ export async function renameFolder(id: string, name: string): Promise<boolean> {
 
 /** Supprime un dossier sans rien perdre : notes et sous-dossiers montent d'un niveau. */
 export async function deleteFolder(id: string): Promise<boolean> {
+  // Un rangement dans ce dossier peut encore attendre d'être écrit.
+  await flushSave();
   folderError.set(null);
   try {
     const parent = get(folders).find((f) => f.id === id)?.parentId ?? null;
@@ -764,7 +734,7 @@ export async function acceptAllConfident(): Promise<number> {
 
 /** Rejoue l'écriture en attente après un échec (CDC §3.5). */
 export async function retrySave(): Promise<void> {
-  await performSave();
+  await saveQueue.flush();
 }
 
 export function clearSearch(): void {
@@ -809,6 +779,7 @@ export async function exportSelectedNote(): Promise<void> {
 
 /** Archive toutes les notes avec leur manifeste (§3.7). */
 export async function exportAllNotes(): Promise<void> {
+  await flushSave();
   try {
     const done = await api.exportAllNotes();
     if (done) notifyTransfer('info', 'Archive d’export créée.');
@@ -819,9 +790,14 @@ export async function exportAllNotes(): Promise<void> {
 
 /** Sauvegarde complète vérifiable de la base (VACUUM INTO, ADR-004). */
 export async function createBackup(): Promise<void> {
+  // La sauvegarde lit la base : la dernière saisie doit y être.
+  const complete = await flushSave();
   try {
     const done = await api.createBackup();
-    if (done) notifyTransfer('info', 'Sauvegarde créée.');
+    if (done && complete) notifyTransfer('info', 'Sauvegarde créée.');
+    else if (done) {
+      notifyTransfer('error', "Sauvegarde créée, mais sans vos dernières modifications : elles n'ont pas pu être enregistrées.");
+    }
   } catch (err) {
     notifyTransfer('error', `Échec de la sauvegarde : ${transferErrorText(err)}`);
   }
@@ -854,7 +830,11 @@ export async function restoreBackup(): Promise<void> {
   try {
     // Aucune écriture différée ne doit subsister : elle pourrait se
     // déclencher pendant la restauration et écrire dans la base restaurée.
-    await flushSave();
+    if (!(await flushSave())) {
+      throw new Error(
+        "des modifications n'ont pas pu être enregistrées. Copiez votre texte, puis réessayez ou relancez NoteCore"
+      );
+    }
     const safetyPath = await api.restoreBackup(preview.path);
     await initWorkspace();
     selectedNoteId.set(null);

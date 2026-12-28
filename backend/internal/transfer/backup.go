@@ -26,13 +26,29 @@ const (
 	// backupFormatVersion est la version du conteneur de sauvegarde
 	// (la disposition de l'archive et du manifeste, pas le schéma).
 	backupFormatVersion = 1
-	// maxDatabaseBytes borne la base décompressée : au-delà, refus.
-	maxDatabaseBytes int64 = 512 << 20 // 512 Mio
+	// trustedDatabaseBytes : taille décompressée toujours acceptée.
+	trustedDatabaseBytes int64 = 512 << 20 // 512 Mio
+	// maxCompressionRatio borne les bases plus grosses. Les pièces jointes ne
+	// se compressent presque pas et le texte autour de 10:1 ; une bombe zip
+	// approche 1000:1.
+	maxCompressionRatio = 100
 	// maxManifestBytes borne la lecture du manifeste en mémoire.
 	maxManifestBytes int64 = 1 << 20 // 1 Mio
 	// maxArchiveEntries borne le nombre d'entrées de l'archive.
 	maxArchiveEntries = 64
 )
+
+// maxDatabaseBytes borne la base décompressée d'une archive. Une limite fixe
+// rendrait irrécupérable la sauvegarde d'un carnet riche en pièces jointes,
+// créée sans erreur : la borne suit donc la taille réelle du fichier, jamais
+// celle qu'une archive piégée déclare dans ses en-têtes.
+func maxDatabaseBytes(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, fmt.Errorf("taille de la sauvegarde : %w", err)
+	}
+	return max(trustedDatabaseBytes, info.Size()*maxCompressionRatio), nil
+}
 
 // tablesBackup liste les tables qu'une sauvegarde exploitable doit
 // contenir au minimum. Une base à l'intégrité correcte mais au schéma
@@ -295,7 +311,11 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 		if entry.Name != "notecore.db" {
 			continue
 		}
-		if entry.UncompressedSize64 > uint64(maxDatabaseBytes) {
+		limit, err := maxDatabaseBytes(path)
+		if err != nil {
+			return "", err
+		}
+		if entry.UncompressedSize64 > uint64(limit) {
 			return "", fmt.Errorf("base sauvegardée trop volumineuse (%d octets)", entry.UncompressedSize64)
 		}
 		tmp, err := os.CreateTemp("", "notecore-restore-*.db")
@@ -305,11 +325,11 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 		reader, err := entry.Open()
 		var written int64
 		if err == nil {
-			written, err = io.Copy(tmp, io.LimitReader(reader, maxDatabaseBytes+1))
+			written, err = io.Copy(tmp, io.LimitReader(reader, limit+1))
 			reader.Close()
 		}
 		switch {
-		case err == nil && written > maxDatabaseBytes:
+		case err == nil && written > limit:
 			err = fmt.Errorf("base extraite trop volumineuse (%d octets)", written)
 		case err == nil && expectedSize > 0 && written != expectedSize:
 			err = fmt.Errorf("taille extraite divergente : %d octets lus, %d annoncés", written, expectedSize)
@@ -440,6 +460,12 @@ func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 		os.Remove(tmpZip)
 		return err
 	}
+	// 3. Relecture par le chemin exact de la restauration, avant de remplacer
+	// une sauvegarde précédente : « créée » doit vouloir dire « restaurable ».
+	if _, err := ValidateBackup(tmpZip); err != nil {
+		os.Remove(tmpZip)
+		return fmt.Errorf("la sauvegarde relue est inutilisable : %w", err)
+	}
 	if err := os.Rename(tmpZip, dest); err != nil {
 		os.Remove(tmpZip)
 		return fmt.Errorf("installation de la sauvegarde : %w", err)
@@ -449,10 +475,7 @@ func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 	if err := os.Chmod(dest, 0o600); err != nil {
 		return fmt.Errorf("permissions de la sauvegarde : %w", err)
 	}
-	// Le renommage est durable : on synchronise le répertoire parent.
-	if err := syncDir(filepath.Dir(dest)); err != nil {
-		return err
-	}
+	syncDir(filepath.Dir(dest))
 	return nil
 }
 
@@ -508,20 +531,15 @@ func writeZip(tmpZip, tmpDB string, manifestRaw []byte) error {
 }
 
 // syncDir force l'écriture des métadonnées du répertoire (durabilité du
-// renommage). Best-effort selon les systèmes de fichiers.
-func syncDir(dir string) error {
-	if dir == "" {
-		dir = "."
-	}
+// renommage). Sans garantie : Windows refuse cette opération sur un dossier,
+// et la sauvegarde est de toute façon déjà complète et en place.
+func syncDir(dir string) {
 	d, err := os.Open(dir)
 	if err != nil {
-		return fmt.Errorf("synchronisation du répertoire : %w", err)
+		return
 	}
 	defer d.Close()
-	if err := d.Sync(); err != nil {
-		return fmt.Errorf("synchronisation du répertoire : %w", err)
-	}
-	return nil
+	_ = d.Sync()
 }
 
 // checksumFile calcule l'empreinte et la taille d'un fichier.
@@ -569,7 +587,11 @@ func ValidateBackup(path string) (*BackupManifest, error) {
 	if manifestEntry == nil {
 		return nil, fmt.Errorf("archive incomplète : le manifeste est absent")
 	}
-	if dbEntry.UncompressedSize64 > uint64(maxDatabaseBytes) {
+	limit, err := maxDatabaseBytes(path)
+	if err != nil {
+		return nil, err
+	}
+	if dbEntry.UncompressedSize64 > uint64(limit) {
 		return nil, fmt.Errorf("sauvegarde trop volumineuse (%d octets)", dbEntry.UncompressedSize64)
 	}
 	if manifestEntry.UncompressedSize64 > uint64(maxManifestBytes) {
@@ -599,11 +621,11 @@ func ValidateBackup(path string) (*BackupManifest, error) {
 	if manifest.Size <= 0 {
 		return nil, fmt.Errorf("manifeste invalide : taille absente")
 	}
-	if manifest.Size > maxDatabaseBytes {
+	if manifest.Size > limit {
 		return nil, fmt.Errorf("sauvegarde trop volumineuse (%d octets)", manifest.Size)
 	}
 
-	sha, size, err := checksumZipEntry(dbEntry, maxDatabaseBytes)
+	sha, size, err := checksumZipEntry(dbEntry, limit)
 	if err != nil {
 		return nil, err
 	}

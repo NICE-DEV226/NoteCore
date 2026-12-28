@@ -10,31 +10,59 @@
    * flèches = naviguer · case [ ]/[x] cliquable · chevron = replier.
    */
   import Icon from '../components/Icon.svelte';
-  import { checkboxState, parseOutline, serializeOutline, taskText, type OutlineNode as Node } from './outline';
+  import { checkboxState, isOutline, parseOutline, serializeOutline, taskText, type OutlineNode as Node } from './outline';
 
   let {
     content,
     onChange,
+    oncancel,
     spellcheck = true
-  }: { content: string; onChange: (text: string) => void; spellcheck?: boolean } = $props();
+  }: {
+    content: string;
+    onChange: (text: string) => void;
+    /** La note n'est pas un plan et l'utilisateur refuse de la convertir. */
+    oncancel: () => void;
+    spellcheck?: boolean;
+  } = $props();
 
   let nextId = 1;
   const nid = () => nextId++;
 
   // Le composant est remonté par note ({#key}) : le contenu initial est
   // capturé une fois, les frappes suivantes passent par onChange.
-  function initialNodes(): Node[] {
-    return parseOutline(content, nid);
+  function initialContent(): string {
+    return content;
   }
-  let nodes = $state(initialNodes());
+  /** Dernier texte lu ou émis : tout autre contenu vient de l'extérieur. */
+  let known = initialContent();
+  let nodes = $state(parseOutline(known, nid));
+  /** Faux tant que la note perdrait sa mise en forme : rien n'est modifiable. */
+  let editable = $state(isOutline(known));
   /** Ids des nœuds dont les enfants sont repliés. */
   let collapsed = $state<Set<number>>(new Set());
   /** Nœud racine du zoom (null = plan entier). */
   let zoomId = $state<number | null>(null);
   let inputs = $state<HTMLInputElement[]>([]);
 
+  // Version rétablie, annulation, fichier joint… : le plan affiché doit suivre,
+  // sinon la frappe suivante réécrirait l'ancien texte par-dessus.
+  $effect.pre(() => {
+    if (content === known) return;
+    known = content;
+    nodes = parseOutline(content, nid);
+    editable = isOutline(content);
+    collapsed = new Set();
+    zoomId = null;
+  });
+
   function emit(): void {
-    onChange(serializeOutline(nodes));
+    known = serializeOutline(nodes);
+    onChange(known);
+  }
+
+  function convert(): void {
+    editable = true;
+    emit();
   }
 
   function hasChildren(index: number): boolean {
@@ -286,6 +314,19 @@
   }
 </script>
 
+{#if !editable}
+<div class="convert" role="group" aria-label="Conversion en plan">
+  <p class="convert-title">Cette note n'est pas un plan</p>
+  <p>
+    Le mode Brainstorm n'écrit que des puces. La convertir transformerait chaque ligne en puce :
+    titres, tableaux, blocs de code et paragraphes perdraient leur mise en forme.
+  </p>
+  <div class="convert-actions">
+    <button class="convert-btn main" onclick={oncancel}>Revenir à l'édition</button>
+    <button class="convert-btn" onclick={convert}>Convertir en plan</button>
+  </div>
+</div>
+{:else}
 <div class="outline" role="tree" aria-label="Plan de brainstorm">
   {#if zoomRange}
     <nav class="crumbs" aria-label="Position dans le plan">
@@ -360,8 +401,52 @@
     Ctrl+Maj+→ : zoom sur la branche · Échap : dézoomer · flèches : naviguer
   </p>
 </div>
+{/if}
 
 <style>
+  .convert {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 2rem;
+    text-align: center;
+    color: var(--text-soft);
+  }
+  .convert p {
+    margin: 0;
+    max-width: 46ch;
+    font-size: 0.85rem;
+  }
+  .convert .convert-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .convert-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+  .convert-btn {
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .convert-btn:hover {
+    background: var(--hover);
+  }
+  .convert-btn.main {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
   .outline {
     flex: 1;
     min-height: 0;

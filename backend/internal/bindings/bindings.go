@@ -12,10 +12,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/options"
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"notecore/backend/internal/exporter"
 	"notecore/backend/internal/notes"
@@ -44,6 +48,10 @@ type NoteCore struct {
 	mu          sync.Mutex
 	pending     *pendingImport
 	tempDirs    []string
+	// Commande à lancer une fois l'application fermée (mise à jour).
+	afterExit *exec.Cmd
+	// Retient la fermeture jusqu'à la dernière écriture, voir closing.go.
+	closing *closeGuard
 	// Dossier des données de l'utilisateur, montré dans le guide de prise en main.
 	dataDir string
 }
@@ -52,7 +60,9 @@ func New(svc *notes.Service, db *sql.DB) *NoteCore {
 	if db == nil {
 		panic("bindings : base absente")
 	}
-	return &NoteCore{svc: svc, prefs: preferences.New(db), rev: review.New(db), db: db, shares: share.NewManager(), exporter: exporter.New(svc)}
+	n := &NoteCore{svc: svc, prefs: preferences.New(db), rev: review.New(db), db: db, shares: share.NewManager(), exporter: exporter.New(svc)}
+	n.closing = n.newCloseGuard()
+	return n
 }
 
 // Startup reçoit le contexte du runtime Wails (appelé automatiquement).
@@ -65,6 +75,13 @@ func (n *NoteCore) Startup(ctx context.Context) {
 	// Le miroir Markdown reflete l'état final : une passe au démarrage
 	// rattrape ce qui a changé pendant que l'application était fermée.
 	n.scheduleExportSync()
+}
+
+// ShowWindow ramène la fenêtre au premier plan quand l'utilisateur lance
+// l'application une seconde fois.
+func (n *NoteCore) ShowWindow(options.SecondInstanceData) {
+	wailsruntime.WindowUnminimise(n.callContext())
+	wailsruntime.WindowShow(n.callContext())
 }
 
 // SetStartupReport conserve le chemin de la copie de la base écrite avant
