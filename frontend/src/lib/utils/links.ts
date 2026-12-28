@@ -1,4 +1,5 @@
 import { api } from '../api/client';
+import { remoteImage, showRemoteImage } from '../editor/markdown';
 import { openAttachmentViewer } from '../stores/files';
 
 /**
@@ -18,6 +19,18 @@ export function installLinkGuard(): void {
     if (image && event.type === 'click') {
       event.preventDefault();
       if (image.dataset.attachment) void openAttachmentViewer(image.dataset.attachment);
+      return;
+    }
+
+    // Image distante : chargée seulement à la demande.
+    const remote = target?.closest?.('button.md-remote-image') as HTMLButtonElement | null;
+    if (remote) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type !== 'click') return;
+      const src = remote.dataset.src ?? '';
+      showRemoteImage(src);
+      remote.outerHTML = remoteImage(src, remote.dataset.alt ?? '');
       return;
     }
 

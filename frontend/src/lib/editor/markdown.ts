@@ -31,6 +31,22 @@ function safeHref(url: string): string | null {
 }
 
 /**
+ * Images distantes que l'utilisateur a demandé à voir, pour cette session.
+ * Les autres restent un bouton : les charger dès l'ouverture d'une note reçue
+ * préviendrait son auteur, et lui donnerait l'adresse IP du lecteur.
+ */
+const shownImages = new Set<string>();
+
+export function remoteImage(src: string, alt: string): string {
+  // Pas de referrer (confidentialité) et chargement différé.
+  return `<img class="md-image" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" referrerpolicy="no-referrer">`;
+}
+
+export function showRemoteImage(src: string): void {
+  shownImages.add(src);
+}
+
+/**
  * Une image n'est chargée que depuis http(s). On refuse `javascript:`,
  * `data:` (vecteur de SVG actif) et `file:` : l'aperçu ne doit jamais
  * exécuter ni lire autre chose que le réseau demandé explicitement
@@ -107,9 +123,12 @@ function renderInline(text: string): string {
     }
     const src = safeImageSrc(raw);
     if (!src) return alt;
-    // Pas de referrer (confidentialité) et chargement différé.
+    const caption = unescapeHtml(alt);
+    if (shownImages.has(src)) return keep(remoteImage(src, caption));
+    const host = escapeHtml(new URL(src).host);
     return keep(
-      `<img class="md-image" src="${escapeHtml(src)}" alt="${alt}" loading="lazy" referrerpolicy="no-referrer">`
+      `<button type="button" class="md-remote-image" data-src="${escapeHtml(src)}" data-alt="${alt}" ` +
+        `title="Charger l'image depuis ${host}">Image sur Internet (${host}) : afficher</button>`
     );
   });
 

@@ -1,4 +1,4 @@
-import { renderMarkdown } from '../src/lib/editor/markdown.ts';
+import { renderMarkdown, showRemoteImage } from '../src/lib/editor/markdown.ts';
 
 const src = `# Titre à éàûç
 
@@ -58,6 +58,9 @@ const more: [string, boolean][] = [
   ['trou non fermé laissé tel quel', !md('{{c1::sans fin').includes('md-cloze')],
   ['trou dans du code ignoré', !md('`{{c1::x}}`').includes('md-cloze')],
   ['pièce jointe', md('![a](attachment:abc-1)').includes('data-attachment="abc-1"')],
+  ['image distante : rien chargé sans accord', !md('![a](https://x.com/i.png)').includes('<img') && md('![a](https://x.com/i.png)').includes('data-src="https://x.com/i.png"')],
+  ['image distante : pas d\'injection', !/onerror="/.test(md('![" onerror="alert(1)](https://x.com/i.png)')) && !md('![a](https://x.com/"onclick="y)').includes('"onclick="')],
+  ['image distante acceptée : affichée', (showRemoteImage('https://ok.com/i.png'), md('![lé"g](https://ok.com/i.png)')).includes('<img class="md-image" src="https://ok.com/i.png" alt="lé&quot;g"')],
   ['lien wiki simple', md('Voir [[Ma note]] ici').includes('<a class="md-wikilink" data-wikilink="Ma note" href="#">Ma note</a>')],
   ['lien wiki avec alias', md('[[Cible|texte affiché]]').includes('data-wikilink="Cible" href="#">texte affiché</a>')],
   ['lien wiki dans du code ignoré', !md('`[[x]]`').includes('md-wikilink')],
