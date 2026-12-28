@@ -13,6 +13,7 @@ import { get } from 'svelte/store';
 import { writable } from 'svelte/store';
 import { api } from '../api/client';
 import type { UpdateInfo } from '../api/types';
+import { flushSave } from './workspace';
 
 export const updateInfo = writable<UpdateInfo | null>(null);
 export const updateDismissed = writable(false);
@@ -43,6 +44,10 @@ export async function checkForUpdate(): Promise<void> {
  */
 export async function applyUpdate(): Promise<string | null> {
   if (get(updateApplying)) return null;
+  // L'installation ferme l'application : rien ne doit rester à écrire.
+  if (!(await flushSave())) {
+    return "Mise à jour annulée : des modifications n'ont pas pu être enregistrées.";
+  }
   updateApplying.set(true);
   updateProgress.set(0);
   const stop = api.onUpdateProgress((pct) => updateProgress.set(pct));
