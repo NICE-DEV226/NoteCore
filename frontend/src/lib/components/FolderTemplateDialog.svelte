@@ -20,10 +20,13 @@
     encodeCustom,
     freeCustomKey,
     MAX_CUSTOM_TEXT,
+    NAME_HOLE,
+    NAME_PLACEHOLDER,
     parseStructure,
     type FolderTemplate
   } from '../utils/folderTemplates';
   import type { FolderSpec } from '../api/types';
+  import { tr, trn } from '../i18n.ts';
 
   const initial = $templateDialog;
   let parentId = $state<string | null>(initial?.parentId ?? null);
@@ -40,11 +43,11 @@
   let nameEl = $state<HTMLInputElement | null>(null);
 
   const parentDepth = $derived(parentId ? folderPath($folders, parentId).length : 0);
-  const needsName = $derived(text.includes('{nom}'));
+  const needsName = $derived(text.search(NAME_HOLE) >= 0);
   const nameMissing = $derived(needsName && name.trim() === '');
   // Sans nom encore saisi, l'aperçu montre la structure au lieu d'une liste d'erreurs.
-  const parsed = $derived(parseStructure(text, nameMissing ? '(nom du dossier)' : name, 8 - parentDepth));
-  const where = $derived(parentId ? pathLabel(folderPath($folders, parentId)) : 'À la racine');
+  const parsed = $derived(parseStructure(text, nameMissing ? tr('(folder name)') : name, 8 - parentDepth));
+  const where = $derived(parentId ? pathLabel(folderPath($folders, parentId)) : tr('At the top level'));
 
   /** Noms (en minuscules) des enfants du dossier désigné par `path`, sous le parent choisi. */
   function siblingsOf(path: string[]): Set<string> {
@@ -71,10 +74,10 @@
 
   function pickParent(): void {
     folderPicker.set({
-      title: 'Créer dans…',
+      title: tr('Create in…'),
       exclude: [],
       current: parentId,
-      rootLabel: 'À la racine (aucun dossier parent)',
+      rootLabel: tr('Top level (no parent folder)'),
       onpick: (id) => (parentId = id)
     });
   }
@@ -87,7 +90,7 @@
       await applyFolderTemplate(parentId, parsed.tree);
       templateDialog.set(null);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'La création a échoué.';
+      error = err instanceof Error ? err.message : tr('The folders could not be created.');
     } finally {
       busy = false;
     }
@@ -118,26 +121,26 @@
     error = '';
     const label = saveName.trim();
     if (!label) {
-      error = 'Donnez un nom à votre modèle.';
+      error = tr('Give your template a name.');
       return;
     }
     if (text.length > MAX_CUSTOM_TEXT) {
-      error = `Ce modèle est trop long pour être enregistré (${MAX_CUSTOM_TEXT} caractères au plus).`;
+      error = tr('This template is too long to be saved ({max} characters at most).', { max: MAX_CUSTOM_TEXT });
       return;
     }
     const key = freeCustomKey(customKeys);
     if (!key) {
-      error = 'Six modèles personnels au plus : supprimez-en un d\'abord.';
+      error = tr('Six personal templates at most: delete one first.');
       return;
     }
     try {
       await api.setSetting(key, encodeCustom(label, text));
       saving = false;
       saveName = '';
-      note = `Modèle « ${label} » enregistré.`;
+      note = tr('Template “{name}” saved.', { name: label });
       await loadCustom();
     } catch (err) {
-      error = err instanceof Error ? err.message : "L'enregistrement a échoué.";
+      error = err instanceof Error ? err.message : tr('The file could not be saved.');
     }
   }
 
@@ -147,7 +150,7 @@
       if (selected.id === t.id) choose(BUILTIN_TEMPLATES[0]);
       await loadCustom();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'La suppression a échoué.';
+      error = err instanceof Error ? err.message : tr('The template could not be deleted.');
     }
   }
 
@@ -167,19 +170,19 @@
   });
 </script>
 
-<Dialog title="Nouveau dossier" onclose={close} onkey={(e) => {
+<Dialog title={tr('New folder')} onclose={close} onkey={(e) => {
   if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
   e.preventDefault();
   void create();
 }} width="46rem">
   <section>
-    <h3>Modèle</h3>
-    <div class="models" role="radiogroup" aria-label="Modèle">
+    <h3>{tr('Template')}</h3>
+    <div class="models" role="radiogroup" aria-label={tr('Template')}>
       {#each [...BUILTIN_TEMPLATES, ...custom] as t (t.id)}
         <span class="model">
           <button class="btn sm pick" role="radio" aria-checked={selected.id === t.id} title={t.hint} onclick={() => choose(t)}>{t.label}</button>
           {#if t.custom}
-            <button class="icon-btn sm" aria-label={`Supprimer le modèle ${t.label}`} title="Supprimer ce modèle" onclick={() => void removeTemplate(t)}>
+            <button class="icon-btn sm" aria-label={tr('Delete the template {name}', { name: t.label })} title={tr('Delete this template')} onclick={() => void removeTemplate(t)}>
               <Icon name="x" size={12} />
             </button>
           {/if}
@@ -192,24 +195,24 @@
   <div class="grid">
     <section>
       {#if needsName}
-        <h3><label for="tpl-name">Nom du dossier</label></h3>
-        <input class="input" id="tpl-name" bind:this={nameEl} bind:value={name} placeholder="Nom du projet, du sujet, de l'équipe…" autocomplete="off" />
+        <h3><label for="tpl-name">{tr('Folder name')}</label></h3>
+        <input class="input" id="tpl-name" bind:this={nameEl} bind:value={name} placeholder={tr('Name of the project, topic, team…')} autocomplete="off" />
       {/if}
 
-      <h3 class="spaced">Créer dans</h3>
-      <button class="input where" onclick={pickParent} title="Choisir le dossier d'accueil">
+      <h3 class="spaced">{tr('Create in')}</h3>
+      <button class="input where" onclick={pickParent} title={tr('Choose the parent folder')}>
         <i class="square" data-cover={parentId ? $covers.get(parentId) : undefined}></i>
         <span>{where}</span>
         <Icon name="chevron-right" size={14} />
       </button>
 
-      <h3 class="spaced"><label for="tpl-text">Structure</label></h3>
+      <h3 class="spaced"><label for="tpl-text">{tr('Structure')}</label></h3>
       <textarea class="input" id="tpl-text" bind:value={text} rows="8" spellcheck="false" aria-describedby="tpl-help"></textarea>
-      <p class="hint" id="tpl-help">Une ligne par dossier ; deux espaces de plus, un niveau plus bas. <code>{'{nom}'}</code> est remplacé par le nom saisi.</p>
+      <p class="hint" id="tpl-help">{tr('One line per folder; two more spaces, one level down.')} <code>{NAME_PLACEHOLDER}</code> {tr('is replaced with the name you type.')}</p>
     </section>
 
     <section>
-      <h3>Ce qui sera créé</h3>
+      <h3>{tr('What will be created')}</h3>
       <div class="preview" aria-live="polite">
         {#if parsed.errors.length > 0}
           <ul class="errors" role="alert">
@@ -224,7 +227,7 @@
         {/if}
       </div>
       {#if parsed.errors.length === 0 && existing > 0}
-        <p class="hint">{existing} dossier{existing > 1 ? 's' : ''} déjà présent{existing > 1 ? 's' : ''}, réutilisé{existing > 1 ? 's' : ''}.</p>
+        <p class="hint">{trn(existing, '{n} folder already there, reused.', '{n} folders already there, reused.')}</p>
       {/if}
     </section>
   </div>
@@ -234,14 +237,14 @@
 
   {#snippet footer()}
     {#if saving}
-      <input class="input" bind:value={saveName} placeholder="Nom du modèle" maxlength="30" aria-label="Nom du modèle à enregistrer" onkeydown={(e) => e.key === 'Enter' && void saveTemplate()} />
-      <button class="btn" onclick={() => (saving = false)}>Annuler</button>
-      <button class="btn primary" onclick={() => void saveTemplate()}>Enregistrer</button>
+      <input class="input" bind:value={saveName} placeholder={tr('Template name')} maxlength="30" aria-label={tr('Name of the template to save')} onkeydown={(e) => e.key === 'Enter' && void saveTemplate()} />
+      <button class="btn" onclick={() => (saving = false)}>{tr('Cancel')}</button>
+      <button class="btn primary" onclick={() => void saveTemplate()}>{tr('Save')}</button>
     {:else}
-      <button class="btn ghost start" onclick={() => (saving = true)} title="Garder cette structure pour la réutiliser">Enregistrer comme modèle…</button>
-      <button class="btn" onclick={close}>Annuler</button>
+      <button class="btn ghost start" onclick={() => (saving = true)} title={tr('Keep this structure to use it again')}>{tr('Save as a template…')}</button>
+      <button class="btn" onclick={close}>{tr('Cancel')}</button>
       <button class="btn primary" disabled={busy || nameMissing || parsed.errors.length > 0 || toCreate + existing === 0} onclick={() => void create()}>
-        {toCreate === 0 && existing > 0 ? 'Ouvrir' : `Créer ${toCreate} dossier${toCreate > 1 ? 's' : ''}`}
+        {toCreate === 0 && existing > 0 ? tr('Open') : trn(toCreate, 'Create {n} folder', 'Create {n} folders')}
       </button>
     {/if}
   {/snippet}
