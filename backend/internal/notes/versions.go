@@ -105,9 +105,12 @@ func versionsToDrop(versions []versionStamp, now time.Time) []int64 {
 
 // thinVersionsInTx applique versionsToDrop à l'historique d'une note.
 func thinVersionsInTx(ctx context.Context, tx *sql.Tx, noteID string) error {
+	// Ordre d'écriture, pas de date : si l'horloge a reculé, une version
+	// nouvelle passerait pour la plus ancienne et prendrait la place de
+	// l'original.
 	rows, err := tx.QueryContext(ctx, `
 		SELECT rowid, created_at FROM note_versions
-		 WHERE note_id = ? ORDER BY created_at DESC, rowid DESC`, noteID)
+		 WHERE note_id = ? ORDER BY rowid DESC`, noteID)
 	if err != nil {
 		return fmt.Errorf("lecture de l'historique : %w", err)
 	}
