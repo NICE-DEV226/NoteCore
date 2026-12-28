@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Identité : le symbole du logo, à la couleur du texte avec son carré à la
-   * couleur d'accent, suivi du nom en toutes lettres. Le nom est du
+   * couleur du surligneur, suivi du nom en toutes lettres. Le nom est du
    * texte, pas une image : net à toutes les tailles et lisible en sombre.
    */
   let { size = 30, stacked = false, markOnly = false }: { size?: number; stacked?: boolean; markOnly?: boolean } = $props();
@@ -48,7 +48,7 @@ c50 -33 107 -73 128 -89 l37 -30 0 -177 c0 -157 -2 -180 -17 -193 -19 -16
     height: var(--size);
   }
   .dot {
-    fill: var(--accent-text);
+    fill: var(--signal);
   }
   .name {
     font-family: var(--font-heading);

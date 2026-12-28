@@ -658,8 +658,8 @@
     min-width: 1.4rem;
     padding: 0 0.35rem;
     border-radius: var(--radius-sm);
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--signal);
+    color: var(--on-signal);
     font-size: var(--t-xs);
     font-weight: 650;
     line-height: 1.25rem;
@@ -875,7 +875,7 @@
     border: 1.5px solid var(--sidebar-bg);
     border-radius: 2px;
     box-sizing: content-box;
-    background: var(--accent-text);
+    background: var(--signal);
   }
   .rail-covers {
     flex: 1;
