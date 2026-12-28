@@ -6,6 +6,7 @@
 
 import { writable } from 'svelte/store';
 import { api } from '../api/client';
+import { tr } from '../i18n.ts';
 
 const SEEN_KEY = 'app.guide';
 
@@ -28,6 +29,6 @@ export function openGuide(): void {
 export function closeGuide(): void {
   guideOpen.set(false);
   void api.setSetting(SEEN_KEY, '1').catch((err) => {
-    console.warn('Enregistrement du guide impossible :', err);
+    console.warn(tr('Could not save the guide state:'), err);
   });
 }

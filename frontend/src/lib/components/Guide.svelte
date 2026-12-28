@@ -14,16 +14,18 @@
   import { createNote, updateNote } from '../stores/workspace';
   import { FONTS } from '../fonts';
   import { modal } from '../utils/modal';
+  import { SAMPLE_NOTE } from '../utils/sampleNote.ts';
+  import { tr } from '../i18n.ts';
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   const mod = isMac ? '⌘' : 'Ctrl';
 
   const STEPS = [
-    { id: 'welcome', label: 'Bienvenue' },
-    { id: 'write', label: 'Écrire' },
-    { id: 'find', label: 'Organiser' },
-    { id: 'review', label: 'Réviser' },
-    { id: 'data', label: 'Vos données' }
+    { id: 'welcome', label: tr('Welcome') },
+    { id: 'write', label: tr('Write') },
+    { id: 'find', label: tr('Organize') },
+    { id: 'review', label: tr('Review') },
+    { id: 'data', label: tr('Your data') }
   ] as const;
 
   let step = $state(0);
@@ -32,26 +34,7 @@
 
   const last = $derived(step === STEPS.length - 1);
 
-  const SAMPLE_TITLE = 'Bienvenue dans NoteCore';
-  const SAMPLE = `# Bienvenue dans NoteCore
-
-Ceci est une note d'exemple : modifiez-la ou supprimez-la, elle est à vous.
-
-## Écrire
-
-Le texte s'affiche tel qu'il se lira : **gras**, *italique*, ==surligné==, listes, citations, tableaux…
-
-- Le titre se tape en haut, l'enregistrement est automatique.
-- « Insérer », au-dessus du texte, ajoute une image, un fichier ou un tableau.
-
-## Réviser
-
-Pour vous tester, choisissez un mot puis « Carte » : le {{c1::noyau}} gère les {{c2::processus}} et la mémoire.
-
-Quelle touche retourne une carte ? :: Espace
-
-Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
-`;
+  const SAMPLE_TITLE = tr('Welcome to NoteCore');
 
   /** Chemin à montrer : les dossiers de données de chaque système, en clair. */
   const where = $derived.by(() => {
@@ -73,7 +56,7 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
   async function createSample(): Promise<void> {
     closeGuide();
     const created = await createNote(null);
-    if (created) updateNote(created.id, { title: SAMPLE_TITLE, content: SAMPLE, tags: ['guide'] });
+    if (created) updateNote(created.id, { title: SAMPLE_TITLE, content: SAMPLE_NOTE, tags: ['guide'] });
   }
 
   async function copyPath(): Promise<void> {
@@ -103,84 +86,80 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
 
 <div class="overlay" role="presentation">
   <div class="dialog guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" tabindex="-1" {@attach behave}>
-    <button class="btn ghost sm skip" onclick={finish} title="Fermer le guide (Échap)">Passer</button>
+    <button class="btn ghost sm skip" onclick={finish} title={tr('Close the guide (Esc)')}>{tr('Skip')}</button>
 
     <div class="stage">
       {#key step}
         <div class="slide">
           {#if step === 0}
             <Brand size={44} />
-            <h2 id="guide-title">Un carnet qui reste chez vous.</h2>
+            <h2 id="guide-title">{tr('A notebook that stays with you.')}</h2>
             <p class="lead">
-              NoteCore range vos notes et vos idées en Markdown, sans compte ni serveur. Tout fonctionne
-              hors ligne, et il vous aide à retenir ce que vous écrivez.
+              {tr('NoteCore keeps your notes and ideas in Markdown, with no account and no server. Everything works offline, and it helps you remember what you write.')}
             </p>
             <ul class="points">
-              <li><Icon name="database" size={16} /><span><strong>Local.</strong> Vos notes sont sur cet ordinateur, nulle part ailleurs.</span></li>
-              <li><Icon name="layers" size={16} /><span><strong>Utile pour apprendre.</strong> Transformez une phrase en carte de révision.</span></li>
-              <li><Icon name="archive" size={16} /><span><strong>Sûr.</strong> Sauvegardes vérifiées, exports en Markdown lisible partout.</span></li>
+              <li><Icon name="database" size={16} /><span><strong>{tr('Local.')}</strong> {tr('Your notes are on this computer, nowhere else.')}</span></li>
+              <li><Icon name="layers" size={16} /><span><strong>{tr('Made for learning.')}</strong> {tr('Turn a sentence into a review card.')}</span></li>
+              <li><Icon name="archive" size={16} /><span><strong>{tr('Safe.')}</strong> {tr('Verified backups, and Markdown exports you can read anywhere.')}</span></li>
             </ul>
           {:else if step === 1}
-            <h2 id="guide-title">Écrivez, l'enregistrement se fait seul.</h2>
+            <h2 id="guide-title">{tr('Write. Saving takes care of itself.')}</h2>
             <p class="lead">
-              La note s'affiche comme elle se lira, et la barre au-dessus du texte la met en forme. En haut
-              à droite, voyez-la aussi en lecture, en plan ou en carte mentale.
+              {tr('The note looks the way it will read, and the bar above the text formats it. At the top right, see it as a page, an outline or a mind map.')}
             </p>
             <ul class="points">
-              <li><Icon name="type" size={16} /><span>Vous connaissez le Markdown ? Tapez-le : <code>#</code> et une espace font un titre, <code>-</code> une liste. Les symboles s'effacent aussitôt.</span></li>
-              <li><Icon name="paperclip" size={16} /><span>Le menu <strong>Insérer</strong> ajoute une image, un fichier, un tableau, un bloc de code.</span></li>
-              <li><Icon name="undo" size={16} /><span><kbd>{mod}</kbd> <kbd>Z</kbd> annule, <kbd>{mod}</kbd> <kbd>B</kbd> met en gras, <kbd>{mod}</kbd> <kbd>\</kbd> ne garde que le texte à l'écran.</span></li>
+              <li><Icon name="type" size={16} /><span>{tr('Know Markdown? Type it:')} <code>#</code> {tr('and a space make a heading,')} <code>-</code> {tr('a list. The symbols disappear at once.')}</span></li>
+              <li><Icon name="paperclip" size={16} /><span>{tr('The menu')} <strong>{tr('Insert')}</strong> {tr('adds an image, a file, a table, a code block.')}</span></li>
+              <li><Icon name="undo" size={16} /><span><kbd>{mod}</kbd> <kbd>Z</kbd> {tr('undoes,')} <kbd>{mod}</kbd> <kbd>B</kbd> {tr('makes text bold,')} <kbd>{mod}</kbd> <kbd>\</kbd> {tr('leaves only the text on screen.')}</span></li>
             </ul>
           {:else if step === 2}
-            <h2 id="guide-title">Des dossiers, une recherche, rien d'autre à apprendre.</h2>
+            <h2 id="guide-title">{tr('Folders, one search, nothing else to learn.')}</h2>
             <p class="lead">
-              Chaque dossier a une couleur, qui le suit dans les listes et la recherche. Pour la changer, ouvrez
-              son menu <strong>⋯</strong>.
+              {tr('Each folder has a color that follows it through lists and search. To change it, open its menu')} <strong>⋯</strong>.
             </p>
             <ul class="points">
-              <li><Icon name="folder-plus" size={16} /><span><strong>Nouveau dossier</strong>, vide ou à partir d'un modèle : projet, recherche, équipe, matière.</span></li>
-              <li><Icon name="inbox" size={16} /><span>Une note sans dossier attend dans <strong>À classer</strong>, avec un dossier proposé.</span></li>
-              <li><Icon name="search" size={16} /><span><kbd>{mod}</kbd> <kbd>K</kbd> retrouve une note par son titre ou son contenu, et lance toutes les actions.</span></li>
-              <li><Icon name="sliders" size={16} /><span>{FONTS.length} polices, thème clair ou sombre, taille du texte : dans les paramètres.</span></li>
+              <li><Icon name="folder-plus" size={16} /><span><strong>{tr('New folder')}</strong>{tr(', empty or from a template: project, research, team, course.')}</span></li>
+              <li><Icon name="inbox" size={16} /><span>{tr('A note without a folder waits in')} <strong>{tr('Unsorted')}</strong>{tr(', with a suggested folder.')}</span></li>
+              <li><Icon name="search" size={16} /><span><kbd>{mod}</kbd> <kbd>K</kbd> {tr('finds a note by its title or content, and runs every action.')}</span></li>
+              <li><Icon name="sliders" size={16} /><span>{tr('{n} fonts, light or dark theme, text size: all in the settings.', { n: FONTS.length })}</span></li>
             </ul>
           {:else if step === 3}
-            <h2 id="guide-title">Écrivez une carte, NoteCore planifie la révision.</h2>
+            <h2 id="guide-title">{tr('Write a card, NoteCore plans the review.')}</h2>
             <p class="lead">
-              Choisissez un mot puis « Carte » pour le cacher. Sans rien choisir, « Carte » demande une
-              question et sa réponse. Tout reste dans la note.
+              {tr('Select a word, then “Card” to hide it. With nothing selected, “Card” asks for a question and its answer. Everything stays in the note.')}
             </p>
             <div class="example">
               <div>
-                <strong>Vous écrivez</strong>
-                <p>Le <mark class="hidden-word">noyau</mark> gère les processus.</p>
-                <p class="qa"><b>Quelle touche retourne une carte ?</b><br />Espace</p>
+                <strong>{tr('You write')}</strong>
+                <p>{tr('The')} <mark class="hidden-word">{tr('kernel')}</mark> {tr('manages processes.')}</p>
+                <p class="qa"><b>{tr('Which key flips a card?')}</b><br />{tr('Space')}</p>
               </div>
               <div>
-                <strong>Vous révisez</strong>
-                <p>Le <span class="blank"></span> gère les processus.</p>
-                <p>Quelle touche retourne une carte ?</p>
+                <strong>{tr('You review')}</strong>
+                <p>{tr('The')} <span class="blank"></span> {tr('manages processes.')}</p>
+                <p>{tr('Which key flips a card?')}</p>
               </div>
             </div>
             <ul class="points">
-              <li><Icon name="play" size={16} /><span>« Réviser », à gauche, lance la séance. <kbd>Espace</kbd> retourne, <kbd>1</kbd>–<kbd>4</kbd> répondent.</span></li>
+              <li><Icon name="play" size={16} /><span>{tr('“Review”, on the left, starts the session.')} <kbd>{tr('Space')}</kbd> {tr('flips,')} <kbd>1</kbd>–<kbd>4</kbd> {tr('answer.')}</span></li>
               <li class="legend">
                 <span class="demo"><MemorySquares values={[1, 0.85, 0.7, 0.55, null]} /></span>
-                <span>Chaque carte est un carré : <strong>plein</strong>, vous la savez ; il <strong>rapetisse</strong> avec l'oubli ; <strong>vide</strong>, elle reste à apprendre. Sur l'accueil, un curseur montre ce qu'il en restera à une date donnée.</span>
+                <span>{tr('Each card is a square:')} <strong>{tr('full')}</strong>{tr(', you know it; it')} <strong>{tr('shrinks')}</strong> {tr('as you forget;')} <strong>{tr('empty')}</strong>{tr(', it is still to be learned. On Home, a slider shows what will be left on a given date.')}</span>
               </li>
-              <li><Icon name="rotate" size={16} /><span>L'algorithme FSRS espace les révisions selon vos réponses, en local.</span></li>
+              <li><Icon name="rotate" size={16} /><span>{tr('The FSRS algorithm spaces reviews according to your answers, on this computer.')}</span></li>
             </ul>
           {:else}
-            <h2 id="guide-title">Tout est dans un seul dossier.</h2>
-            <p class="lead">Voici où NoteCore range votre base. Mettre à jour ou désinstaller l'application ne la touche jamais.</p>
+            <h2 id="guide-title">{tr('Everything is in one folder.')}</h2>
+            <p class="lead">{tr('This is where NoteCore keeps your database. Updating or uninstalling the application never touches it.')}</p>
             <div class="path">
               <code>{where}</code>
-              <button class="btn sm" onclick={() => void copyPath()} title="Copier le chemin">{copied ? 'Copié' : 'Copier'}</button>
+              <button class="btn sm" onclick={() => void copyPath()} title={tr('Copy the path')}>{copied ? tr('Copied') : tr('Copy')}</button>
             </div>
             <ul class="points">
-              <li><Icon name="archive" size={16} /><span><strong>Sauvegarde :</strong> Paramètres, puis Données. Une sauvegarde est vérifiée avant d'être restaurée.</span></li>
-              <li><Icon name="download" size={16} /><span><strong>Export :</strong> toutes vos notes en Markdown, lisibles sans NoteCore.</span></li>
-              <li><Icon name="share" size={16} /><span><strong>Partage :</strong> envoyez des notes par fichier ou sur le Wi-Fi local, sans Internet.</span></li>
-              <li><Icon name="database" size={16} /><span><strong>Vos notes restent chez vous :</strong> ni compte, ni télémétrie, ni synchronisation.</span></li>
+              <li><Icon name="archive" size={16} /><span><strong>{tr('Backup:')}</strong> {tr('Settings, then Data. A backup is checked before it is restored.')}</span></li>
+              <li><Icon name="download" size={16} /><span><strong>{tr('Export:')}</strong> {tr('all your notes in Markdown, readable without NoteCore.')}</span></li>
+              <li><Icon name="share" size={16} /><span><strong>{tr('Share:')}</strong> {tr('send notes as a file or over the local Wi-Fi, without the Internet.')}</span></li>
+              <li><Icon name="database" size={16} /><span><strong>{tr('Your notes stay with you:')}</strong> {tr('no account, no telemetry, nothing sent anywhere.')}</span></li>
             </ul>
           {/if}
         </div>
@@ -188,15 +167,15 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
     </div>
 
     <footer>
-      <div class="steps" role="tablist" aria-label="Étapes du guide">
+      <div class="steps" role="tablist" aria-label={tr('Guide steps')}>
         {#each STEPS as s, i (s.id)}
           <button role="tab" aria-selected={i === step} onclick={() => (step = i)}>{s.label}</button>
         {/each}
       </div>
       {#if last}
-        <button class="btn" onclick={() => void createSample()} title="Avec trois cartes de révision à essayer">Créer une note d'exemple</button>
+        <button class="btn" onclick={() => void createSample()} title={tr('With three review cards to try')}>{tr('Create a sample note')}</button>
       {/if}
-      <button class="btn primary" onclick={next}>{last ? 'Commencer' : 'Suivant'}</button>
+      <button class="btn primary" onclick={next}>{last ? tr('Get started') : tr('Next')}</button>
     </footer>
   </div>
 </div>
