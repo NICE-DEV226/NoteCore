@@ -13,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/open-spaced-repetition/go-fsrs/v4"
+
+	"notecore/backend/internal/lang"
 )
 
 // tsFormat : horodatage à largeur fixe, en UTC. Le tri lexicographique de la
@@ -111,14 +113,14 @@ func SyncNote(ctx context.Context, q dbtx, noteID, content string, now time.Time
 	existing := map[string]sql.NullString{} // clé → orphaned_at
 	rows, err := q.QueryContext(ctx, `SELECT key, orphaned_at FROM cards WHERE note_id = ?`, noteID)
 	if err != nil {
-		return fmt.Errorf("lecture des cartes : %w", err)
+		return lang.Errorf("reading the cards: %w", err)
 	}
 	for rows.Next() {
 		var key string
 		var orphan sql.NullString
 		if err := rows.Scan(&key, &orphan); err != nil {
 			rows.Close()
-			return fmt.Errorf("lecture des cartes : %w", err)
+			return lang.Errorf("reading the cards: %w", err)
 		}
 		existing[key] = orphan
 	}
@@ -134,7 +136,7 @@ func SyncNote(ctx context.Context, q dbtx, noteID, content string, now time.Time
 			if _, err := q.ExecContext(ctx,
 				`UPDATE cards SET front = ?, back = ?, kind = ?, orphaned_at = NULL WHERE note_id = ? AND key = ?`,
 				d.Front, d.Back, string(d.Kind), noteID, d.Key); err != nil {
-				return fmt.Errorf("mise à jour de carte : %w", err)
+				return lang.Errorf("updating a card: %w", err)
 			}
 			continue
 		}
@@ -145,7 +147,7 @@ func SyncNote(ctx context.Context, q dbtx, noteID, content string, now time.Time
 			VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, '', 0, ?)`,
 			uuid.NewString(), noteID, d.Key, string(d.Kind), d.Front, d.Back,
 			fresh.Due.UTC().Format(tsFormat), stamp); err != nil {
-			return fmt.Errorf("création de carte : %w", err)
+			return lang.Errorf("creating a card: %w", err)
 		}
 	}
 	for key, orphan := range existing {
@@ -154,7 +156,7 @@ func SyncNote(ctx context.Context, q dbtx, noteID, content string, now time.Time
 		}
 		if _, err := q.ExecContext(ctx,
 			`UPDATE cards SET orphaned_at = ? WHERE note_id = ? AND key = ?`, stamp, noteID, key); err != nil {
-			return fmt.Errorf("mise de côté d'une carte : %w", err)
+			return lang.Errorf("setting a card aside: %w", err)
 		}
 	}
 	return nil
@@ -165,7 +167,7 @@ func SyncNote(ctx context.Context, q dbtx, noteID, content string, now time.Time
 func (s *Service) Maintain(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("maintenance des cartes : %w", err)
+		return lang.Errorf("maintaining the cards: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -174,7 +176,7 @@ func (s *Service) Maintain(ctx context.Context) error {
 	if done != "1" {
 		rows, err := tx.QueryContext(ctx, `SELECT id, content FROM notes`)
 		if err != nil {
-			return fmt.Errorf("lecture des notes : %w", err)
+			return lang.Errorf("reading the notes: %w", err)
 		}
 		type note struct{ id, content string }
 		var all []note
@@ -206,7 +208,7 @@ func (s *Service) Maintain(ctx context.Context) error {
 	cutoff := s.now().Add(-orphanGrace).UTC().Format(tsFormat)
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM cards WHERE orphaned_at IS NOT NULL AND orphaned_at < ?`, cutoff); err != nil {
-		return fmt.Errorf("purge des cartes : %w", err)
+		return lang.Errorf("purging the cards: %w", err)
 	}
 	return tx.Commit()
 }
@@ -290,7 +292,7 @@ func (s *Service) view(f *fsrs.FSRS, c cardRow, now time.Time) CardView {
 	return v
 }
 
-// humanize formule un délai en français : « 10 min », « 3 j », « 2 mois ».
+// humanize formule un délai : « 10 min », « 3 d », « 2 mo » (en français « 3 j », « 2 mois »).
 func humanize(d time.Duration) string {
 	switch {
 	case d < time.Minute:
@@ -300,12 +302,12 @@ func humanize(d time.Duration) string {
 	case d < 24*time.Hour:
 		return fmt.Sprintf("%d h", int(d.Round(time.Hour)/time.Hour))
 	case d < 31*24*time.Hour:
-		return fmt.Sprintf("%d j", int(d.Round(24*time.Hour)/(24*time.Hour)))
+		return lang.Sprintf("%d d", int(d.Round(24*time.Hour)/(24*time.Hour)))
 	case d < 365*24*time.Hour:
-		return fmt.Sprintf("%d mois", int(d.Round(30*24*time.Hour)/(30*24*time.Hour)))
+		return lang.Sprintf("%d mo", int(d.Round(30*24*time.Hour)/(30*24*time.Hour)))
 	default:
 		years := float64(d) / float64(365*24*time.Hour)
-		return fmt.Sprintf("%.1f an", years)
+		return lang.Sprintf("%.1f y", years)
 	}
 }
 
@@ -337,7 +339,7 @@ func (s *Service) Next(ctx context.Context) (*CardView, error) {
 	set := s.settings(ctx, s.db)
 	intro, err := s.introducedToday(ctx, now)
 	if err != nil {
-		return nil, fmt.Errorf("cartes du jour : %w", err)
+		return nil, lang.Errorf("cards of the day: %w", err)
 	}
 
 	queries := []struct {
@@ -366,7 +368,7 @@ func (s *Service) Next(ctx context.Context) (*CardView, error) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("lecture de la carte : %w", err)
+			return nil, lang.Errorf("reading the card: %w", err)
 		}
 		v := s.view(s.scheduler(set), c, now)
 		return &v, nil
@@ -391,12 +393,12 @@ type beforeSnapshot struct {
 // pouvoir annuler.
 func (s *Service) Answer(ctx context.Context, cardID string, rating int) error {
 	if rating < int(fsrs.Again) || rating > int(fsrs.Easy) {
-		return fmt.Errorf("réponse invalide : %d", rating)
+		return lang.Errorf("invalid answer: %d", rating)
 	}
 	now := s.now().UTC()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("réponse : %w", err)
+		return lang.Errorf("answer: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -404,16 +406,16 @@ func (s *Service) Answer(ctx context.Context, cardID string, rating int) error {
 		`SELECT `+cardColumns+` FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.id = ?`, cardID)
 	c, err := scanCard(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("carte %q introuvable", cardID)
+		return lang.Errorf("card %q not found", cardID)
 	}
 	if err != nil {
-		return fmt.Errorf("lecture de la carte : %w", err)
+		return lang.Errorf("reading the card: %w", err)
 	}
 
 	set := s.settings(ctx, tx)
 	info, err := s.scheduler(set).Next(c.card, now, fsrs.Rating(rating))
 	if err != nil {
-		return fmt.Errorf("planification : %w", err)
+		return lang.Errorf("scheduling: %w", err)
 	}
 	before, _ := json.Marshal(beforeSnapshot{
 		Due: c.card.Due.UTC().Format(tsFormat), Stability: c.card.Stability, Difficulty: c.card.Difficulty,
@@ -426,12 +428,12 @@ func (s *Service) Answer(ctx context.Context, cardID string, rating int) error {
 		       lapses = ?, state = ?, last_review = ?, remaining_steps = ? WHERE id = ?`,
 		n.Due.UTC().Format(tsFormat), n.Stability, n.Difficulty, int64(n.ScheduledDays), int64(n.Reps),
 		int64(n.Lapses), int64(n.State), formatTS(n.LastReview), int64(n.RemainingSteps), cardID); err != nil {
-		return fmt.Errorf("enregistrement de la carte : %w", err)
+		return lang.Errorf("saving the card: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO review_log (id, card_id, rating, reviewed_at, state, before) VALUES (?, ?, ?, ?, ?, ?)`,
 		uuid.NewString(), cardID, rating, now.Format(tsFormat), int64(c.card.State), string(before)); err != nil {
-		return fmt.Errorf("historique : %w", err)
+		return lang.Errorf("history: %w", err)
 	}
 	return tx.Commit()
 }
@@ -447,7 +449,7 @@ func formatTS(t time.Time) string {
 func (s *Service) Undo(ctx context.Context) (*CardView, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("annulation : %w", err)
+		return nil, lang.Errorf("undo: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -459,31 +461,31 @@ func (s *Service) Undo(ctx context.Context) (*CardView, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("annulation : %w", err)
+		return nil, lang.Errorf("undo: %w", err)
 	}
 	var b beforeSnapshot
 	if err := json.Unmarshal([]byte(raw), &b); err != nil {
-		return nil, fmt.Errorf("annulation : état précédent illisible : %w", err)
+		return nil, lang.Errorf("undo: unreadable previous state: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE cards SET due = ?, stability = ?, difficulty = ?, scheduled_days = ?, reps = ?,
 		       lapses = ?, state = ?, last_review = ?, remaining_steps = ? WHERE id = ?`,
 		b.Due, b.Stability, b.Difficulty, b.ScheduledDays, b.Reps, b.Lapses, b.State, b.LastReview,
 		b.RemainingSteps, cardID); err != nil {
-		return nil, fmt.Errorf("annulation : %w", err)
+		return nil, lang.Errorf("undo: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM review_log WHERE id = ?`, logID); err != nil {
-		return nil, fmt.Errorf("annulation : %w", err)
+		return nil, lang.Errorf("undo: %w", err)
 	}
 	row := tx.QueryRowContext(ctx,
 		`SELECT `+cardColumns+` FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.id = ?`, cardID)
 	c, err := scanCard(row)
 	if err != nil {
-		return nil, fmt.Errorf("annulation : %w", err)
+		return nil, lang.Errorf("undo: %w", err)
 	}
 	set := s.settings(ctx, tx)
 	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("annulation : %w", err)
+		return nil, lang.Errorf("undo: %w", err)
 	}
 	v := s.view(s.scheduler(set), c, s.now().UTC())
 	return &v, nil
@@ -519,11 +521,11 @@ func (s *Service) Stats(ctx context.Context) (Stats, error) {
 		now.Add(learnAhead).Format(tsFormat), endOfDay(now).Format(tsFormat)).
 		Scan(&learning, &reviews, &fresh, &st.Total)
 	if err != nil {
-		return st, fmt.Errorf("statistiques : %w", err)
+		return st, lang.Errorf("statistics: %w", err)
 	}
 	intro, err := s.introducedToday(ctx, now)
 	if err != nil {
-		return st, fmt.Errorf("statistiques : %w", err)
+		return st, lang.Errorf("statistics: %w", err)
 	}
 	allowed := set.NewPerDay - intro
 	if allowed < 0 {
@@ -551,7 +553,7 @@ func (s *Service) Stats(ctx context.Context) (Stats, error) {
 	since := today.AddDate(0, 0, -(days - 1)).UTC().Format(tsFormat)
 	rows, err := s.db.QueryContext(ctx, `SELECT reviewed_at FROM review_log WHERE reviewed_at >= ?`, since)
 	if err != nil {
-		return st, fmt.Errorf("activité : %w", err)
+		return st, lang.Errorf("activity: %w", err)
 	}
 	defer rows.Close()
 	perDay := map[string]int{}
@@ -604,7 +606,7 @@ func (s *Service) Mastery(ctx context.Context) ([]MasteryRow, error) {
 		  LEFT JOIN folders f ON f.id = n.folder_id
 		 WHERE c.orphaned_at IS NULL AND n.deleted_at IS NULL`)
 	if err != nil {
-		return nil, fmt.Errorf("maîtrise : %w", err)
+		return nil, lang.Errorf("mastery: %w", err)
 	}
 	defer rows.Close()
 
@@ -636,7 +638,7 @@ func (s *Service) Mastery(ctx context.Context) ([]MasteryRow, error) {
 		if err := rows.Scan(&c.id, &c.noteID, &c.noteTitle, &c.key, &kind, &c.front, &c.back, &due,
 			&c.card.Stability, &c.card.Difficulty, &sched, &reps, &lapses, &state, &last, &steps,
 			&folderID, &folderName, &tags); err != nil {
-			return nil, fmt.Errorf("maîtrise : %w", err)
+			return nil, lang.Errorf("mastery: %w", err)
 		}
 		c.card.Due = parseTS(due)
 		c.card.LastReview = parseTS(last)
@@ -654,7 +656,7 @@ func (s *Service) Mastery(ctx context.Context) ([]MasteryRow, error) {
 		if folderID != "" {
 			add("f:"+folderID, MasteryRow{Kind: "folder", ID: folderID, Label: folderName}, learned, isDue, r)
 		} else {
-			add("f:", MasteryRow{Kind: "folder", ID: "", Label: "Sans dossier"}, learned, isDue, r)
+			add("f:", MasteryRow{Kind: "folder", ID: "", Label: lang.T("No folder")}, learned, isDue, r)
 		}
 		if tags != "" {
 			for _, t := range strings.Split(tags, "\x1f") {
@@ -714,7 +716,7 @@ func (s *Service) Memory(ctx context.Context) (MemoryMap, error) {
 		 WHERE c.orphaned_at IS NULL AND n.deleted_at IS NULL
 		 ORDER BY c.created_at, c.key, c.id`)
 	if err != nil {
-		return out, fmt.Errorf("carte de mémoire : %w", err)
+		return out, lang.Errorf("memory map: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -722,7 +724,7 @@ func (s *Service) Memory(ctx context.Context) (MemoryMap, error) {
 		var last string
 		var state int64
 		if err := rows.Scan(&c.NoteID, &c.FolderID, &c.Stability, &last, &state); err != nil {
-			return out, fmt.Errorf("carte de mémoire : %w", err)
+			return out, lang.Errorf("memory map: %w", err)
 		}
 		if seen := parseTS(last); fsrs.State(state) != fsrs.New && !seen.IsZero() {
 			c.Seen = seen.Format(time.RFC3339Nano)
@@ -732,7 +734,7 @@ func (s *Service) Memory(ctx context.Context) (MemoryMap, error) {
 		out.Cards = append(out.Cards, c)
 	}
 	if err := rows.Err(); err != nil {
-		return out, fmt.Errorf("carte de mémoire : %w", err)
+		return out, lang.Errorf("memory map: %w", err)
 	}
 	return out, nil
 }
@@ -754,7 +756,7 @@ func (s *Service) NoteSummary(ctx context.Context, noteID string) (NoteSummary, 
 		  FROM cards WHERE note_id = ? AND orphaned_at IS NULL`,
 		endOfDay(now).Format(tsFormat), noteID).Scan(&sum.Cards, &sum.Due, &sum.New)
 	if err != nil {
-		return sum, fmt.Errorf("cartes de la note : %w", err)
+		return sum, lang.Errorf("cards of the note: %w", err)
 	}
 	return sum, nil
 }
