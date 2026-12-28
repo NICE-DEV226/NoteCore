@@ -4,6 +4,7 @@ import { EditorView, WidgetType } from '@codemirror/view';
 import type katex from 'katex';
 import { attachmentId, IMAGE_RE, renderText } from '../markdown.ts';
 import { settled } from './core.ts';
+import { tr } from '../../i18n.ts';
 
 /** Ce que l'éditeur demande au reste de l'application. */
 export interface Services {
@@ -64,7 +65,7 @@ export class TaskWidget extends WidgetType {
     box.type = 'checkbox';
     box.checked = this.done;
     box.tabIndex = -1;
-    box.setAttribute('aria-label', this.done ? 'Fait' : 'À faire');
+    box.setAttribute('aria-label', this.done ? tr('Completed') : tr('To do'));
     box.addEventListener('mousedown', (e) => e.preventDefault());
     box.addEventListener('click', (e) => {
       e.preventDefault();
@@ -104,7 +105,7 @@ export class GapWidget extends WidgetType {
   }
   toDOM(): HTMLElement {
     const el = element('span', 'cm-gap');
-    el.append(element('span', 'cm-gap-label', this.empty ? 'Réponse…' : 'Réponse'));
+    el.append(element('span', 'cm-gap-label', this.empty ? tr('Answer…') : tr('Answer')));
     return el;
   }
   ignoreEvent(): boolean {
@@ -134,7 +135,7 @@ export class ImageWidget extends WidgetType {
         .image(id)
         .then((url) => {
           if (url) img.src = url;
-          else img.replaceWith(element('span', 'cm-missing', `Image introuvable${img.alt ? ` : ${img.alt}` : ''}`));
+          else img.replaceWith(element('span', 'cm-missing', img.alt ? tr('Image not found: {name}', { name: img.alt }) : tr('Image not found')));
         });
     }
     img?.addEventListener('load', () => view.requestMeasure());
