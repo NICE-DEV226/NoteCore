@@ -196,7 +196,7 @@
     { value: 'split', label: 'Markdown', icon: 'columns', hint: 'Le texte source à gauche, la note mise en page à droite' },
     { value: 'preview', label: 'Aperçu', icon: 'eye', hint: 'Lire la note mise en page' },
     { value: 'brainstorm', label: 'Brainstorm', icon: 'outline', hint: 'Organiser les idées en plan' },
-    { value: 'mindmap', label: 'Carte', icon: 'mindmap', hint: 'Voir le plan en carte mentale' }
+    { value: 'mindmap', label: 'Carte mentale', icon: 'mindmap', hint: 'Voir le plan en schéma' }
   ];
 
   function setMode(next: EditorMode): void {
