@@ -11,6 +11,6 @@
     "productName": "NoteCore",
     "productVersion": "0.7.2",
     "copyright": "Copyright © 2026 NoteCore",
-    "comments": "Prise de notes structurée, hors ligne, pour étudiants et développeurs."
+    "comments": "Offline Markdown notes with spaced repetition."
   }
 }

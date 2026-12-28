@@ -9,10 +9,9 @@ section: editors
 priority: optional
 maintainer: NICE-DEV226 <nicedev226@gmail.com>
 description: |
-  Prise de notes Markdown hors ligne, avec révision espacée.
-  Notes, dossiers, étiquettes, recherche plein texte, pièces jointes locales,
-  exports et sauvegardes vérifiables. Aucun compte, aucun serveur : tout reste
-  sur l'ordinateur.
+  Offline Markdown notes with spaced repetition.
+  Notes, folders, tags, full-text search, attachments, exports and verified
+  backups. No account and no server: everything stays on the computer.
 homepage: https://github.com/NICE-DEV226/NoteCore
 license: Apache-2.0
 
