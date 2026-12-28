@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"time"
@@ -41,10 +40,14 @@ const (
 
 // maxDatabaseBytes borne la base décompressée d'une archive. Une limite fixe
 // rendrait irrécupérable la sauvegarde d'un carnet riche en pièces jointes,
-// créée sans erreur : la borne suit donc la taille de l'archive.
-func maxDatabaseBytes(entry *zip.File) int64 {
-	compressed := min(entry.CompressedSize64, math.MaxInt64/maxCompressionRatio)
-	return max(trustedDatabaseBytes, int64(compressed)*maxCompressionRatio)
+// créée sans erreur : la borne suit donc la taille réelle du fichier, jamais
+// celle qu'une archive piégée déclare dans ses en-têtes.
+func maxDatabaseBytes(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, fmt.Errorf("taille de la sauvegarde : %w", err)
+	}
+	return max(trustedDatabaseBytes, info.Size()*maxCompressionRatio), nil
 }
 
 // tablesBackup liste les tables qu'une sauvegarde exploitable doit
@@ -308,7 +311,10 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 		if entry.Name != "notecore.db" {
 			continue
 		}
-		limit := maxDatabaseBytes(entry)
+		limit, err := maxDatabaseBytes(path)
+		if err != nil {
+			return "", err
+		}
 		if entry.UncompressedSize64 > uint64(limit) {
 			return "", fmt.Errorf("base sauvegardée trop volumineuse (%d octets)", entry.UncompressedSize64)
 		}
@@ -581,7 +587,10 @@ func ValidateBackup(path string) (*BackupManifest, error) {
 	if manifestEntry == nil {
 		return nil, fmt.Errorf("archive incomplète : le manifeste est absent")
 	}
-	limit := maxDatabaseBytes(dbEntry)
+	limit, err := maxDatabaseBytes(path)
+	if err != nil {
+		return nil, err
+	}
 	if dbEntry.UncompressedSize64 > uint64(limit) {
 		return nil, fmt.Errorf("sauvegarde trop volumineuse (%d octets)", dbEntry.UncompressedSize64)
 	}

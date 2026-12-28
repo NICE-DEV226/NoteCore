@@ -5,12 +5,15 @@ package transfer
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"hash/crc32"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -727,17 +730,85 @@ func TestRestoreBackupRefuseUneArborescenceCorrompue(t *testing.T) {
 }
 
 func TestTailleMaximaleDUneSauvegarde(t *testing.T) {
-	entry := func(compressed uint64) *zip.File {
-		return &zip.File{FileHeader: zip.FileHeader{CompressedSize64: compressed}}
-	}
 	const mib = 1 << 20
-	if got := maxDatabaseBytes(entry(5 * 1024)); got != trustedDatabaseBytes {
+	limit := func(size int64) int64 {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "sauvegarde.zip")
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Truncate(path, size); err != nil { // fichier creux
+			t.Fatal(err)
+		}
+		got, err := maxDatabaseBytes(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := limit(5 * 1024); got != trustedDatabaseBytes {
 		t.Errorf("archive minuscule : borne %d, attendu %d", got, trustedDatabaseBytes)
 	}
-	if got := maxDatabaseBytes(entry(3000 * mib)); got < 3000*mib {
+	if got := limit(3000 * mib); got < 3000*mib {
 		t.Errorf("3 Gio de pièces jointes refusés : borne %d", got)
 	}
-	if got := maxDatabaseBytes(entry(math.MaxUint64)); got <= 0 {
-		t.Errorf("taille annoncée absurde : borne %d", got)
+}
+
+// Bombe zip : 600 Mio de zéros dans moins de 1 Mio, avec un en-tête qui
+// annonce une taille compressée bien plus grande pour relever la limite.
+func TestValidateBackupRefuseUneTailleMensongere(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bombe.zip")
+	out, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packed bytes.Buffer
+	fw, err := flate.NewWriter(&packed, flate.BestSpeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const size = 600 << 20
+	sum := sha256.New()
+	crc := crc32.NewIEEE()
+	zeros := make([]byte, 1<<20)
+	for range size >> 20 {
+		for _, w := range []io.Writer{fw, sum, crc} {
+			if _, err := w.Write(zeros); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := fw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(out)
+	manifest, err := zw.Create("manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewEncoder(manifest).Encode(BackupManifest{
+		Format: FormatBackup, Version: backupFormatVersion, SchemaVersion: 1,
+		SHA256: hex.EncodeToString(sum.Sum(nil)), Size: size,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := zw.CreateRaw(&zip.FileHeader{
+		Name: "notecore.db", Method: zip.Deflate, CRC32: crc.Sum32(),
+		CompressedSize64: 20 << 20, UncompressedSize64: size,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := entry.Write(packed.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ValidateBackup(path); err == nil || !strings.Contains(err.Error(), "volumineuse") {
+		t.Fatalf("la bombe zip doit être refusée pour sa taille : %v", err)
 	}
 }
