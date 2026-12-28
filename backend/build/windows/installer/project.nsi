@@ -101,6 +101,14 @@ Function .onInit
    !insertmacro wails.checkArchitecture
 FunctionEnd
 
+# Mise à jour depuis l'application : l'installateur tourne en silence (/S), sans
+# la page finale qui propose de lancer NoteCore. Il le relance donc lui-même.
+Function .onInstSuccess
+    ${If} ${Silent}
+        Exec '"$INSTDIR\${PRODUCT_EXECUTABLE}"'
+    ${EndIf}
+FunctionEnd
+
 Section
     !insertmacro wails.setShellContext
 
