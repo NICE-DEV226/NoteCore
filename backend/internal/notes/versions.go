@@ -69,6 +69,23 @@ func recordVersionInTx(ctx context.Context, tx *sql.Tx, noteID, title, content s
 	return nil
 }
 
+// seedVersionInTx garde le texte d'une note qui n'a encore aucune version
+// (écrite avant l'historique, ou venue d'une vieille sauvegarde) : sans cela,
+// sa première modification l'effacerait sans recours.
+func seedVersionInTx(ctx context.Context, tx *sql.Tx, before Note) error {
+	if before.Content == "" {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO note_versions(id, note_id, title, content, created_at)
+		SELECT ?, ?, ?, ?, ?
+		 WHERE NOT EXISTS (SELECT 1 FROM note_versions WHERE note_id = ?)`,
+		uuid.NewString(), before.ID, before.Title, before.Content, before.UpdatedAt, before.ID); err != nil {
+		return fmt.Errorf("enregistrement du texte d'origine : %w", err)
+	}
+	return nil
+}
+
 // ListVersions renvoie l'historique d'une note, le plus récent d'abord.
 func (s *Service) ListVersions(ctx context.Context, noteID string) ([]VersionInfo, error) {
 	rows, err := s.db.QueryContext(ctx, `

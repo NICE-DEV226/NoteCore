@@ -365,6 +365,9 @@ func (s *Service) UpdateNote(ctx context.Context, id string, patch Patch) (Note,
 		return Note{}, err
 	}
 	if before.Title != n.Title || before.Content != n.Content {
+		if err := seedVersionInTx(ctx, tx, before); err != nil {
+			return Note{}, err
+		}
 		if err := recordVersionInTx(ctx, tx, id, n.Title, n.Content); err != nil {
 			return Note{}, err
 		}
