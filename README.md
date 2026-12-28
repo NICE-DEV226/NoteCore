@@ -139,7 +139,7 @@ Les fichiers ci-dessous sont publiés sur la page des [releases](https://github.
 sha256sum -c SHA256SUMS --ignore-missing   # Linux ; sous Windows : Get-FileHash <fichier>
 ```
 
-Quand la version publie aussi `SHA256SUMS.sig`, l'application vérifie cette signature avant d'installer une mise à jour. Pour la vérifier vous-même, depuis le dépôt :
+L'application refuse d'installer une mise à jour dont ces empreintes ne sont pas signées par le mainteneur (`SHA256SUMS.sig`). Pour vérifier la signature vous-même, depuis le dépôt :
 
 ```bash
 ssh-keygen -Y verify -f <(echo "notecore $(cat backend/internal/bindings/release_key.pub)") \
@@ -298,11 +298,12 @@ Base locale SQLite, en mode WAL :
 
 **Mise à niveau.** Installer une version plus récente conserve vos notes : la base vit hors du dossier d'installation, donc remplacer le binaire ne touche à rien. Si la nouvelle version doit migrer le schéma de la base, une copie de celle-ci est écrite à côté — avant la moindre écriture — et son chemin est affiché au lancement. Rien n'est perdu, même si une migration venait à échouer.
 
-**Réseau.** Aucun compte, aucune télémétrie, aucune synchronisation : vos notes ne quittent jamais l'ordinateur sans vous. NoteCore ne contacte Internet que dans trois cas :
+**Réseau.** Aucun compte, aucune télémétrie, aucune synchronisation : vos notes ne quittent jamais l'ordinateur sans vous. NoteCore ne contacte Internet que dans ces cas :
 
-- **au démarrage**, il demande à GitHub le numéro de la dernière version (désactivable dans Paramètres → Données) ;
+- **au démarrage**, il demande à GitHub le numéro de la dernière version (désactivable dans Paramètres → Données), ou quand vous le demandez dans ces mêmes paramètres ;
 - **si vous installez une mise à jour**, il la télécharge depuis GitHub et vérifie sa signature ;
-- **si vous cliquez sur une image distante** ou un lien dans une note.
+- **si vous cliquez sur une image distante** ou un lien dans une note ;
+- **sous Windows, à la première installation**, pour récupérer WebView2 s'il manque.
 
 Le **partage sur le réseau local**, que vous lancez vous-même, reste entre vos appareils : un serveur éphémère (un fichier, un téléchargement, 10 minutes, jeton aléatoire) ou la réception d'un envoi, limitée aux adresses de votre réseau local. Sous Windows, le pare-feu peut demander l'autorisation la première fois (réseaux privés).
 

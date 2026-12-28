@@ -144,7 +144,7 @@ Une restauration ne remplace jamais silencieusement les données courantes. Les 
 
 ## 7. Sécurité et confidentialité
 
-- aucune requête réseau pour écrire, chercher, réviser, sauvegarder ou exporter ; les seules connexions à Internet sont la vérification de version au démarrage (désactivable), l'installation d'une mise à jour, et une image ou un lien sur lequel l'utilisateur clique ;
+- aucune requête réseau pour écrire, chercher, réviser, sauvegarder ou exporter ; les seules connexions à Internet sont la vérification de version (au démarrage, désactivable, ou à la demande), l'installation d'une mise à jour, le téléchargement de WebView2 sous Windows s'il manque, et une image ou un lien sur lequel l'utilisateur clique ;
 - une mise à jour n'est installée que si ses empreintes sont signées par le mainteneur (voir `docs/procedure-build.md`) ;
 - requêtes SQLite paramétrées ;
 - validation de la taille et du format des imports ;
