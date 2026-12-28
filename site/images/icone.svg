@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Même symbole que Brand.svelte, sur une tuile à l'encre. Les petites tailles
+     de icon.ico portent un N plus grand dans la tuile. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="56" fill="#1a2733"/>
+  <g transform="translate(53.45 46.00) scale(1.4909)">
+    <path fill="#f3f5f7" fill-rule="evenodd" d="M0 18 32 0 78 31V2L100 18V92L68 110 22 79V108L0 92ZM32 37V73H68V37Z"/>
+    <rect fill="#f4dc2e" x="39" y="44" width="22" height="22"/>
+  </g>
+</svg>
