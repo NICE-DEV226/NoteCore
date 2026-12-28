@@ -116,9 +116,15 @@ La recherche utilise SQLite FTS5 sur le titre, le contenu et les tags. La table 
 
 ## 5. Autosauvegarde
 
-Le frontend conserve les modifications en mémoire pendant la saisie et déclenche une commande de sauvegarde après une courte période d'inactivité. Le backend refuse les mises à jour obsolètes grâce à un numéro de version ou à la date connue par le client.
+Le frontend garde les modifications en mémoire dans une file **par note** (`frontend/src/lib/stores/saveQueue.ts`). Il les écrit après une courte pause dans la frappe, et au plus tard quelques secondes après la première, même sans pause. Une écriture qui échoue reste dans la file et repart avec la suivante ; elle n'est retirée qu'une fois confirmée par le backend.
 
-États exposés à l'interface : `saved`, `dirty`, `saving` et `error`. Une fermeture normale demande une dernière sauvegarde lorsque l'état est `dirty`; une erreur est affichée et empêche de présenter la note comme enregistrée.
+États exposés à l'interface : `saved`, `dirty`, `saving` et `error`. `saved` n'est affiché que si la file est vide.
+
+**Fermeture.** Le backend retient la fenêtre et demande à l'interface d'écrire ce qui reste. Si l'écriture échoue, l'utilisateur choisit entre rester et quitter sans enregistrer. Si l'interface ne répond pas, l'application se ferme après un délai, pour ne jamais rester bloquée. Une mise à jour enregistre d'abord, elle aussi.
+
+**Concurrence.** Le backend ne compare pas les versions : la dernière écriture gagne. Une seule fenêtre est donc ouverte par session, et un second lancement ramène la première au premier plan. Les transactions SQLite prennent le verrou d'écriture dès le départ, pour qu'une écriture concurrente attende au lieu d'échouer.
+
+**Historique.** Le texte d'origine et la version la plus récente sont toujours gardés. Entre les deux, les versions récentes sont toutes conservées, puis les plus anciennes sont espacées (`backend/internal/notes/versions.go`).
 
 ## 6. Export, backup et restauration
 
