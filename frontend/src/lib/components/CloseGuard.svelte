@@ -8,11 +8,19 @@
   import { flushSave } from '../stores/workspace';
   import ConfirmDialog from './ConfirmDialog.svelte';
 
+  /** Plus court que closeTimeout (8 s) côté Go, qui ferme sans rien demander. */
+  const ANSWER_WITHIN_MS = 6000;
+
   let unsaved = $state(false);
 
-  async function onRequest(): Promise<void> {
+  async function writeAll(): Promise<boolean> {
     // Second essai : une frappe a pu arriver pendant la première écriture.
-    if ((await flushSave()) || (await flushSave())) {
+    return (await flushSave()) || (await flushSave());
+  }
+
+  async function onRequest(): Promise<void> {
+    const tooLate = new Promise<false>((resolve) => setTimeout(() => resolve(false), ANSWER_WITHIN_MS));
+    if (await Promise.race([writeAll(), tooLate])) {
       await api.confirmClose();
       return;
     }

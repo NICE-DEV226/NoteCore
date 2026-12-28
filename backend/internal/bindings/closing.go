@@ -10,7 +10,8 @@ import (
 
 const (
 	closeRequestEvent = "notecore:close-request"
-	// Au-delà du busy_timeout de SQLite (5 s), une écriture a répondu.
+	// Filet pour une interface muette. CloseGuard.svelte répond toujours avant
+	// (6 s), même si une écriture est encore bloquée.
 	closeTimeout = 8 * time.Second
 )
 
