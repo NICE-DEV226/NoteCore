@@ -1,0 +1,39 @@
+name: Site
+
+# Met en ligne la page de présentation (dossier site/) sur GitHub Pages.
+# Uniquement à la demande : ses captures montrent la version en cours, elle se
+# publie donc avec la version qui les contient. Avant la première fois :
+# Settings → Pages → Source : GitHub Actions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    name: Publier
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Déposer la page
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Mettre en ligne
+        id: pages
+        uses: actions/deploy-pages@v5
