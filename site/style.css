@@ -178,8 +178,6 @@ th { width: 16rem; font-weight: 700; }
 td:last-child { padding-right: 0; text-align: right; }
 td a { font-weight: 650; }
 tr.mine th::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 0.6rem; border-radius: 3px; background: var(--ink); }
-.limits { margin-top: 3rem; }
-.limits p { margin-top: 0.4rem; }
 
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; padding: 2rem var(--side) 2.5rem; border-top: 1px solid var(--line); font-size: 0.9375rem; }
 footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
