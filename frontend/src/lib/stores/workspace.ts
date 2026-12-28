@@ -186,7 +186,8 @@ export const filteredNotes = derived(
     // Favoris d'abord, puis modification la plus récente.
     return [...list].sort((a, b) => {
       if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-      return b.updatedAt.localeCompare(a.updatedAt);
+      // Dates ISO : l'ordre des caractères suffit, et ne coûte rien sur des milliers de notes.
+      return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0;
     });
   }
 );
