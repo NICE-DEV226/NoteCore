@@ -124,7 +124,7 @@ wails build
 
 Le binaire produit se trouve dans `backend/build/bin/notecore` (ou `notecore.exe` sous Windows).
 
-> **Note sous Linux :** Si Wails recherche `webkit2gtk-4.0`, créez un shim temporaire pointant vers la version `4.1` installée sur votre système (voir `docs/procedure-build.md` pour le détail).
+> **Note sous Linux :** Si Wails recherche `webkit2gtk-4.0`, créez un shim temporaire pointant vers la version `4.1` installée sur votre système (voir `docs/building.md` pour le détail).
 
 ---
 
@@ -157,4 +157,4 @@ Avant d'effectuer des modifications architecturales, veuillez consulter la docum
 
 - [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) : Modèle de données, persistance et sécurité.
 - [`docs/architecture/`](docs/architecture/) : Décisions d'architecture (ADR-001 à ADR-009).
-- [`docs/procedure-build.md`](docs/procedure-build.md) : Détails sur la procédure de compilation et d'empaquetage.
+- [`docs/building.md`](docs/building.md) : Détails sur la procédure de compilation et d'empaquetage.

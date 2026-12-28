@@ -11,7 +11,7 @@
 
 Une application de bureau pour écrire ses notes, les retrouver et s'en souvenir. Tout reste sur votre ordinateur : pas de compte, pas de serveur, et des notes en Markdown que vous pouvez emporter à tout moment.
 
-**[Télécharger](https://github.com/NICE-DEV226/NoteCore/releases/latest)** pour Windows, Linux ou macOS · [Installer pas à pas](docs/installation.md) · [Utiliser NoteCore](docs/utilisation.md)
+**[Télécharger](https://github.com/NICE-DEV226/NoteCore/releases/latest)** pour Windows, Linux ou macOS · [Installer pas à pas](docs/installation.md) · [Utiliser NoteCore](docs/using-notecore.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/notes-sombre.png">
@@ -72,7 +72,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-L'application complète demande aussi Go 1.27, Wails et, sous Linux, WebKitGTK 4.1 : voir la [procédure de build](docs/procedure-build.md). Avant une pull request :
+L'application complète demande aussi Go 1.27, Wails et, sous Linux, WebKitGTK 4.1 : voir la [procédure de build](docs/building.md). Avant une pull request :
 
 ```bash
 cd frontend && npm run check && npm test
@@ -83,7 +83,7 @@ cd ../backend && gofmt -l . && go vet ./... && go test ./...
 
 ## Documentation
 
-- [Utiliser NoteCore](docs/utilisation.md) : écrire, ranger, réviser, partager, dépanner
+- [Utiliser NoteCore](docs/using-notecore.md) : écrire, ranger, réviser, partager, dépanner
 - [Installer NoteCore](docs/installation.md) : chaque système, mises à jour, réseau et données
 - [Architecture](docs/architecture/ARCHITECTURE.md) et [décisions techniques](docs/architecture) : Go, Wails, Svelte et SQLite, et pourquoi
 - [Design](docs/design.md) : les règles de l'interface et les études qui les appuient

@@ -61,7 +61,7 @@ Désinstaller : `sudo apt remove notecore` (deb), `sudo pacman -R notecore` (Arc
 
 ## À partir des sources
 
-Voir [procedure-build.md](procedure-build.md).
+Voir [procedure-build.md](building.md).
 
 Au premier lancement, un **guide de prise en main** présente l'essentiel et peut créer une note d'exemple ; il se rouvre depuis Paramètres → Aide.
 

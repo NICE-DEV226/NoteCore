@@ -284,7 +284,7 @@ jobs:
       - name: Vérifier la clé de signature
         run: |
           if [ ! -s backend/internal/bindings/release_key.pub ]; then
-            echo "::error::release_key.pub est vide : voir docs/procedure-build.md, « Signer et publier une version »"
+            echo "::error::release_key.pub est vide : voir docs/building.md, « Sign and publish a version »"
             exit 1
           fi
 
