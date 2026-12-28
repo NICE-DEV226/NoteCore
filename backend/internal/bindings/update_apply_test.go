@@ -86,6 +86,12 @@ func TestPlanUpdate(t *testing.T) {
 	if _, err := planUpdate("darwin", "/a/b", home, releaseWithAssets("notecore-v0.6.0-linux-x64.tar.gz")); err == nil {
 		t.Fatal("artefact macOS absent : une erreur était attendue")
 	}
+
+	// Fichiers signés d'une ancienne version, republiés sous un numéro récent.
+	rel.TagName = "v9.0.0"
+	if plan, err := planUpdate("linux", home+"/.local/bin/notecore", home, rel); err == nil {
+		t.Fatalf("ancien artefact accepté pour la v9.0.0 : %s", plan.assetName)
+	}
 }
 
 func TestSHA256ForAsset(t *testing.T) {

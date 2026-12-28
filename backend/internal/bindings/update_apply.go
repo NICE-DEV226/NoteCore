@@ -182,8 +182,12 @@ func planUpdate(goos, exe, home string, rel ghRelease) (updatePlan, error) {
 	if suffix == "" {
 		return updatePlan{}, fmt.Errorf("aucun paquet disponible pour ce système")
 	}
+	// Le nom signé porte la version : d'anciens fichiers, signés eux aussi,
+	// ne peuvent pas être republiés sous un numéro plus récent.
+	version := strings.TrimPrefix(rel.TagName, "v")
 	for _, a := range rel.Assets {
-		if strings.HasSuffix(a.Name, suffix) {
+		named := strings.HasPrefix(a.Name, "notecore-v"+version+"-") || strings.HasPrefix(a.Name, "notecore-"+version+"-")
+		if named && strings.HasSuffix(a.Name, suffix) {
 			return updatePlan{assetName: a.Name, assetURL: a.BrowserDownloadURL, method: method}, nil
 		}
 	}
