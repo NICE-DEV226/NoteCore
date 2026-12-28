@@ -48,15 +48,18 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* --- couleurs de matière (utils/covers.ts, notes.FolderColors) ------------ */
-[data-cover='bleu'] { --cover: oklch(0.52 0.15 252); --on-cover: oklch(0.99 0 0); }
-[data-cover='rouge'] { --cover: oklch(0.54 0.18 25); --on-cover: oklch(0.99 0 0); }
-[data-cover='vert'] { --cover: oklch(0.51 0.12 155); --on-cover: oklch(0.99 0 0); }
-[data-cover='jaune'] { --cover: oklch(0.82 0.15 88); --on-cover: oklch(0.26 0.05 80); }
-[data-cover='violet'] { --cover: oklch(0.49 0.16 305); --on-cover: oklch(0.99 0 0); }
-[data-cover='turquoise'] { --cover: oklch(0.52 0.09 200); --on-cover: oklch(0.99 0 0); }
-[data-cover='orange'] { --cover: oklch(0.73 0.16 55); --on-cover: oklch(0.25 0.06 45); }
-[data-cover='rose'] { --cover: oklch(0.56 0.18 355); --on-cover: oklch(0.99 0 0); }
+/* --- couleurs de matière (utils/covers.ts, notes.FolderColors) ------------
+ * Calculées, pas choisies à l'œil : les clartés sont étalées pour que deux
+ * cahiers restent distincts avec un daltonisme. scripts/test-covers.ts vérifie
+ * cet écart et le contraste du texte ; à relancer après tout changement. */
+[data-cover='bleu'] { --cover: oklch(0.49 0.145 256); --on-cover: oklch(0.99 0 0); }
+[data-cover='rouge'] { --cover: oklch(0.48 0.175 29); --on-cover: oklch(0.99 0 0); }
+[data-cover='vert'] { --cover: oklch(0.45 0.07 165); --on-cover: oklch(0.99 0 0); }
+[data-cover='jaune'] { --cover: oklch(0.865 0.135 93); --on-cover: oklch(0.22 0.03 260); }
+[data-cover='violet'] { --cover: oklch(0.385 0.15 317); --on-cover: oklch(0.99 0 0); }
+[data-cover='turquoise'] { --cover: oklch(0.67 0.109 211); --on-cover: oklch(0.22 0.03 260); }
+[data-cover='orange'] { --cover: oklch(0.745 0.142 60); --on-cover: oklch(0.22 0.03 260); }
+[data-cover='rose'] { --cover: oklch(0.69 0.17 6); --on-cover: oklch(0.22 0.03 260); }
 
 /* Le carré du logo, à la couleur de la matière. */
 .square {
