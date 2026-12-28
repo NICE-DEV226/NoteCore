@@ -13,6 +13,7 @@ import (
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 	"notecore/backend/internal/storage"
 	"notecore/backend/internal/transfer"
@@ -32,7 +33,7 @@ const exportBudgetBytes = 256 << 20
 // Renvoie false si l'utilisateur annule.
 func (n *NoteCore) ExportNote(id string) (bool, error) {
 	if id == "" {
-		return false, fmt.Errorf("note à exporter non identifiée")
+		return false, lang.Errorf("note to export not specified")
 	}
 	note, err := n.svc.GetNote(n.callContext(), id)
 	if err != nil {
@@ -49,20 +50,20 @@ func (n *NoteCore) ExportNote(id string) (bool, error) {
 	markdown := transfer.ExportNoteMarkdown(note, refs)
 
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           "Exporter la note en Markdown",
+		Title:           lang.T("Export the note as Markdown"),
 		DefaultFilename: transfer.SanitizeFilename(note.Title) + ".md",
 		Filters: []wailsruntime.FileFilter{
 			{DisplayName: "Markdown (*.md)", Pattern: "*.md"},
 		},
 	})
 	if err != nil {
-		return false, fmt.Errorf("dialog d'enregistrement : %w", err)
+		return false, lang.Errorf("save dialog: %w", err)
 	}
 	if path == "" {
 		return false, nil // annulé : ni écriture, ni erreur
 	}
 	if err := os.WriteFile(path, []byte(markdown), 0o600); err != nil {
-		return false, fmt.Errorf("écriture de l'export : %w", err)
+		return false, lang.Errorf("writing the export: %w", err)
 	}
 	if err := writeExportAssets(filepath.Dir(path), writes); err != nil {
 		return false, err
@@ -78,7 +79,7 @@ func (n *NoteCore) ExportAllNotes() (bool, error) {
 		return false, err
 	}
 	if len(list) == 0 {
-		return false, fmt.Errorf("aucune note à exporter")
+		return false, lang.Errorf("no note to export")
 	}
 
 	// Contrôle pré-vol : les tailles des pièces jointes sont lues en
@@ -110,20 +111,20 @@ func (n *NoteCore) ExportAllNotes() (bool, error) {
 	}
 
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           "Exporter toutes les notes",
+		Title:           lang.T("Export all notes"),
 		DefaultFilename: transfer.SuggestedExportName(),
 		Filters: []wailsruntime.FileFilter{
-			{DisplayName: "Archive d'export (*.zip)", Pattern: "*.zip"},
+			{DisplayName: lang.T("Export archive (*.zip)"), Pattern: "*.zip"},
 		},
 	})
 	if err != nil {
-		return false, fmt.Errorf("dialog d'enregistrement : %w", err)
+		return false, lang.Errorf("save dialog: %w", err)
 	}
 	if path == "" {
 		return false, nil // annulé
 	}
 	if err := os.WriteFile(path, data, 0o600); err != nil {
-		return false, fmt.Errorf("écriture de l'archive : %w", err)
+		return false, lang.Errorf("writing the archive: %w", err)
 	}
 	return true, nil
 }
@@ -141,7 +142,7 @@ func checkExportBudget(n *NoteCore, noteID string) error {
 		total += a.Size
 	}
 	if total > exportBudgetBytes {
-		return fmt.Errorf("pièces jointes trop volumineuses pour un export (maximum %d Mio)", exportBudgetBytes>>20)
+		return lang.Errorf("attachments too large for one export (%d MiB at most)", exportBudgetBytes>>20)
 	}
 	return nil
 }
@@ -156,7 +157,7 @@ func checkExportBudgetIDs(n *NoteCore, list []notes.Note) error {
 		for _, a := range atts {
 			total += a.Size
 			if total > exportBudgetBytes {
-				return fmt.Errorf("pièces jointes trop volumineuses pour un export (maximum %d Mio)", exportBudgetBytes>>20)
+				return lang.Errorf("attachments too large for one export (%d MiB at most)", exportBudgetBytes>>20)
 			}
 		}
 	}
@@ -177,7 +178,7 @@ func (n *NoteCore) exportAssetsFor(noteID string) ([]transfer.ExportAsset, error
 		}
 		raw, err := base64.StdEncoding.DecodeString(data.DataBase64)
 		if err != nil {
-			return nil, fmt.Errorf("pièce jointe %q illisible : %w", a.Filename, err)
+			return nil, lang.Errorf("unreadable attachment %q: %w", a.Filename, err)
 		}
 		assets = append(assets, transfer.ExportAsset{ID: a.ID, Filename: a.Filename, Data: raw})
 	}
@@ -190,10 +191,10 @@ func writeExportAssets(baseDir string, writes []transfer.AttachmentWrite) error 
 	for _, w := range writes {
 		full := filepath.Join(baseDir, filepath.FromSlash(w.Path))
 		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
-			return fmt.Errorf("création du dossier de pièces jointes : %w", err)
+			return lang.Errorf("creating the attachments folder: %w", err)
 		}
 		if err := os.WriteFile(full, w.Data, 0o600); err != nil {
-			return fmt.Errorf("écriture de la pièce jointe %q : %w", w.Path, err)
+			return lang.Errorf("writing the attachment %q: %w", w.Path, err)
 		}
 	}
 	return nil
@@ -206,14 +207,14 @@ func writeExportAssets(baseDir string, writes []transfer.AttachmentWrite) error 
 func (n *NoteCore) CreateBackup() (bool, error) {
 	defaultName := fmt.Sprintf("notecore-backup-%s.zip", time.Now().Format("2006-01-02"))
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           "Sauvegarder les données",
+		Title:           lang.T("Back up your data"),
 		DefaultFilename: defaultName,
 		Filters: []wailsruntime.FileFilter{
-			{DisplayName: "Sauvegarde NoteCore (*.zip)", Pattern: "*.zip"},
+			{DisplayName: lang.T("NoteCore backup (*.zip)"), Pattern: "*.zip"},
 		},
 	})
 	if err != nil {
-		return false, fmt.Errorf("dialog d'enregistrement : %w", err)
+		return false, lang.Errorf("save dialog: %w", err)
 	}
 	if path == "" {
 		return false, nil // annulé
@@ -246,13 +247,13 @@ type RestorePreview struct {
 // plus récente est écartée ici, avant toute confirmation.
 func (n *NoteCore) InspectBackup() (RestorePreview, error) {
 	path, err := wailsruntime.OpenFileDialog(n.callContext(), wailsruntime.OpenDialogOptions{
-		Title: "Restaurer une sauvegarde NoteCore",
+		Title: lang.T("Restore a NoteCore backup"),
 		Filters: []wailsruntime.FileFilter{
-			{DisplayName: "Sauvegarde NoteCore (*.zip)", Pattern: "*.zip"},
+			{DisplayName: lang.T("NoteCore backup (*.zip)"), Pattern: "*.zip"},
 		},
 	})
 	if err != nil {
-		return RestorePreview{}, fmt.Errorf("dialog de restauration : %w", err)
+		return RestorePreview{}, lang.Errorf("restore dialog: %w", err)
 	}
 	if path == "" {
 		return RestorePreview{}, nil // annulé
@@ -284,7 +285,7 @@ func (n *NoteCore) InspectBackup() (RestorePreview, error) {
 // chemin est renvoyé pour être annoncé, jamais conservé en silence.
 func (n *NoteCore) RestoreBackup(path string) (string, error) {
 	if path == "" {
-		return "", fmt.Errorf("sauvegarde non identifiée")
+		return "", lang.Errorf("backup not specified")
 	}
 	safety, err := n.safetyCopy()
 	if err != nil {
@@ -304,7 +305,7 @@ func (n *NoteCore) RestoreBackup(path string) (string, error) {
 	// Une sauvegarde d'avant les cartes n'en contient pas : on les dérive
 	// des notes restaurées (sans effet si elles sont déjà là).
 	if err := n.rev.Maintain(n.callContext()); err != nil {
-		return safety, fmt.Errorf("sauvegarde restaurée, mais les cartes n'ont pas pu être reconstruites : %w", err)
+		return safety, lang.Errorf("backup restored, but the cards could not be rebuilt: %w", err)
 	}
 	return safety, nil
 }
@@ -320,17 +321,17 @@ func (n *NoteCore) safetyCopy() (string, error) {
 	if err := n.db.QueryRow(
 		`SELECT seq, name, file FROM pragma_database_list WHERE name = 'main'`,
 	).Scan(&seq, &name, &file); err != nil {
-		return "", fmt.Errorf("localisation de la base : %w", err)
+		return "", lang.Errorf("locating the database: %w", err)
 	}
 	if file == "" {
-		return "", fmt.Errorf("base en mémoire : copie de sécurité impossible")
+		return "", lang.Errorf("in-memory database: no safety copy possible")
 	}
 	dest := fmt.Sprintf("%s.avant-restauration-%s", file, time.Now().UTC().Format("20060102-150405"))
 	if _, err := n.db.Exec(`VACUUM INTO ?`, dest); err != nil {
-		return "", fmt.Errorf("copie de sécurité : %w", err)
+		return "", lang.Errorf("safety copy: %w", err)
 	}
 	if err := os.Chmod(dest, 0o600); err != nil {
-		return "", fmt.Errorf("permissions de la copie de sécurité : %w", err)
+		return "", lang.Errorf("permissions of the safety copy: %w", err)
 	}
 	return dest, nil
 }

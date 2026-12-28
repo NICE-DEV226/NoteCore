@@ -18,6 +18,8 @@ import (
 	"time"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"notecore/backend/internal/lang"
 )
 
 // Mise à jour dans l'application : là où CheckForUpdate se contente de
@@ -56,7 +58,7 @@ type UpdateResult struct {
 // EventsEmit.
 func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 	if appVersion == "" {
-		return UpdateResult{}, fmt.Errorf("version de l'application inconnue")
+		return UpdateResult{}, lang.Errorf("unknown application version")
 	}
 
 	ctx, cancel := context.WithTimeout(n.callContext(), 20*time.Minute)
@@ -68,19 +70,19 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 	}
 	latest := strings.TrimPrefix(rel.TagName, "v")
 	if compareVersions(latest, appVersion) <= 0 {
-		return UpdateResult{}, fmt.Errorf("vous avez déjà la dernière version (%s)", appVersion)
+		return UpdateResult{}, lang.Errorf("you already have the latest version (%s)", appVersion)
 	}
 
 	exe, err := os.Executable()
 	if err != nil {
-		return UpdateResult{}, fmt.Errorf("exécutable introuvable : %w", err)
+		return UpdateResult{}, lang.Errorf("executable not found: %w", err)
 	}
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return UpdateResult{}, fmt.Errorf("dossier personnel introuvable : %w", err)
+		return UpdateResult{}, lang.Errorf("home folder not found: %w", err)
 	}
 
 	plan, err := planUpdate(runtime.GOOS, exe, home, rel)
@@ -97,7 +99,7 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 		return UpdateResult{}, err
 	}
 	if err != nil {
-		return UpdateResult{}, fmt.Errorf("%w. Vous pouvez installer la version depuis %s", err, rel.HTMLURL)
+		return UpdateResult{}, lang.Errorf("%w. You can install this version from %s", err, rel.HTMLURL)
 	}
 
 	// Téléchargement dans un dossier temporaire : pour pacman/dpkg le
@@ -105,7 +107,7 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 	// convient (nettoyé au prochain démarrage du système).
 	tmp, err := os.MkdirTemp("", updateTempPrefix)
 	if err != nil {
-		return UpdateResult{}, fmt.Errorf("dossier temporaire : %w", err)
+		return UpdateResult{}, lang.Errorf("temporary folder: %w", err)
 	}
 	keepTmp := false
 	defer func() {
@@ -116,7 +118,7 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 
 	pkgPath := filepath.Join(tmp, plan.assetName)
 	if err := n.downloadFile(ctx, plan.assetURL, pkgPath); err != nil {
-		return UpdateResult{}, fmt.Errorf("téléchargement : %w", err)
+		return UpdateResult{}, lang.Errorf("download: %w", err)
 	}
 
 	// Un binaire altéré ou tronqué ne passe jamais à l'installation.
@@ -130,25 +132,25 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 			return UpdateResult{}, err
 		}
 		n.relaunchAndQuit()
-		return UpdateResult{Method: plan.method, Message: fmt.Sprintf("NoteCore %s installée — redémarrage.", latest), Restart: true}, nil
+		return UpdateResult{Method: plan.method, Message: lang.Sprintf("NoteCore %s installed — restarting.", latest), Restart: true}, nil
 	case "system":
 		if err := applySystemUpdate(pkgPath); err != nil {
 			return UpdateResult{}, err
 		}
 		n.relaunchAndQuit()
-		return UpdateResult{Method: plan.method, Message: fmt.Sprintf("NoteCore %s installée — redémarrage.", latest), Restart: true}, nil
+		return UpdateResult{Method: plan.method, Message: lang.Sprintf("NoteCore %s installed — restarting.", latest), Restart: true}, nil
 	case "pacman":
 		if err := runPrivileged("pacman", "-U", "--noconfirm", pkgPath); err != nil {
-			return UpdateResult{}, fmt.Errorf("installation pacman : %w", err)
+			return UpdateResult{}, lang.Errorf("pacman installation: %w", err)
 		}
 		n.relaunchAndQuit()
-		return UpdateResult{Method: plan.method, Message: fmt.Sprintf("NoteCore %s installée — redémarrage.", latest), Restart: true}, nil
+		return UpdateResult{Method: plan.method, Message: lang.Sprintf("NoteCore %s installed — restarting.", latest), Restart: true}, nil
 	case "deb":
 		if err := runPrivileged("apt-get", "install", "-y", pkgPath); err != nil {
-			return UpdateResult{}, fmt.Errorf("installation du paquet : %w", err)
+			return UpdateResult{}, lang.Errorf("installing the package: %w", err)
 		}
 		n.relaunchAndQuit()
-		return UpdateResult{Method: plan.method, Message: fmt.Sprintf("NoteCore %s installée — redémarrage.", latest), Restart: true}, nil
+		return UpdateResult{Method: plan.method, Message: lang.Sprintf("NoteCore %s installed — restarting.", latest), Restart: true}, nil
 	case "windows":
 		// L'installateur NSIS se lance avec /S (silencieux si supporté,
 		// assistant sinon) une fois l'application fermée : lancé avant, il
@@ -156,20 +158,20 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 		// lui survit, SweepTemp le retire plus tard.
 		keepTmp = true
 		n.quitThenRun(pkgPath, "/S")
-		return UpdateResult{Method: plan.method, Message: "Installateur lancé — l'application redémarre ensuite.", Restart: true}, nil
+		return UpdateResult{Method: plan.method, Message: lang.T("Installer started — the application will restart afterwards."), Restart: true}, nil
 	case "macos":
 		appPath, err := applyMacUpdate(pkgPath, exe)
 		if err != nil {
 			return UpdateResult{}, err
 		}
 		n.quitThenRun("open", "-n", appPath)
-		return UpdateResult{Method: plan.method, Message: fmt.Sprintf("NoteCore %s installée — redémarrage.", latest), Restart: true}, nil
+		return UpdateResult{Method: plan.method, Message: lang.Sprintf("NoteCore %s installed — restarting.", latest), Restart: true}, nil
 	default: // manual
 		dest := filepath.Join(home, "Downloads", plan.assetName)
 		if err := copyFile(pkgPath, dest); err != nil {
 			return UpdateResult{}, err
 		}
-		return UpdateResult{Method: plan.method, Message: fmt.Sprintf("Mode d'installation non reconnu : le paquet est dans %s — installez-le manuellement.", dest), Restart: false}, nil
+		return UpdateResult{Method: plan.method, Message: lang.Sprintf("Unknown installation type: the package is in %s — install it yourself.", dest), Restart: false}, nil
 	}
 }
 
@@ -186,7 +188,7 @@ func planUpdate(goos, exe, home string, rel ghRelease) (updatePlan, error) {
 	method := detectInstallMethod(goos, exe, home)
 	suffix := assetSuffix(method)
 	if suffix == "" {
-		return updatePlan{}, fmt.Errorf("aucun paquet disponible pour ce système")
+		return updatePlan{}, lang.Errorf("no package available for this system")
 	}
 	// Le nom signé porte la version : d'anciens fichiers, signés eux aussi,
 	// ne peuvent pas être republiés sous un numéro plus récent.
@@ -197,7 +199,7 @@ func planUpdate(goos, exe, home string, rel ghRelease) (updatePlan, error) {
 			return updatePlan{assetName: a.Name, assetURL: a.BrowserDownloadURL, method: method}, nil
 		}
 	}
-	return updatePlan{}, fmt.Errorf("la release ne contient pas l'artefact attendu (%s)", suffix)
+	return updatePlan{}, lang.Errorf("the release does not contain the expected file (%s)", suffix)
 }
 
 // detectInstallMethod déduit comment l'application a été installée à
@@ -308,7 +310,7 @@ func downloadFile(ctx context.Context, url, dest string, onProgress func(int)) e
 		}
 	}
 	if total > 0 && done != total {
-		return fmt.Errorf("téléchargement incomplet (%d/%d octets)", done, total)
+		return lang.Errorf("incomplete download (%d/%d bytes)", done, total)
 	}
 	return out.Close()
 }
@@ -329,7 +331,7 @@ func signedChecksum(ctx context.Context, rel ghRelease, assetName string) (strin
 	}
 	expected, ok := sha256ForAsset(string(sums), assetName)
 	if !ok {
-		return "", fmt.Errorf("aucune empreinte pour %s dans SHA256SUMS", assetName)
+		return "", lang.Errorf("no checksum for %s in SHA256SUMS", assetName)
 	}
 	return expected, nil
 }
@@ -347,11 +349,11 @@ func fetchSmallAsset(ctx context.Context, rel ghRelease, name string) ([]byte, e
 		req.Header.Set("User-Agent", "NoteCore")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			return nil, fmt.Errorf("lecture de %s : %w", name, err)
+			return nil, lang.Errorf("reading %s: %w", name, err)
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("lecture de %s : HTTP %d", name, resp.StatusCode)
+			return nil, lang.Errorf("reading %s: HTTP %d", name, resp.StatusCode)
 		}
 		return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	}
@@ -369,7 +371,7 @@ func checkFileSHA256(path, expected string) error {
 		return err
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); !strings.EqualFold(got, expected) {
-		return fmt.Errorf("empreinte SHA256 invalide pour %s", filepath.Base(path))
+		return lang.Errorf("wrong SHA256 checksum for %s", filepath.Base(path))
 	}
 	return nil
 }
@@ -410,7 +412,7 @@ func applyLocalUpdate(pkgPath, home string) error {
 		return err
 	}
 	if err := installFile(filepath.Join(src, "notecore"), filepath.Join(binDir, "notecore"), 0o755); err != nil {
-		return fmt.Errorf("binaire : %w", err)
+		return lang.Errorf("binary: %w", err)
 	}
 
 	appsDir := filepath.Join(local, "share", "applications")
@@ -479,7 +481,7 @@ func applyMacUpdate(zipPath, exe string) (string, error) {
 	defer os.RemoveAll(dir)
 
 	if out, err := exec.Command("ditto", "-x", "-k", zipPath, dir).CombinedOutput(); err != nil {
-		return "", fmt.Errorf("extraction : %w (%s)", err, strings.TrimSpace(string(out)))
+		return "", lang.Errorf("extraction: %w (%s)", err, strings.TrimSpace(string(out)))
 	}
 	newApp, err := findAppBundle(dir)
 	if err != nil {
@@ -489,11 +491,11 @@ func applyMacUpdate(zipPath, exe string) (string, error) {
 	// exe : .../NoteCore.app/Contents/MacOS/notecore → .app = 3 niveaux au-dessus.
 	appPath := filepath.Clean(filepath.Join(exe, "..", "..", ".."))
 	if !strings.HasSuffix(filepath.Base(appPath), ".app") {
-		return "", fmt.Errorf("application .app introuvable autour de l'exécutable")
+		return "", lang.Errorf("no .app application found around the executable")
 	}
 
 	if err := replaceAppBundle(newApp, appPath); err != nil {
-		return "", fmt.Errorf("remplacement de l'application : %w", err)
+		return "", lang.Errorf("replacing the application: %w", err)
 	}
 	return appPath, nil
 }
@@ -514,7 +516,7 @@ func findAppBundle(root string) (string, error) {
 		return "", err
 	}
 	if found == "" {
-		return "", fmt.Errorf("aucun .app dans l'archive")
+		return "", lang.Errorf("no .app in the archive")
 	}
 	return found, nil
 }
@@ -552,7 +554,7 @@ func extractTarGz(pkgPath string) (string, error) {
 	defer f.Close()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return "", fmt.Errorf("archive illisible : %w", err)
+		return "", lang.Errorf("unreadable archive: %w", err)
 	}
 	defer gz.Close()
 
@@ -574,7 +576,7 @@ func extractTarGz(pkgPath string) (string, error) {
 		clean := filepath.Clean(hdr.Name)
 		if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
 			os.RemoveAll(dest)
-			return "", fmt.Errorf("archive suspecte : %s", hdr.Name)
+			return "", lang.Errorf("suspicious archive: %s", hdr.Name)
 		}
 		target := filepath.Join(dest, clean)
 		switch hdr.Typeflag {
@@ -622,7 +624,7 @@ func tarballRoot(dir string) (string, error) {
 	if _, err := os.Stat(filepath.Join(dir, "notecore")); err == nil {
 		return dir, nil
 	}
-	return "", fmt.Errorf("structure d'archive inattendue")
+	return "", lang.Errorf("unexpected archive structure")
 }
 
 // installFile copie src vers dst de façon atomique (écriture d'un

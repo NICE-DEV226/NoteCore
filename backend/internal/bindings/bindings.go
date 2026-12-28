@@ -11,7 +11,6 @@ package bindings
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -22,6 +21,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"notecore/backend/internal/exporter"
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 	"notecore/backend/internal/preferences"
 	"notecore/backend/internal/review"
@@ -56,12 +56,19 @@ type NoteCore struct {
 	dataDir string
 }
 
+// languageSetting is written by the interface with the language it shows, so
+// that errors and system dialogs speak the same one.
+const languageSetting = "language.active"
+
 func New(svc *notes.Service, db *sql.DB) *NoteCore {
 	if db == nil {
 		panic("bindings : base absente")
 	}
 	n := &NoteCore{svc: svc, prefs: preferences.New(db), rev: review.New(db), db: db, shares: share.NewManager(), exporter: exporter.New(svc)}
 	n.closing = n.newCloseGuard()
+	if code, err := n.prefs.Get(context.Background(), languageSetting); err == nil {
+		lang.Set(code)
+	}
 	return n
 }
 
@@ -163,7 +170,7 @@ func (n *NoteCore) CreateNote(title, folderID string) (notes.Note, error) {
 func (n *NoteCore) UpdateNote(id string, patch NotePatch) (notes.Note, error) {
 	defer n.scheduleExportSync()
 	if id == "" {
-		return notes.Note{}, fmt.Errorf("note à mettre à jour non identifiée")
+		return notes.Note{}, lang.Errorf("note to update not specified")
 	}
 	return n.svc.UpdateNote(n.callContext(), id, makePatch(patch))
 }
@@ -171,7 +178,7 @@ func (n *NoteCore) UpdateNote(id string, patch NotePatch) (notes.Note, error) {
 func (n *NoteCore) DeleteNote(id string) error {
 	defer n.scheduleExportSync()
 	if id == "" {
-		return fmt.Errorf("note à supprimer non identifiée")
+		return lang.Errorf("note to delete not specified")
 	}
 	return n.svc.DeleteNote(n.callContext(), id)
 }
@@ -193,7 +200,7 @@ func (n *NoteCore) ListTrashedNotes() ([]notes.Note, error) {
 func (n *NoteCore) RestoreNote(id string) (notes.Note, error) {
 	defer n.scheduleExportSync()
 	if id == "" {
-		return notes.Note{}, fmt.Errorf("note à restaurer non identifiée")
+		return notes.Note{}, lang.Errorf("note to restore not specified")
 	}
 	return n.svc.RestoreNote(n.callContext(), id)
 }
@@ -203,7 +210,7 @@ func (n *NoteCore) RestoreNote(id string) (notes.Note, error) {
 func (n *NoteCore) DeleteNoteForever(id string) error {
 	defer n.scheduleExportSync()
 	if id == "" {
-		return fmt.Errorf("note à supprimer définitivement non identifiée")
+		return lang.Errorf("note to delete forever not specified")
 	}
 	return n.svc.DeleteNoteForever(n.callContext(), id)
 }
@@ -228,7 +235,7 @@ func (n *NoteCore) PurgeTrash(ctx context.Context) (int, error) {
 // le plus récent d'abord (métadonnées seules).
 func (n *NoteCore) ListNoteVersions(noteID string) ([]notes.VersionInfo, error) {
 	if noteID == "" {
-		return nil, fmt.Errorf("note non identifiée")
+		return nil, lang.Errorf("note not specified")
 	}
 	out, err := n.svc.ListVersions(n.callContext(), noteID)
 	if out == nil {
@@ -241,7 +248,7 @@ func (n *NoteCore) ListNoteVersions(noteID string) ([]notes.VersionInfo, error) 
 // prévisualisation ou restauration.
 func (n *NoteCore) GetNoteVersion(versionID string) (notes.Version, error) {
 	if versionID == "" {
-		return notes.Version{}, fmt.Errorf("version non identifiée")
+		return notes.Version{}, lang.Errorf("version not specified")
 	}
 	return n.svc.GetVersion(n.callContext(), versionID)
 }
@@ -250,7 +257,7 @@ func (n *NoteCore) GetNoteVersion(versionID string) (notes.Version, error) {
 // devient lui-même une version.
 func (n *NoteCore) RestoreNoteVersion(noteID, versionID string) (notes.Note, error) {
 	if noteID == "" || versionID == "" {
-		return notes.Note{}, fmt.Errorf("note ou version non identifiée")
+		return notes.Note{}, lang.Errorf("note or version not specified")
 	}
 	return n.svc.RestoreVersion(n.callContext(), noteID, versionID)
 }
@@ -298,7 +305,7 @@ func (n *NoteCore) CreateFolderTree(parentID string, tree []notes.FolderSpec) (n
 func (n *NoteCore) MoveFolder(id, newParentID string) error {
 	defer n.scheduleExportSync()
 	if id == "" {
-		return fmt.Errorf("dossier à déplacer non identifié")
+		return lang.Errorf("folder to move not specified")
 	}
 	return n.svc.MoveFolder(n.callContext(), id, newParentID)
 }
@@ -313,7 +320,7 @@ func (n *NoteCore) MoveNotes(noteIDs []string, folderID string) error {
 // rangé (vocabulaire et étiquettes). Une estimation, jamais un rangement automatique.
 func (n *NoteCore) SuggestFolders(noteID string) ([]notes.Suggestion, error) {
 	if noteID == "" {
-		return nil, fmt.Errorf("note non identifiée")
+		return nil, lang.Errorf("note not specified")
 	}
 	out, err := n.svc.SuggestFolders(n.callContext(), noteID, 3)
 	if out == nil {
@@ -330,7 +337,7 @@ func (n *NoteCore) Inbox() ([]notes.InboxItem, error) {
 func (n *NoteCore) RenameFolder(id, name string) error {
 	defer n.scheduleExportSync()
 	if id == "" {
-		return fmt.Errorf("dossier à renommer non identifié")
+		return lang.Errorf("folder to rename not specified")
 	}
 	return n.svc.RenameFolder(n.callContext(), id, name)
 }
@@ -345,7 +352,7 @@ func (n *NoteCore) SetFolderColor(id, color string) error {
 func (n *NoteCore) DeleteFolder(id string) ([]notes.Note, error) {
 	defer n.scheduleExportSync()
 	if id == "" {
-		return nil, fmt.Errorf("dossier à supprimer non identifié")
+		return nil, lang.Errorf("folder to delete not specified")
 	}
 	return n.svc.DeleteFolder(n.callContext(), id)
 }
@@ -360,5 +367,11 @@ func (n *NoteCore) GetSettings() (map[string]string, error) {
 // SetSetting enregistre un réglage local. La validation des bornes est
 // faite par le paquet preferences.
 func (n *NoteCore) SetSetting(key, value string) error {
-	return n.prefs.Set(n.callContext(), key, value)
+	if err := n.prefs.Set(n.callContext(), key, value); err != nil {
+		return err
+	}
+	if key == languageSetting {
+		lang.Set(value)
+	}
+	return nil
 }

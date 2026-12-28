@@ -7,7 +7,6 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
-	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 
 	"notecore/backend/internal/bindings"
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 	"notecore/backend/internal/storage"
 )
@@ -52,7 +52,7 @@ func appProductVersion() string {
 func userDataDirectory() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("répertoire utilisateur : %w", err)
+		return "", lang.Errorf("user folder: %w", err)
 	}
 	return filepath.Join(base, "NoteCore"), nil
 }
@@ -71,7 +71,7 @@ func run() error {
 
 	db, report, err := storage.OpenWithReport(filepath.Join(dir, "notecore.db"))
 	if err != nil {
-		return fmt.Errorf("ouverture de la base : %w", err)
+		return lang.Errorf("opening the database: %w", err)
 	}
 	defer db.Close()
 
@@ -80,7 +80,7 @@ func run() error {
 	// et le chemin en est annoncé dans l'application (aucun perdu, §11).
 	if report.SafetyCopy != "" {
 		log.Printf(
-			"migration du schéma (versions %v) : base précédente conservée dans %s",
+			"schema migration (versions %v): previous database kept in %s",
 			report.Applied, report.SafetyCopy,
 		)
 	}
@@ -96,22 +96,22 @@ func run() error {
 	// version et purge les cartes mises de côté depuis trop longtemps. Une
 	// panne ici ne doit jamais empêcher d'ouvrir ses notes.
 	if err := api.MaintainReview(context.Background()); err != nil {
-		log.Printf("révision : maintenance impossible : %v", err)
+		log.Printf("review: maintenance failed: %v", err)
 	}
 
 	// Corbeille : les notes mises de côté depuis plus de 30 jours sont
 	// détruites définitivement. Jamais bloquant : une panne est journalisée.
 	if n, err := api.PurgeTrash(context.Background()); err != nil {
-		log.Printf("corbeille : purge impossible : %v", err)
+		log.Printf("trash: purge failed: %v", err)
 	} else if n > 0 {
-		log.Printf("corbeille : %d note(s) conservée(s) depuis plus de 30 jours, détruite(s)", n)
+		log.Printf("trash: %d note(s) kept for more than 30 days, destroyed", n)
 	}
 
 	// Pièces jointes texte : indexe celles ajoutées avant la v7. La table
 	// est dérivée et reconstruisible — une panne est journalisée, jamais
 	// bloquante.
 	if err := api.IndexAttachmentTexts(context.Background()); err != nil {
-		log.Printf("pièces jointes : indexation impossible : %v", err)
+		log.Printf("attachments: indexing failed: %v", err)
 	}
 
 	err = wails.Run(&options.App{
@@ -148,7 +148,7 @@ func run() error {
 	// La nouvelle version ouvre la même base : elle ne démarre qu'une fois
 	// celle-ci refermée.
 	if err := db.Close(); err != nil {
-		log.Printf("fermeture de la base : %v", err)
+		log.Printf("closing the database: %v", err)
 	}
 	return api.RunAfterExit()
 }

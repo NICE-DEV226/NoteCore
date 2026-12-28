@@ -2,11 +2,12 @@ package bindings
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"time"
 
 	"github.com/gen2brain/beeep"
+
+	"notecore/backend/internal/lang"
 )
 
 // Notifications OS des révisions dues : une invitation discrète quand des
@@ -53,12 +54,12 @@ func (n *NoteCore) maybeNotifyReview(ctx context.Context, last *time.Time) {
 	if time.Since(*last) < reviewNotifyGap {
 		return
 	}
-	msg := "cartes à réviser"
+	msg := lang.Sprintf("%d cards to review", stats.Due)
 	if stats.Due == 1 {
-		msg = "carte à réviser"
+		msg = lang.T("1 card to review")
 	}
-	if err := beeep.Notify("NoteCore", fmt.Sprintf("%d %s", stats.Due, msg), nil); err != nil {
-		log.Printf("notification de révision : %v", err)
+	if err := beeep.Notify("NoteCore", msg, nil); err != nil {
+		log.Printf("review notification: %v", err)
 		return
 	}
 	*last = time.Now()
