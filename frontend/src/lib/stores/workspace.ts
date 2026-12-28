@@ -255,6 +255,11 @@ const saveQueue = new SaveQueue<NotePatch, Note>({
   }
 });
 
+/** Annonce « Enregistré », sauf si une autre note attend encore d'être écrite. */
+function markSavedIfIdle(): void {
+  if (!saveQueue.hasPending) saveState.set('saved');
+}
+
 /** Force l'écriture immédiate des modifications en attente. */
 export async function flushSave(): Promise<void> {
   await saveQueue.flush();
@@ -369,7 +374,7 @@ function adoptNewNote(note: Note): void {
   filesOpen.set(false);
   trashOpen.set(false);
   selectedNoteId.set(note.id);
-  saveState.set('saved');
+  markSavedIfIdle();
 }
 
 /**
@@ -446,7 +451,7 @@ export async function deleteNote(id: string): Promise<void> {
     notes.update((list) => list.filter((n) => n.id !== id));
     if (get(selectedNoteId) === id) selectedNoteId.set(null);
     if (get(splitNoteId) === id) splitNoteId.set(null);
-    saveState.set('saved');
+    markSavedIfIdle();
     void refreshTrash();
     void refreshReview();
     announce('Note déplacée à la corbeille — restauration possible depuis « Corbeille ».');
@@ -475,6 +480,8 @@ export async function restoreTrashedNote(id: string): Promise<void> {
 export async function deleteTrashedForever(id: string): Promise<boolean> {
   try {
     await api.deleteNoteForever(id);
+    // La note n'existe plus : une écriture en échec ne réussirait jamais.
+    saveQueue.discard(id);
     trashedNotes.update((list) => list.filter((n) => n.id !== id));
     void refreshReview();
     return true;
@@ -488,6 +495,7 @@ export async function deleteTrashedForever(id: string): Promise<boolean> {
 export async function emptyTrashAll(): Promise<void> {
   try {
     const n = await api.emptyTrash();
+    for (const note of get(trashedNotes)) saveQueue.discard(note.id);
     trashedNotes.set([]);
     void refreshReview();
     announce(n === 0 ? 'La corbeille était déjà vide.' : `${n} note${n > 1 ? 's' : ''} détruite${n > 1 ? 's' : ''} définitivement.`);
