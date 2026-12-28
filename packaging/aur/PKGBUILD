@@ -5,14 +5,14 @@ _pkgname=NoteCore
 pkgname=notecore
 pkgver=0.7.2
 pkgrel=1
-pkgdesc="Prise de notes Markdown structurée, hors ligne, pour étudiants et développeurs"
+pkgdesc="Offline Markdown notes with spaced repetition"
 arch=('x86_64')
 url="https://github.com/NICE-DEV226/NoteCore"
 license=('Apache-2.0')
 # `libjavascriptcoregtk-4.1.so` est fourni par webkit2gtk-4.1, sans paquet
 # dédié : lister javascriptcoregtk-4.1 ferait échouer l'installation.
 depends=('webkit2gtk-4.1' 'gtk3' 'hicolor-icon-theme')
-optdepends=('xdg-utils: ouvrir les liens dans le navigateur')
+optdepends=('xdg-utils: open links in the browser')
 makedepends=('go' 'nodejs' 'npm')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('d6e7d9f1f8113bf3914780640f8399d37d9b604b1a2314063a84ca1235f3f609')
