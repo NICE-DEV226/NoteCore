@@ -11,13 +11,14 @@ export interface OutlineNode {
   text: string;
 }
 
+const LINE_END = /\r\n|\r|\n/;
+
 /** Découpe le contenu en nœuds ; les lignes vides et non-puces sont ignorées. */
 export function parseOutline(text: string, nextId: () => number): OutlineNode[] {
   const out: OutlineNode[] = [];
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of text.split(LINE_END)) {
     if (!line.trim()) continue;
-    const m = /^(\s*)(?:[-*+](?:\s+|$))?(.*)$/.exec(line);
-    if (!m) continue;
+    const m = /^(\s*)(?:[-*+](?:\s+|$))?(.*)$/s.exec(line)!;
     const indent = m[1].replace(/\t/g, '  ').length;
     out.push({ id: nextId(), depth: Math.floor(indent / 2), text: m[2].trimEnd() });
   }
@@ -32,7 +33,7 @@ export function serializeOutline(nodes: OutlineNode[]): string {
 /** Écritures équivalentes d'un même plan : puces « * »/« + », tabulations, espaces finaux. */
 function normalizeOutline(text: string): string {
   return text
-    .split(/\r?\n/)
+    .split(LINE_END)
     .map((line) =>
       line
         .replace(/^\s+/, (indent) => indent.replace(/\t/g, '  '))

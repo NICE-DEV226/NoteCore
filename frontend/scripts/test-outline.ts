@@ -7,6 +7,8 @@ const checks: [string, boolean][] = [
   ['un plan reste identique', roundTrip('- a\n  - b\n- c') === '- a\n  - b\n- c'],
   ['fins de ligne Windows : aucune ligne perdue', roundTrip('- a\r\n  - b\r\n- c') === '- a\n  - b\n- c'],
   ['puce vide sans espace final', roundTrip('- a\n-') === '- a\n- '],
+  ['retour chariot seul : aucune ligne perdue', roundTrip('- a\r- b') === '- a\n- b'],
+  ['séparateur Unicode (texte collé) conservé', roundTrip('- a\u2028b') === '- a\u2028b'],
   ['plan reconnu', isOutline('- a\n  - [ ] b\n- c\n')],
   ['plan reconnu : *, +, tabulations, vide', isOutline('* a\n\t+ b') && isOutline('') && isOutline('- a\n- ')],
   ['titre refusé', !isOutline('# Cours\n- a')],
