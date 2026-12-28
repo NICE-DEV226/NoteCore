@@ -42,6 +42,7 @@ const after = (sample: string, ...steps: (StateCommand | string)[]): string =>
 check('écrire une liste', after('|', '- un\ndeux\n\nfin'), '- un\n- deux\nfin|');
 check('liste numérotée, les suivants se décalent', after('1. un|\n2. deux', '\nx'), '1. un\n2. x|\n3. deux');
 check('puce vide en retrait : un cran de moins', after('- a\n  - |', '\n'), '- a\n- |');
+check('retaper la puce par habitude', after('- un|', '\n- deux\n1. trois'), '- un\n- deux\n1. trois|');
 check('case à cocher', after('- [x] fait|', '\nautre'), '- [x] fait\n- [ ] autre|');
 check('titre puis texte', after('|', '# Titre\ntexte'), '# Titre\ntexte|');
 check('Entrée au début d’un titre', after('# |Titre', enter), '\n# |Titre');

@@ -589,11 +589,15 @@ export function hide(text: string, blocks: Block[], from: number, to: number, n:
   return hidden && done.text !== text ? done : null;
 }
 
-/** Fait un lien de la sélection ; sans sélection, l'adresse sert de texte. */
-export function linkTo(text: string, blocks: Block[], from: number, to: number, url: string, math = false): Edited {
-  const address = url.trim().replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(' ', '%20');
+/** Où mène un lien : une adresse, ou le titre d'une autre note. */
+export type Target = { url: string } | { note: string };
+
+/** Fait un lien de la sélection ; sans sélection, l'adresse ou le titre sert de texte. */
+export function linkTo(text: string, blocks: Block[], from: number, to: number, target: Target, math = false): Edited {
+  const signs: [string, string] =
+    'url' in target ? ['[', `](${target.url.trim().replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(' ', '%20')})`] : [`[[${target.note}|`, ']]'];
   if (from === to) {
-    const link = `[${url.trim().replace(/[[\]]/g, '')}](${address})`;
+    const link = 'url' in target ? `[${target.url.trim().replace(/[[\]]/g, '')}${signs[1]}` : `[[${target.note}]]`;
     const at = from + link.length;
     return { text: text.slice(0, from) + link + text.slice(from), from: at, to: at, typing: null };
   }
@@ -607,7 +611,7 @@ export function linkTo(text: string, blocks: Block[], from: number, to: number, 
       for (const l of letters.slice(a, b)) l.within = l.within.filter((s) => s.type !== 'link' && s.type !== 'wiki');
       enclose(letters, a, b, added('link'));
     },
-    () => ['[', `](${address})`]
+    () => signs
   );
 }
 

@@ -178,7 +178,8 @@ check('cacher un mot en gras', draw('Le **‹noyau›** gère', card(2)), 'Le **
 check('cacher à cheval sur du gras', read(draw('**un ‹deux** trois› x', card(1)).replace(/[‹›]/g, '')), 'un deux trois x');
 check('un mot déjà caché le reste', draw('{{c1::‹noyau›}}', card(2)), 'rien');
 check('rien à cacher', draw('un | mot', card(1)), 'rien');
-check('un lien', draw('voir ‹la page›', (t, b, f, e) => edit.linkTo(t, b, f, e, 'https://a.b/x_(y)')), 'voir [‹la page›](https://a.b/x_%28y%29)');
+check('un lien', draw('voir ‹la page›', (t, b, f, e) => edit.linkTo(t, b, f, e, { url: 'https://a.b/x_(y)' })), 'voir [‹la page›](https://a.b/x_%28y%29)');
+check('un lien vers une note', draw('voir ‹la page›', (t, b, f, e) => edit.linkTo(t, b, f, e, { note: 'Cours' })), 'voir [[Cours|‹la page›]]');
 check('effacer la mise en forme garde la carte', draw('‹**un** ==deux== {{c1::*trois*}}›', edit.clearTypes), '‹un deux {{c1::trois›}}');
 
 let toggles = '';

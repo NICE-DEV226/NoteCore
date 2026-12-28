@@ -170,6 +170,9 @@ function renderInline(text: string): string {
   return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => stash[Number(i)] ?? '');
 }
 
+/** Une seule ligne de texte mise en forme : une cellule de tableau, une image. */
+export const renderText = (raw: string): string => renderInline(escapeHtml(raw.replace(/\u0000/g, '')));
+
 // --- mise en bloc ----------------------------------------------------------
 
 export const FENCE_RE = /^\s{0,3}```(\S*)\s*$/;

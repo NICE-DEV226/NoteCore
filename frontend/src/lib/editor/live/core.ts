@@ -15,6 +15,9 @@ export const mathOn = Facet.define<boolean, boolean>({ combine: (v) => v[0] ?? f
 /** Modification déjà mise d'aplomb, ou venue d'ailleurs que du clavier. */
 export const settled = Annotation.define<boolean>();
 
+/** Texte remplacé par l'application (annulation, version restaurée) : déjà enregistré. */
+export const foreign = Annotation.define<boolean>();
+
 export const blocksField = StateField.define<Block[]>({
   create: (state) => readBlocks(state.doc.toJSON(), state.facet(mathOn)),
   update: (blocks, tr) =>
@@ -191,6 +194,12 @@ function settle(tr: Transaction): Transaction | TransactionSpec | readonly Trans
   const typing = state.field(typingField);
   const done = withoutLoneGap(replaceText(r.text, spansOf(r.text, r.blocks, state.facet(mathOn)), from - r.from, to - r.from, insert, typing), insert);
 
+  // La liste a déjà posé sa puce : retaper « - » par habitude n'en ajoute pas une seconde.
+  const twice = insert === ' ' ? /^(\s*)(?:[-*+]|\d+[.)])\s+((?:[-*+]|\d+[.)]) )$/.exec(done.text) : null;
+  if (twice) {
+    const line = twice[1] + twice[2];
+    return commit(r, { ...done, text: line, from: line.length, to: line.length }, event);
+  }
   // Trois accents graves : le bloc de code s'ouvre et se referme aussitôt.
   if (insert === '`' && NEW_FENCE.test(done.text)) {
     const tail = last.number === doc.lines ? '\n' : '';
@@ -230,6 +239,8 @@ function place(tr: Transaction): Transaction | readonly TransactionSpec[] {
   return to === at ? tr : [tr, { selection: { anchor: to }, sequential: true }];
 }
 
-export function core(math: boolean): Extension {
-  return [mathOn.of(math), blocksField, typingField, EditorState.transactionFilter.of(settle), EditorState.transactionFilter.of(place)];
+/** `source` : les symboles sont visibles, le texte se modifie donc sans règle. */
+export function core(math: boolean, source = false): Extension {
+  const rules = [EditorState.transactionFilter.of(settle), EditorState.transactionFilter.of(place)];
+  return [mathOn.of(math), blocksField, typingField, source ? [] : rules];
 }
