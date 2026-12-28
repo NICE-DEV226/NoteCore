@@ -4,8 +4,8 @@
 // les fichiers produits ne sont jamais relus ni écrasés par l'utilisateur.
 //
 // Sureté : seuls les fichiers listés dans le manifeste
-// (.notecore-export.json) sont jamais supprimés — un .md étranger dans le
-// dossier n'est pas touché. Les écritures sont atomiques (fichier
+// (.notecore-export.json) sont jamais supprimés ni réécrits — un .md étranger
+// dans le dossier n'est pas touché, même s'il porte le nom d'une note. Les écritures sont atomiques (fichier
 // temporaire + renommage) et un contenu inchangé n'est pas réécrit, pour
 // que git et les outils d'indexation ne voient pas de bruit.
 package exporter
@@ -77,12 +77,27 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		return res, fmt.Errorf("export : lecture des dossiers : %w", err)
 	}
 
-	targets, dirs, err := plan(all, folders)
+	oldManifest, err := readManifest(dir)
 	if err != nil {
 		return res, err
 	}
+	owned := make(map[string]bool, len(oldManifest.Files))
+	for _, rel := range oldManifest.Files {
+		owned[strings.ToLower(rel)] = true
+	}
+	// Un fichier présent mais absent du manifeste appartient à l'utilisateur :
+	// la note prend un autre nom. Un contenu identique vient d'un export dont
+	// le manifeste s'est perdu, il est repris tel quel.
+	foreign := func(rel, body string) bool {
+		if owned[strings.ToLower(rel)] {
+			return false
+		}
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		_, err := os.Lstat(path)
+		return err == nil && !sameFile(path, body)
+	}
 
-	oldManifest, err := readManifest(dir)
+	targets, dirs, err := plan(all, folders, foreign)
 	if err != nil {
 		return res, err
 	}
@@ -141,7 +156,8 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 // des dossiers nécessaires. Les noms de fichiers et de dossiers sont
 // désambiguïsés de façon déterministe (tri titre puis identifiant) pour que
 // deux synchronisations successives ne renomment rien sans raison.
-func plan(all []notes.Note, folders []notes.Folder) (map[string]string, map[string]bool, error) {
+// `foreign` signale un chemin occupé par un fichier de l'utilisateur.
+func plan(all []notes.Note, folders []notes.Folder, foreign func(rel, body string) bool) (map[string]string, map[string]bool, error) {
 	byID := make(map[string]notes.Folder, len(folders))
 	for _, f := range folders {
 		byID[f.ID] = f
@@ -221,7 +237,7 @@ func plan(all []notes.Note, folders []notes.Folder) (map[string]string, map[stri
 			stem = it.relDir + "/" + it.base
 		}
 		rel := stem + ".md"
-		for i := 2; used[strings.ToLower(rel)]; i++ {
+		for i := 2; used[strings.ToLower(rel)] || foreign(rel, it.body); i++ {
 			rel = fmt.Sprintf("%s-%d.md", stem, i)
 		}
 		used[strings.ToLower(rel)] = true

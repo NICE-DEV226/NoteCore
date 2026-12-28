@@ -211,3 +211,58 @@ func TestSyncTitresEnCollision(t *testing.T) {
 		t.Fatalf("5 notes doivent donner 5 fichiers distincts, même sans la casse : %v", files)
 	}
 }
+
+func TestSyncNEcrasePasUnFichierDuMemeNom(t *testing.T) {
+	svc := newSvc(t)
+	ctx := context.Background()
+	n := mustNote(t, svc, "Cours", "ma note")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "Cours.md"), []byte("à moi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := New(svc)
+	for _, content := range []string{"ma note", "ma note modifiée"} {
+		if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Content: &content}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Sync(ctx, dir); err != nil {
+			t.Fatal(err)
+		}
+		files := exportedBodies(t, dir)
+		if files["Cours.md"] != "à moi" {
+			t.Fatalf("fichier de l'utilisateur écrasé : %q", files["Cours.md"])
+		}
+		if len(files) != 2 || !strings.Contains(files["Cours-2.md"], content) {
+			t.Fatalf("la note doit rester dans Cours-2.md : %v", files)
+		}
+	}
+	// La note disparaît : son fichier aussi, jamais celui de l'utilisateur.
+	if err := svc.DeleteNote(ctx, n.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if files := exportedBodies(t, dir); len(files) != 1 || files["Cours.md"] != "à moi" {
+		t.Fatalf("nettoyage incorrect : %v", files)
+	}
+}
+
+func TestSyncRetrouveSesFichiersSansManifeste(t *testing.T) {
+	svc := newSvc(t)
+	mustNote(t, svc, "Cours", "x")
+	dir := t.TempDir()
+	s := New(svc)
+	if _, err := s.Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, ManifestName)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if files := exportedBodies(t, dir); len(files) != 1 {
+		t.Fatalf("doublons après perte du manifeste : %v", files)
+	}
+}
