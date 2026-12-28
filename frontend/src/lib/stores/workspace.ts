@@ -27,6 +27,8 @@ import type {
 
 /** Délai sans saisie avant écriture (cahier des charges §3.5 : courte période). */
 const AUTOSAVE_DELAY_MS = 800;
+/** Une saisie sans pause est tout de même écrite à cet intervalle. */
+const AUTOSAVE_MAX_WAIT_MS = 3000;
 
 // ---------------------------------------------------------------------------
 // État brut
@@ -233,6 +235,7 @@ export const favoritesCount = derived(notes, ($notes) => $notes.filter((n) => n.
 
 const saveQueue = new SaveQueue<NotePatch, Note>({
   delayMs: AUTOSAVE_DELAY_MS,
+  maxWaitMs: AUTOSAVE_MAX_WAIT_MS,
   write: (id, patch) => api.updateNote(id, patch),
   onState: (state) => saveState.set(state),
   onSaved: (id, updated, superseded) => {
@@ -254,7 +257,9 @@ const saveQueue = new SaveQueue<NotePatch, Note>({
     if (get(searchQuery).trim()) scheduleSearch(50);
     // Les cartes de révision suivent le texte de la note (ADR-007).
     scheduleReviewRefresh();
-    scheduleInboxRefresh(2500);
+    // Calcul coûteux : plus long que l'écart entre deux écritures, il attend
+    // que la saisie s'arrête.
+    scheduleInboxRefresh(AUTOSAVE_MAX_WAIT_MS + 1000);
   }
 });
 

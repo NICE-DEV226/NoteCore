@@ -3,7 +3,7 @@ import { SaveQueue, type QueueState } from '../src/lib/stores/saveQueue.ts';
 type Patch = { content?: string; isPinned?: boolean };
 
 /** Fausse base : `down` simule un backend qui refuse les écritures. */
-function setup(delayMs = 5) {
+function setup(delayMs = 5, maxWaitMs = 10_000) {
   const env = {
     db: new Map<string, Patch>(),
     states: [] as QueueState[],
@@ -13,6 +13,7 @@ function setup(delayMs = 5) {
   };
   const queue = new SaveQueue<Patch, Patch>({
     delayMs,
+    maxWaitMs,
     write: async (id, patch) => {
       await sleep(env.latencyMs);
       if (env.down) throw new Error('base indisponible');
@@ -69,6 +70,15 @@ const checks: [string, boolean][] = [];
   queue.schedule('a', { content: 'auto' });
   await sleep(30);
   checks.push(['écriture après le délai', env.db.get('a')?.content === 'auto']);
+}
+{
+  const { env, queue } = setup(50, 100);
+  for (let i = 0; i < 20; i++) {
+    queue.schedule('a', { content: `frappe ${i}` });
+    await sleep(10); // jamais 50 ms de pause
+  }
+  checks.push(['saisie continue : écrite sans attendre une pause', env.db.has('a')]);
+  await queue.flush();
 }
 {
   const { env, queue } = setup();

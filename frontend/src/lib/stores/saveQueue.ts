@@ -17,11 +17,15 @@ export interface SaveQueueOptions<P extends object, R> {
   onState: (state: QueueState) => void;
   /** Délai sans saisie avant écriture. */
   delayMs: number;
+  /** Attente maximale, même si la saisie ne s'arrête pas. */
+  maxWaitMs: number;
 }
 
 export class SaveQueue<P extends object, R> {
   private readonly pending = new Map<string, P>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Début de la saisie pas encore écrite, pour borner l'attente. */
+  private dirtySince: number | null = null;
   /**
    * Les écritures sont jouées l'une après l'autre : deux appels simultanés du
    * pont Wails pourraient être validés dans le désordre, et l'ancien état
@@ -46,7 +50,10 @@ export class SaveQueue<P extends object, R> {
     this.pending.set(id, { ...this.pending.get(id), ...patch });
     this.options.onState('dirty');
     this.clearTimer();
-    this.timer = setTimeout(() => void this.flush(), this.options.delayMs);
+    const now = Date.now();
+    this.dirtySince ??= now;
+    const left = this.dirtySince + this.options.maxWaitMs - now;
+    this.timer = setTimeout(() => void this.flush(), Math.min(this.options.delayMs, Math.max(left, 0)));
   }
 
   /** Oublie les modifications d'une note qui n'existe plus. */
@@ -64,6 +71,7 @@ export class SaveQueue<P extends object, R> {
   private async writeAll(): Promise<boolean> {
     if (!this.hasPending) return true;
     this.clearTimer();
+    this.dirtySince = null;
     this.options.onState('saving');
     let failed = false;
     for (const id of [...this.pending.keys()]) {
