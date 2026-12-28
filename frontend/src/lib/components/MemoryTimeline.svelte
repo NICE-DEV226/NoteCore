@@ -6,6 +6,7 @@
    */
   import { DAY, HORIZONS, outlook, recall } from '../utils/memory';
   import type { MemoryMap } from '../api/types';
+  import { locale, tr, trn } from '../i18n.ts';
 
   interface Props {
     map: MemoryMap;
@@ -16,30 +17,29 @@
   let { map, days = $bindable(), now }: Props = $props();
 
   const MARKS: Array<{ days: number; label: string }> = [
-    { days: 0, label: "Aujourd'hui" },
-    { days: 14, label: '2 semaines' },
-    { days: 30, label: '1 mois' },
-    { days: 90, label: '3 mois' }
+    { days: 0, label: tr('Today') },
+    { days: 14, label: tr('2 weeks') },
+    { days: 30, label: tr('1 month') },
+    { days: 90, label: tr('3 months') }
   ];
   const last = HORIZONS.length - 1;
 
   const state = $derived(outlook(map.cards.map((c) => recall(map, c, now + days * DAY))));
   const percent = $derived(Math.round(state.average * 100));
   const date = $derived(
-    new Date(now + days * DAY).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+    new Date(now + days * DAY).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })
   );
-  const s = (n: number): string => (n > 1 ? 's' : '');
 </script>
 
 <div class="timeline">
   <p class="reading" id="timeline-reading">
-    <strong>{percent} %</strong>
+    <strong>{tr('{n}%', { n: percent })}</strong>
     <span>
-      <b>{days === 0 ? "Aujourd'hui" : `${date.charAt(0).toUpperCase()}${date.slice(1)}, dans ${days} jour${s(days)}`}</b>
+      <b>{days === 0 ? tr('Today') : trn(days, '{date}, in {n} day', '{date}, in {n} days', { date: date.charAt(0).toUpperCase() + date.slice(1) })}</b>
       {#if days === 0}
-        en mémoire, sur {state.learned} carte{s(state.learned)} apprise{s(state.learned)}
+        {trn(state.learned, 'remembered, out of {n} card learned', 'remembered, out of {n} cards learned')}
       {:else}
-        en mémoire si vous ne révisez pas d'ici là
+        {tr('remembered if you don’t review until then')}
       {/if}
     </span>
   </p>
@@ -49,9 +49,9 @@
       min="0"
       max={last}
       step="1"
-      aria-label="Avancer dans le temps"
+      aria-label={tr('Move forward in time')}
       aria-describedby="timeline-reading"
-      aria-valuetext={days === 0 ? `Aujourd'hui, ${percent} %` : `${date}, ${percent} %`}
+      aria-valuetext={days === 0 ? tr('Today, {n}%', { n: percent }) : `${date}, ${percent} %`}
       style:--at="{(100 * HORIZONS.indexOf(days)) / last}%"
       bind:value={() => HORIZONS.indexOf(days), (i) => (days = HORIZONS[i])}
     />

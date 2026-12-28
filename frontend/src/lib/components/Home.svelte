@@ -19,8 +19,9 @@
   import { DAY, outlook, recall } from '../utils/memory';
   import { duration } from '../utils/motion';
   import type { Note } from '../api/types';
+  import { locale, tr, trn } from '../i18n.ts';
 
-  const todayRaw = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const todayRaw = new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const today = todayRaw.charAt(0).toUpperCase() + todayRaw.slice(1);
 
   const recent = $derived([...$notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5));
@@ -78,19 +79,18 @@
           name: r.name,
           cover: $covers.get(r.id),
           values: r.cards.map((c) => recall(map, c, now + shown.current * DAY)),
-          text: target.learned ? `${Math.round(target.average * 100)} % en mémoire` : 'À apprendre'
+          text: target.learned ? tr('{n}% remembered', { n: Math.round(target.average * 100) }) : tr('To learn')
         };
       });
   });
 
-  const s = (n: number): string => (n > 1 ? 's' : '');
 </script>
 
 {#snippet row(n: Note)}
   <button class="note" onclick={() => void selectNote(n.id)}>
     <span class="square" data-cover={n.folderId ? $covers.get(n.folderId) : undefined}></span>
-    <span class="title">{n.title || 'Sans titre'}</span>
-    <span class="meta">{n.folderId ? pathLabel(folderPath($folders, n.folderId)) : 'À classer'}</span>
+    <span class="title">{n.title || tr('Untitled')}</span>
+    <span class="meta">{n.folderId ? pathLabel(folderPath($folders, n.folderId)) : tr('Unsorted')}</span>
     <span class="when">{formatRelative(n.updatedAt)}</span>
   </button>
 {/snippet}
@@ -99,12 +99,12 @@
   <div class="inner">
     {#if $notes.length === 0 && $folders.length === 0}
       <div class="welcome">
-        <h1>Bienvenue dans NoteCore</h1>
-        <p>Écrivez une première note, vous la rangerez plus tard. Ou préparez d'abord vos dossiers à partir d'un modèle.</p>
+        <h1>{tr('Welcome to NoteCore')}</h1>
+        <p>{tr('Write a first note, you can file it later. Or set up your folders first, from a template.')}</p>
         <div class="actions">
-          <button class="btn primary" onclick={() => void createNote()}>Écrire une note</button>
-          <button class="btn" onclick={() => templateDialog.set({ parentId: null })}>Créer un dossier</button>
-          <button class="btn ghost" onclick={openGuide}>Lire le guide</button>
+          <button class="btn primary" onclick={() => void createNote()}>{tr('Write a note')}</button>
+          <button class="btn" onclick={() => templateDialog.set({ parentId: null })}>{tr('Create a folder')}</button>
+          <button class="btn ghost" onclick={openGuide}>{tr('Read the guide')}</button>
         </div>
       </div>
     {:else}
@@ -112,50 +112,50 @@
 
       <div class="top">
         <section aria-labelledby="home-recent">
-          <h2 id="home-recent">Reprendre</h2>
+          <h2 id="home-recent">{tr('Continue')}</h2>
           {#if recent.length === 0}
-            <p>Aucune note pour l'instant. Ctrl+N en ouvre une.</p>
+            <p>{tr('No notes yet. Ctrl+N opens one.')}</p>
           {/if}
           {#each recent as n (n.id)}{@render row(n)}{/each}
           {#if pinned.length > 0}
-            <h3>Favoris</h3>
+            <h3>{tr('Favorites')}</h3>
             {#each pinned as n (n.id)}{@render row(n)}{/each}
           {/if}
         </section>
 
         {#if hasCards || $openTasks.tasks > 0 || $inboxCount > 0}
           <section aria-labelledby="home-todo">
-            <h2 id="home-todo">À traiter</h2>
+            <h2 id="home-todo">{tr('Waiting for you')}</h2>
             {#if hasCards}
               <div class="task">
                 <div>
                   {#if due + fresh > 0}
-                    <strong>{due + fresh} carte{s(due + fresh)} à voir</strong>
-                    <span>{due} à réviser, {fresh} nouvelle{s(fresh)}</span>
+                    <strong>{trn(due + fresh, '{n} card to review', '{n} cards to review')}</strong>
+                    <span>{tr('{due} due', { due })}, {trn(fresh, '{n} new', '{n} new cards')}</span>
                   {:else}
-                    <strong>Révisions à jour</strong>
-                    {#if $reviewStats?.nextDue}<span>Prochaine carte {formatUntil($reviewStats.nextDue)}</span>{/if}
+                    <strong>{tr('Reviews up to date')}</strong>
+                    {#if $reviewStats?.nextDue}<span>{tr('Next card {when}', { when: formatUntil($reviewStats.nextDue) })}</span>{/if}
                   {/if}
                 </div>
-                {#if due + fresh > 0}<button class="btn primary sm" onclick={() => void startReview()}>Réviser</button>{/if}
+                {#if due + fresh > 0}<button class="btn primary sm" onclick={() => void startReview()}>{tr('Review')}</button>{/if}
               </div>
             {/if}
             {#if $openTasks.tasks > 0}
               <div class="task">
                 <div>
-                  <strong>{$openTasks.tasks} tâche{s($openTasks.tasks)} à faire</strong>
-                  <span>Dans {$openTasks.notes} note{s($openTasks.notes)}</span>
+                  <strong>{trn($openTasks.tasks, '{n} open task', '{n} open tasks')}</strong>
+                  <span>{trn($openTasks.notes, 'In {n} note', 'In {n} notes')}</span>
                 </div>
-                <button class="btn sm" onclick={() => void goTo('tasks')}>Voir</button>
+                <button class="btn sm" onclick={() => void goTo('tasks')}>{tr('View')}</button>
               </div>
             {/if}
             {#if $inboxCount > 0}
               <div class="task">
                 <div>
-                  <strong>{$inboxCount} note{s($inboxCount)} à classer</strong>
-                  <span>Avec un dossier proposé</span>
+                  <strong>{trn($inboxCount, '{n} note to sort', '{n} notes to sort')}</strong>
+                  <span>{tr('With a suggested folder')}</span>
                 </div>
-                <button class="btn sm" onclick={() => openView({ kind: 'inbox' })}>Classer</button>
+                <button class="btn sm" onclick={() => openView({ kind: 'inbox' })}>{tr('Sort')}</button>
               </div>
             {/if}
           </section>
@@ -164,17 +164,17 @@
 
       <section aria-labelledby="home-folders">
         <div class="head">
-          <h2 id="home-folders">Dossiers</h2>
-          <button class="btn ghost sm" onclick={() => templateDialog.set({ parentId: null })}><Icon name="plus" size={14} /> Nouveau dossier</button>
+          <h2 id="home-folders">{tr('Folders')}</h2>
+          <button class="btn ghost sm" onclick={() => templateDialog.set({ parentId: null })}><Icon name="plus" size={14} /> {tr('New folder')}</button>
         </div>
         {#if roots.length > 0}
           <table>
             <thead>
               <tr>
-                <th scope="col">Nom</th>
-                <th scope="col" class="num">Notes</th>
-                {#if hasCards}<th scope="col" class="num">À revoir</th>{/if}
-                <th scope="col" class="date">Dernière modification</th>
+                <th scope="col">{tr('Name')}</th>
+                <th scope="col" class="num">{tr('Notes')}</th>
+                {#if hasCards}<th scope="col" class="num">{tr('Due')}</th>{/if}
+                <th scope="col" class="date">{tr('Last change')}</th>
               </tr>
             </thead>
             <tbody>
@@ -193,19 +193,19 @@
             </tbody>
           </table>
         {:else}
-          <p>Aucun dossier pour l'instant.</p>
+          <p>{tr('No folders yet.')}</p>
         {/if}
       </section>
 
       {#if $memory && learnedAny}
         <section aria-labelledby="home-memory">
           <div class="head">
-            <h2 id="home-memory">Mémoire</h2>
+            <h2 id="home-memory">{tr('Memory')}</h2>
             <div class="activity">
-              <span>{streak > 1 ? `${streak} jours d'affilée` : '14 derniers jours'}</span>
-              <div class="bars" role="img" aria-label="Cartes revues sur les 14 derniers jours">
+              <span>{streak > 1 ? tr('{n} days in a row', { n: streak }) : tr('Last 14 days')}</span>
+              <div class="bars" role="img" aria-label={tr('Cards reviewed over the last 14 days')}>
                 {#each $reviewStats?.activity ?? [] as n, i (i)}
-                  <span class:today={i === 13} style:height="{Math.max(8, (n / maxActivity) * 100)}%" title={`${n} carte${s(n)}`}></span>
+                  <span class:today={i === 13} style:height="{Math.max(8, (n / maxActivity) * 100)}%" title={trn(n, '{n} card', '{n} cards')}></span>
                 {/each}
               </div>
             </div>
@@ -214,8 +214,8 @@
           <div class="rows"><MemoryRows rows={memoryRows} /></div>
           {#if weakTags.length > 0}
             <p class="weak">
-              Étiquettes à renforcer :
-              {#each weakTags as t (t.id)}<span><span class="tag-text">{t.label}</span> {Math.round(t.retention * 100)} %</span>{/each}
+              {tr('Tags to strengthen:')}
+              {#each weakTags as t (t.id)}<span><span class="tag-text">{t.label}</span> {tr('{n}%', { n: Math.round(t.retention * 100) })}</span>{/each}
             </p>
           {/if}
         </section>
