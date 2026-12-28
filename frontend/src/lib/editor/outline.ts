@@ -14,9 +14,9 @@ export interface OutlineNode {
 /** Découpe le contenu en nœuds ; les lignes vides et non-puces sont ignorées. */
 export function parseOutline(text: string, nextId: () => number): OutlineNode[] {
   const out: OutlineNode[] = [];
-  for (const line of text.split('\n')) {
+  for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
-    const m = /^(\s*)(?:[-*+]\s+)?(.*)$/.exec(line);
+    const m = /^(\s*)(?:[-*+](?:\s+|$))?(.*)$/.exec(line);
     if (!m) continue;
     const indent = m[1].replace(/\t/g, '  ').length;
     out.push({ id: nextId(), depth: Math.floor(indent / 2), text: m[2].trimEnd() });
