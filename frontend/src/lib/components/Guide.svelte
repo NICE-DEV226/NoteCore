@@ -10,7 +10,7 @@
   import { api } from '../api/client';
   import type { AppInfo } from '../api/types';
   import { closeGuide } from '../stores/guide';
-  import { createNote, updateSelected } from '../stores/workspace';
+  import { createNote, updateNote } from '../stores/workspace';
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   const mod = isMac ? '⌘' : 'Ctrl';
@@ -70,8 +70,8 @@ Cliquez sur « Réviser » dans la barre latérale pour essayer ces trois cartes
 
   async function createSample(): Promise<void> {
     closeGuide();
-    await createNote(null);
-    updateSelected({ title: SAMPLE_TITLE, content: SAMPLE, tags: ['guide'] });
+    const created = await createNote(null);
+    if (created) updateNote(created.id, { title: SAMPLE_TITLE, content: SAMPLE, tags: ['guide'] });
   }
 
   async function copyPath(): Promise<void> {
