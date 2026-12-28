@@ -366,13 +366,16 @@ export async function selectNote(id: string): Promise<void> {
   selectedNoteId.set(id);
 }
 
-export async function createNote(folderId: string | null = null): Promise<void> {
+/** Renvoie la note créée, ou `null` si la création a échoué. */
+export async function createNote(folderId: string | null = null): Promise<Note | null> {
   await flushSave();
   try {
     const note = await api.createNote({ folderId });
     adoptNewNote(note);
+    return note;
   } catch {
     saveState.set('error');
+    return null;
   }
 }
 
