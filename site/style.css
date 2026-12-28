@@ -98,7 +98,8 @@ html:not(.js) .hint { display: none; }
 @keyframes stroke { from { background-size: 0% 100%; } }
 
 /* --- écrire --------------------------------------------------------------- */
-.write { padding-top: var(--gap); overflow: hidden; }
+/* La marge basse laisse sa place à l'ombre de la capture. */
+.write { margin-bottom: -4rem; padding: var(--gap) 0 4rem; overflow: hidden; }
 .head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 1.5rem clamp(2rem, 6vw, 6rem); padding: 0 var(--side); }
 .app { margin: clamp(2rem, 5vw, 4rem) 0 0 var(--side); }
 .themes { display: flex; gap: 0.4rem; margin: 0 0 1rem; padding: 0; border: 0; }
