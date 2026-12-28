@@ -32,9 +32,9 @@
     looksLikeImage,
     MAX_ATTACHMENT_BYTES,
     readFileAsBase64,
-    stripAttachmentRefs,
-    toggleNthTask
+    stripAttachmentRefs
   } from '../utils/editorText';
+  import { toggleNthTask } from '../utils/tasks';
   import { editorMode, focusMode, folderPicker, listCollapsed, page, shareDialog, type EditorMode } from '../stores/ui';
   import { display } from '../stores/display';
   import { acceptSuggestion, covers, createNote, currentView, inboxSuggestions, notes, splitNoteId, splitOpen } from '../stores/workspace';

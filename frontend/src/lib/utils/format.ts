@@ -80,7 +80,7 @@ export function snippetParts(raw: string, max = 160): SnippetPart[] {
 }
 
 /** Une ligne sans ses symboles, telle que l'éditeur la montre. */
-function bare(line: string): string {
+export function bare(line: string): string {
   const gap = questionBreak(line);
   if (gap) return `${bare(line.slice(0, gap[0]))} ${bare(line.slice(gap[1]))}`;
   let out = '';

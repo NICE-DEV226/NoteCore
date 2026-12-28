@@ -1,8 +1,6 @@
 /**
- * Helpers purs de l'éditeur : pièces jointes, cases à cocher. Aucun état Svelte ici — tout est testable.
+ * Helpers purs de l'éditeur : pièces jointes. Aucun état Svelte ici — tout est testable.
  */
-import { readBlocks } from '../editor/live/blocks.ts';
-
 /** Borne miroir du backend : refuser tôt évite un aller-retour inutile. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
@@ -46,21 +44,4 @@ export function attachmentSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} Mio`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} Kio`;
   return `${bytes} o`;
-}
-
-// --- cases à cocher cliquables dans l'aperçu -------------------------------
-
-/**
- * Bascule la n-ième case à cocher du document (ordre d'apparition, comme
- * les `data-task` attribués par l'aperçu). Renvoie le contenu modifié,
- * ou null si l'index est hors limites — l'appelant ne touche alors à
- * rien plutôt que de deviner.
- */
-export function toggleNthTask(content: string, index: number): string | null {
-  const lines = content.split('\n');
-  // Une case dans un bloc de code n'en est pas une : l'aperçu ne la compte pas.
-  const task = readBlocks(lines).filter((b) => b.done !== null)[index];
-  if (!task) return null;
-  lines[task.start] = lines[task.start].replace(/\[[ xX]\]/, task.done ? '[ ]' : '[x]');
-  return lines.join('\n');
 }
