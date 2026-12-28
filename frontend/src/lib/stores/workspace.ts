@@ -9,6 +9,7 @@ import { derived, get, writable } from 'svelte/store';
 import { api } from '../api/client';
 import { refreshReview, scheduleReviewRefresh } from './review';
 import { filesOpen } from './files';
+import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
 import type {
   Folder,
@@ -87,8 +88,8 @@ let workspaceListenersReady = false;
 let lastSearchedQuery: string | null = null;
 
 function handleBeforeUnload(e: BeforeUnloadEvent): void {
-  if (!pendingPatch) return;
-  void performSave();
+  if (!saveQueue.hasPending) return;
+  void saveQueue.flush();
   // L'écriture passe par le pont Wails et ne peut pas être attendue :
   // on demande confirmation plutôt que de perdre la saisie en silence.
   e.preventDefault();
@@ -97,13 +98,13 @@ function handleBeforeUnload(e: BeforeUnloadEvent): void {
 
 /** Filet de sécurité : exécuté même si `beforeunload` est ignoré. */
 function handlePageHide(): void {
-  if (pendingPatch) void performSave();
+  if (saveQueue.hasPending) void saveQueue.flush();
 }
 
 /** Fenêtre masquée (fenêtre réduite, session verrouillée) : on écrit tout
  *  de suite plutôt que d'attendre le délai d'autosauvegarde. */
 function handleVisibilityChange(): void {
-  if (document.visibilityState === 'hidden' && pendingPatch) void performSave();
+  if (document.visibilityState === 'hidden' && saveQueue.hasPending) void saveQueue.flush();
 }
 
 /** Relance de la recherche backend, défendue contre les réponses en retard. */
@@ -230,61 +231,20 @@ export const favoritesCount = derived(notes, ($notes) => $notes.filter((n) => n.
 // Autosauvegarde
 // ---------------------------------------------------------------------------
 
-let pendingPatch: { id: string; patch: NotePatch } | null = null;
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearSaveTimer(): void {
-  if (saveTimer !== null) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-  }
-}
-
-function scheduleSave(id: string, patch: NotePatch): void {
-  pendingPatch = { id, patch };
-  saveState.set('dirty');
-  clearSaveTimer();
-  saveTimer = setTimeout(() => void performSave(), AUTOSAVE_DELAY_MS);
-}
-
-/**
- * Les écritures sont jouées l'une après l'autre. Chaque appel du pont Wails
- * s'exécute dans sa propre goroutine : deux `updateNote` simultanés pourraient
- * être validés dans le désordre, et l'ancien état écraserait le plus récent.
- * Chaque écriture relit `pendingPatch` à son tour, donc la dernière saisie
- * l'emporte toujours.
- */
-let saveChain: Promise<void> = Promise.resolve();
-
-function performSave(): Promise<void> {
-  const run = saveChain.then(writePending);
-  saveChain = run.catch(() => undefined);
-  return run;
-}
-
-async function writePending(): Promise<void> {
-  const current = pendingPatch;
-  if (!current) return;
-  const { id, patch } = current;
-  clearSaveTimer();
-  saveState.set('saving');
-  try {
-    const updated = await api.updateNote(id, patch);
-    // Une saisie plus récente peut avoir remplacé ce patch pendant
-    // l'attente : ne retirer de la file que celui qui vient d'être écrit.
-    if (pendingPatch === current) pendingPatch = null;
+const saveQueue = new SaveQueue<NotePatch, Note>({
+  delayMs: AUTOSAVE_DELAY_MS,
+  write: (id, patch) => api.updateNote(id, patch),
+  onState: (state) => saveState.set(state),
+  onSaved: (id, updated, superseded) => {
     notes.update((list) =>
       list.map((n) => {
         if (n.id !== id) return n;
         // Une saisie plus récente est en attente : ne pas écraser
         // les champs modifiés localement depuis cette écriture.
-        if (pendingPatch?.id === id) {
-          return { ...n, updatedAt: updated.updatedAt, tags: [...(n.tags ?? [])] };
-        }
+        if (superseded) return { ...n, updatedAt: updated.updatedAt };
         return { ...updated, tags: [...(updated.tags ?? [])] };
       })
     );
-    if (!pendingPatch) saveState.set('saved');
     // Le contenu vient de changer : l'index de recherche backend est
     // lui aussi potentiellement périmé — on relance si une requête
     // est active (CDC §3.3 : résultats toujours justes).
@@ -292,20 +252,12 @@ async function writePending(): Promise<void> {
     // Les cartes de révision suivent le texte de la note (ADR-007).
     scheduleReviewRefresh();
     scheduleInboxRefresh(2500);
-  } catch {
-    saveState.set('error');
-    // Le patch est conservé pour que « Réessayer » rejoue réellement
-    // l'écriture (CDC §3.5). S'il a été remplacé par une saisie plus
-    // récente, cette dernière porte déjà l'état complet : ne pas écraser.
-    if (!pendingPatch) pendingPatch = current;
   }
-}
+});
 
 /** Force l'écriture immédiate des modifications en attente. */
 export async function flushSave(): Promise<void> {
-  if (!pendingPatch) return;
-  clearSaveTimer();
-  await performSave();
+  await saveQueue.flush();
 }
 
 // ---------------------------------------------------------------------------
@@ -464,7 +416,7 @@ export function updateSelected(patch: NotePatch): void {
   );
   const note = updatedNote as Note | null;
   if (!note) return;
-  scheduleSave(id, {
+  saveQueue.schedule(id, {
     title: note.title,
     content: note.content,
     tags: note.tags ?? [],
@@ -484,7 +436,7 @@ export async function togglePin(id: string): Promise<void> {
     })
   );
   const note = next as Note | null;
-  if (note) scheduleSave(id, { isPinned: note.isPinned });
+  if (note) saveQueue.schedule(id, { isPinned: note.isPinned });
 }
 
 export async function deleteNote(id: string): Promise<void> {
@@ -764,7 +716,7 @@ export async function acceptAllConfident(): Promise<number> {
 
 /** Rejoue l'écriture en attente après un échec (CDC §3.5). */
 export async function retrySave(): Promise<void> {
-  await performSave();
+  await saveQueue.flush();
 }
 
 export function clearSearch(): void {
