@@ -52,7 +52,7 @@
       </div>
       {#if doneCount > 0}
         <button class="btn sm" aria-pressed={showDone} onclick={() => (showDone = !showDone)}>
-          {showDone ? 'Masquer les tâches faites' : `Montrer les ${doneCount} faites`}
+          {showDone ? 'Masquer les tâches faites' : doneCount > 1 ? `Montrer les ${doneCount} faites` : 'Montrer la tâche faite'}
         </button>
       {/if}
     </header>
