@@ -19,6 +19,10 @@
   import EmptyState from './EmptyState.svelte';
   import MemorySquares from './MemorySquares.svelte';
   import Menu from './Menu.svelte';
+  import LiveEditor, { type Look } from '../editor/live/LiveEditor.svelte';
+  import CaretPanel, { type Panel } from '../editor/live/CaretPanel.svelte';
+  import type { LineStyle, Target } from '../editor/live/edit';
+  import type { Span } from '../editor/live/inline';
   import MarkdownPreview from '../editor/MarkdownPreview.svelte';
   import BrainstormEditor from '../editor/BrainstormEditor.svelte';
   import MindmapView from '../editor/MindmapView.svelte';
@@ -26,11 +30,9 @@
   import {
     altText,
     attachmentSize,
-    cleanFormatText,
     looksLikeImage,
     MAX_ATTACHMENT_BYTES,
     readFileAsBase64,
-    selectedLines,
     stripAttachmentRefs,
     toggleNthTask
   } from '../utils/editorText';
@@ -40,7 +42,7 @@
   import { folderPath, pathLabel } from '../utils/folders';
   import { memory, startReview } from '../stores/review';
   import { recall } from '../utils/memory';
-  import { nextClozeNumber } from '../utils/cards';
+  import { resolveNoteByTitle } from '../wiki';
   import { formatFullDate, formatRelative, countWords } from '../utils/format';
   import { api } from '../api/client';
   import type { Attachment, NoteCards } from '../api/types';
@@ -62,16 +64,14 @@
   const DEFAULT_TITLE = 'Sans titre';
 
   const mode = $derived($editorMode);
-  let contentEl = $state<HTMLTextAreaElement | null>(null);
+  let editor = $state<LiveEditor | null>(null);
   let pendingDelete = $state(false);
   let versionsOpen = $state(false);
   let linksOpen = $state(false);
 
   const note = $derived($selectedNote);
 
-  /** Les commandes de mise en forme n'agissent qu'en mode Édition : en
-   *  aperçu, le champ de saisie n'est pas monté et une commande serait
-   *  sans effet (ou insérée au mauvais endroit). */
+  /** En aperçu, le texte ne se modifie pas : rien à mettre en forme. */
   const editing = $derived(mode !== 'preview');
 
   const SAVE_LABELS: Record<string, string> = {
@@ -89,14 +89,7 @@
     noteId: () => note?.id ?? '',
     content: () => note?.content ?? '',
     apply: (value) => updateSelected({ content: value }),
-    focus: (caret) => {
-      const el = contentEl;
-      if (!el) return;
-      void tick().then(() => {
-        el.focus();
-        el.setSelectionRange(caret, caret);
-      });
-    }
+    focus: (caret) => void tick().then(() => editor?.setCaret(caret))
   });
 
   /** Remplace le contenu en conservant une étape d'annulation. */
@@ -125,159 +118,82 @@
     history.redo();
   }
 
-  /** Applique OU retire une mise en forme autour de la sélection (§3.4).
-   *  Une barre d'outils qui ne sait qu'ajouter oblige à effacer à la main :
-   *  la même commande sert d'interrupteur. */
-  function wrap(before: string, after: string, placeholder: string): void {
-    const el = contentEl;
-    if (!el || !note) return;
-    const content = note.content;
-    const start = el.selectionStart ?? 0;
-    const end = el.selectionEnd ?? 0;
-    const selected = content.slice(start, end);
+  /** Mise en forme sous le curseur : sans symboles, c'est la barre qui la dit. */
+  let look = $state.raw<Look>({ types: new Set(), style: 'text' });
+  const STYLES: Array<{ value: LineStyle; label: string; class?: string; menu?: boolean }> = [
+    { value: 'text', label: 'Texte', menu: true },
+    { value: 'h1', label: 'Titre 1', class: 'h1', menu: true },
+    { value: 'h2', label: 'Titre 2', class: 'h2', menu: true },
+    { value: 'h3', label: 'Titre 3', class: 'h3', menu: true },
+    { value: 'bullet', label: 'Liste' },
+    { value: 'number', label: 'Liste numérotée' },
+    { value: 'task', label: 'Case à cocher' },
+    { value: 'quote', label: 'Citation' }
+  ];
 
-    // 1. La sélection porte déjà le balisage complet : on le retire.
-    if (
-      selected.length >= before.length + after.length &&
-      selected.startsWith(before) &&
-      selected.endsWith(after)
-    ) {
-      const inner = selected.slice(before.length, selected.length - after.length);
-      replaceRange(el, content, start, end, inner, start, start + inner.length);
+  // --- petite fenêtre sous le curseur : carte, lien ---
+  let panel = $state.raw<{ panel: Panel; box: { left: number; top: number; bottom: number } } | null>(null);
+
+  function openPanel(next: Panel): void {
+    const box = editor?.caretBox(next.kind === 'span' ? next.span.from : undefined);
+    if (box) panel = { panel: next, box };
+  }
+
+  function closePanel(refocus: boolean): void {
+    panel = null;
+    if (refocus) editor?.focus();
+  }
+
+  /** Des mots choisis : ils sont cachés. Rien de choisi : question et réponse. */
+  function addCard(): void {
+    const inside = editor?.spanAtCaret();
+    if (inside?.type === 'cloze') return openPanel({ kind: 'span', span: inside });
+    if (editor?.hasSelection()) {
+      if (!editor.hideSelection()) attachNotice = 'Ces mots font déjà partie d’une carte.';
       return;
     }
-
-    // 2. Le balisage encadre la sélection : on le retire aussi.
-    const outerStart = start - before.length;
-    if (
-      outerStart >= 0 &&
-      content.slice(outerStart, start) === before &&
-      content.slice(end, end + after.length) === after
-    ) {
-      replaceRange(
-        el,
-        content,
-        outerStart,
-        end + after.length,
-        selected,
-        outerStart,
-        outerStart + selected.length
-      );
-      return;
-    }
-
-    // 3. Sinon on applique ; une sélection vide reçoit le texte d'exemple,
-    //    laissé sélectionné pour être remplacé directement à la frappe.
-    const text = selected || placeholder;
-    const next = content.slice(0, start) + before + text + after + content.slice(end);
-    applyContent(next);
-    void tick().then(() => {
-      el.focus();
-      el.setSelectionRange(start + before.length, start + before.length + text.length);
-    });
+    openPanel({ kind: 'card' });
   }
 
-  /** Remplace [from, to) par text puis restaure une sélection dessus. */
-  function replaceRange(
-    el: HTMLTextAreaElement,
-    content: string,
-    from: number,
-    to: number,
-    text: string,
-    selStart: number,
-    selEnd: number
-  ): void {
-    applyContent(content.slice(0, from) + text + content.slice(to));
-    void tick().then(() => {
-      el.focus();
-      el.setSelectionRange(selStart, selEnd);
-    });
+  function startLink(): void {
+    const inside = editor?.spanAtCaret();
+    openPanel(inside && inside.type !== 'cloze' ? { kind: 'span', span: inside } : { kind: 'link' });
   }
 
-  /** Ajoute — ou retire, si toutes les lignes de la sélection le portent
-   *  déjà — un préfixe sur chacune d'elles (titres, listes, citation). */
-  function prefixLine(marker: string): void {
-    const el = contentEl;
-    if (!el || !note) return;
-    const content = note.content;
-    const start = el.selectionStart ?? 0;
-    const end = el.selectionEnd ?? 0;
-    const { lineStart, blockEnd } = selectedLines(content, start, end);
-
-    const lines = content.slice(lineStart, blockEnd).split('\n');
-    const allPrefixed = lines.every((l) => l.startsWith(marker));
-    const nextLines = allPrefixed
-      ? lines.map((l) => l.slice(marker.length))
-      : lines.map((l) => (l.startsWith(marker) ? l : marker + l));
-    const nextBlock = nextLines.join('\n');
-    applyContent(content.slice(0, lineStart) + nextBlock + content.slice(blockEnd));
-    void tick().then(() => {
-      el.focus();
-      el.setSelectionRange(lineStart, lineStart + nextBlock.length);
-    });
+  function addLink(target: Target): void {
+    panel = null;
+    editor?.link(target);
   }
 
-  /** Indente (Tab) ou désindente (Maj+Tab) les lignes sélectionnées :
-   *  la touche ne fait plus sortir le focus du champ de saisie. */
-  function insertTab(outdent: boolean): void {
-    const el = contentEl;
-    if (!el || !note) return;
-    const content = note.content;
-    const start = el.selectionStart ?? 0;
-    const end = el.selectionEnd ?? 0;
-    const { lineStart, blockEnd } = selectedLines(content, start, end);
-
-    const lines = content.slice(lineStart, blockEnd).split('\n');
-    const nextLines = outdent
-      ? lines.map((l) => l.replace(/^ {1,2}/, ''))
-      : lines.map((l) => '  ' + l);
-    const nextBlock = nextLines.join('\n');
-    applyContent(content.slice(0, lineStart) + nextBlock + content.slice(blockEnd));
-    void tick().then(() => {
-      el.focus();
-      el.setSelectionRange(lineStart, lineStart + nextBlock.length);
-    });
+  function editSpan(span: Span, value: string): void {
+    const clean = value.trim().replace(/\s+/g, ' ');
+    if (span.type === 'cloze') {
+      const hint = clean.replaceAll('}}', '').replaceAll('::', ':');
+      editor?.setSpanEnd(span, hint ? `::${hint}}}` : '}}');
+    } else editor?.setSpanEnd(span, `](${clean.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(' ', '%20')})`);
   }
 
-  /** Insère un fragment au curseur, en conservant la sélection. */
-  function insertText(text: string): void {
-    const el = contentEl;
-    if (!note) return;
-    if (!el) {
-      // Mode aperçu : le textarea n'est pas monté, on ajoute en fin de
-      // note plutôt que de perdre silencieusement le fragment.
-      applyContent(note.content + text);
-      return;
-    }
-    const start = el.selectionStart ?? 0;
-    const end = el.selectionEnd ?? start;
-    const next = note.content.slice(0, start) + text + note.content.slice(end);
-    applyContent(next);
-    void tick().then(() => {
-      el.focus();
-      // Pour un bloc (ex. code, séparateur) on place le curseur après.
-      el.setSelectionRange(start + text.length, start + text.length);
-    });
+  function openSpan(span: Span): void {
+    panel = null;
+    if (span.type === 'wiki') {
+      const target = resolveNoteByTitle(span.data, $notes);
+      if (target) void selectNote(target.id);
+      else attachNotice = `Aucune note ne s’appelle « ${span.data} ».`;
+    } else if (span.data.startsWith('attachment:')) void openAttachmentViewer(span.data.slice('attachment:'.length));
+    else if (/^(https?:|mailto:)/i.test(span.data)) void api.openExternal(span.data);
   }
 
-  /** Retire les marqueurs de mise en forme de la sélection (§3.4). */
-  function clearFormat(): void {
-    const el = contentEl;
-    if (!el || !note) return;
-    const start = el.selectionStart ?? 0;
-    const end = el.selectionEnd ?? start;
-    const cleaned = cleanFormatText(note.content.slice(start, end));
-    const next = note.content.slice(0, start) + cleaned + note.content.slice(end);
-    applyContent(next);
-    void tick().then(() => {
-      el.focus();
-      el.setSelectionRange(start, start + cleaned.length);
-    });
+  /** Ajoute une référence de fichier : une image sur sa ligne, un lien dans la phrase. */
+  function insertReference(text: string): void {
+    // En aperçu, l'éditeur n'est pas là : en fin de note plutôt que perdu.
+    if (!editor) return applyContent(note ? note.content + text : text);
+    if (text.startsWith('!')) editor.insertBlock(text);
+    else editor.insert(text);
   }
 
   const MODES: Array<{ value: EditorMode; label: string; icon: string; hint: string }> = [
-    { value: 'edit', label: 'Éditer', icon: 'edit', hint: 'Écrire en Markdown' },
-    { value: 'split', label: 'Scinder', icon: 'columns', hint: "Écrire avec l'aperçu à côté" },
+    { value: 'edit', label: 'Éditer', icon: 'edit', hint: 'Écrire la note' },
+    { value: 'split', label: 'Markdown', icon: 'columns', hint: 'Le texte source à gauche, la note mise en page à droite' },
     { value: 'preview', label: 'Aperçu', icon: 'eye', hint: 'Lire la note mise en page' },
     { value: 'brainstorm', label: 'Brainstorm', icon: 'outline', hint: 'Organiser les idées en plan' },
     { value: 'mindmap', label: 'Carte', icon: 'mindmap', hint: 'Voir le plan en carte mentale' }
@@ -301,29 +217,6 @@
   }
 
   // --- cartes de révision (ADR-007) ---
-
-  /** Cache la sélection : « {{c1::sélection}} », au premier numéro libre. */
-  function addCloze(): void {
-    if (!note) return;
-    const n = nextClozeNumber(note.content);
-    wrap(`{{c${n}::`, '}}', 'réponse');
-  }
-
-  /** Insère « Question :: Réponse » sur sa propre ligne, « Question » sélectionné. */
-  function addQuestion(): void {
-    const el = contentEl;
-    if (!el || !note) return;
-    const content = note.content;
-    const start = el.selectionStart ?? content.length;
-    const atLineStart = start === 0 || content[start - 1] === '\n';
-    const lead = atLineStart ? '' : '\n';
-    const text = `${lead}Question :: Réponse\n`;
-    applyContent(content.slice(0, start) + text + content.slice(el.selectionEnd ?? start));
-    void tick().then(() => {
-      el.focus();
-      el.setSelectionRange(start + lead.length, start + lead.length + 'Question'.length);
-    });
-  }
 
   /** Les carrés de mémoire de cette note ; au-delà de seize, le nombre suffit. */
   const recalls = $derived.by(() => {
@@ -468,7 +361,7 @@
           : `[${altText(att.filename)}](attachment:${att.id})`;
         if (note?.id === id) {
           attachments = [...attachments, att];
-          insertText(snippet);
+          insertReference(snippet);
         } else {
           // Une autre note a été ouverte : la référence rejoint la fin de la bonne.
           editContent(id, (content) => content + snippet);
@@ -627,38 +520,37 @@
         <button class="icon-btn" title="Annuler (Ctrl+Z)" aria-label="Annuler" onclick={undo}><Icon name="undo" /></button>
         <button class="icon-btn" title="Rétablir (Ctrl+Maj+Z)" aria-label="Rétablir" onclick={redo}><Icon name="redo" /></button>
         <span class="sep" aria-hidden="true"></span>
-        <Menu label="Style du texte" class="tool-btn">
-          {#snippet trigger()}Style <Icon name="chevron-down" size={13} />{/snippet}
-          <button role="menuitem" class="h1" onclick={() => prefixLine('# ')}>Titre 1<span class="end">#</span></button>
-          <button role="menuitem" class="h2" onclick={() => prefixLine('## ')}>Titre 2<span class="end">##</span></button>
-          <button role="menuitem" class="h3" onclick={() => prefixLine('### ')}>Titre 3<span class="end">###</span></button>
+        <Menu label="Style du texte" class="tool-btn style">
+          {#snippet trigger()}{STYLES.find((s) => s.value === look.style)?.label} <Icon name="chevron-down" size={13} />{/snippet}
+          {#each STYLES.filter((s) => s.menu) as s (s.value)}
+            <button role="menuitem" class={s.class} onclick={() => editor?.setStyle(s.value)}>{s.label}</button>
+          {/each}
           <hr />
-          <button role="menuitem" onclick={clearFormat}><Icon name="eraser" /> Effacer la mise en forme</button>
+          <button role="menuitem" onclick={() => editor?.clear()}><Icon name="eraser" /> Effacer la mise en forme</button>
         </Menu>
-        <button class="icon-btn" title="Gras (Ctrl+B)" aria-label="Gras" onclick={() => wrap('**', '**', 'texte')}><Icon name="bold" /></button>
-        <button class="icon-btn" title="Italique (Ctrl+I)" aria-label="Italique" onclick={() => wrap('*', '*', 'texte')}><Icon name="italic" /></button>
-        <button class="icon-btn" title="Surligner" aria-label="Surligner" onclick={() => wrap('==', '==', 'évidence')}><Icon name="highlight" /></button>
+        <button class="icon-btn" aria-pressed={look.types.has('strong')} title="Gras (Ctrl+B)" aria-label="Gras" onclick={() => editor?.toggle('strong')}><Icon name="bold" /></button>
+        <button class="icon-btn" aria-pressed={look.types.has('em')} title="Italique (Ctrl+I)" aria-label="Italique" onclick={() => editor?.toggle('em')}><Icon name="italic" /></button>
+        <button class="icon-btn" aria-pressed={look.types.has('mark')} title="Surligner" aria-label="Surligner" onclick={() => editor?.toggle('mark')}><Icon name="highlight" /></button>
+        <button class="icon-btn" aria-pressed={look.types.has('link') || look.types.has('wiki')} title="Lien (Ctrl+L)" aria-label="Lien" onclick={startLink}><Icon name="link" /></button>
         <span class="sep" aria-hidden="true"></span>
-        <button class="icon-btn" title="Liste à puces" aria-label="Liste à puces" onclick={() => prefixLine('- ')}><Icon name="list" /></button>
-        <button class="icon-btn" title="Liste numérotée" aria-label="Liste numérotée" onclick={() => prefixLine('1. ')}><Icon name="list-ordered" /></button>
-        <button class="icon-btn" title="Case à cocher" aria-label="Case à cocher" onclick={() => prefixLine('- [ ] ')}><Icon name="check-square" /></button>
+        <button class="icon-btn" aria-pressed={look.style === 'bullet'} title="Liste à puces" aria-label="Liste à puces" onclick={() => editor?.setStyle('bullet')}><Icon name="list" /></button>
+        <button class="icon-btn" aria-pressed={look.style === 'number'} title="Liste numérotée" aria-label="Liste numérotée" onclick={() => editor?.setStyle('number')}><Icon name="list-ordered" /></button>
+        <button class="icon-btn" aria-pressed={look.style === 'task'} title="Case à cocher" aria-label="Case à cocher" onclick={() => editor?.setStyle('task')}><Icon name="check-square" /></button>
         <span class="sep" aria-hidden="true"></span>
         <Menu label="Insérer" class="tool-btn">
           {#snippet trigger()}Insérer <Icon name="chevron-down" size={13} />{/snippet}
           <button role="menuitem" disabled={attachBusy} onclick={() => imageInput?.click()}><Icon name="image" /> Image de l'ordinateur</button>
           <button role="menuitem" disabled={attachBusy} onclick={() => anyInput?.click()}><Icon name="paperclip" /> Fichier joint</button>
-          <button role="menuitem" onclick={() => wrap('[', '](https://)', 'texte')}><Icon name="link" /> Lien</button>
+          <button role="menuitem" onclick={() => editor?.insertTable()}><Icon name="layout" /> Tableau</button>
           <hr />
-          <button role="menuitem" onclick={() => prefixLine('> ')}><Icon name="quote" /> Citation</button>
-          <button role="menuitem" onclick={() => wrap('`', '`', 'code')}><Icon name="code" /> Code dans la phrase</button>
-          <button role="menuitem" onclick={() => wrap('\n```\n', '\n```\n', 'code')}><Icon name="code-block" /> Bloc de code</button>
-          <button role="menuitem" onclick={() => insertText('\n---\n')}><Icon name="minus" /> Séparateur</button>
+          <button role="menuitem" onclick={() => editor?.setStyle('quote')}><Icon name="quote" /> Citation</button>
+          <button role="menuitem" onclick={() => editor?.toggle('code')}><Icon name="code" /> Code dans la phrase</button>
+          <button role="menuitem" onclick={() => editor?.insertCode()}><Icon name="code-block" /> Bloc de code</button>
+          <button role="menuitem" onclick={() => editor?.insertBlock('---\n')}><Icon name="minus" /> Séparateur</button>
         </Menu>
-        <Menu label="Carte de révision" class="tool-btn">
-          {#snippet trigger()}Carte de révision <Icon name="chevron-down" size={13} />{/snippet}
-          <button role="menuitem" onclick={addCloze}><Icon name="cloze" /> Cacher la sélection</button>
-          <button role="menuitem" onclick={addQuestion}><Icon name="layers" /> Question et réponse</button>
-        </Menu>
+        <button class="tool-btn" aria-pressed={look.types.has('cloze')} title="Carte de révision (Ctrl+J) : cache les mots choisis, ou ajoute une question" onclick={addCard}>
+          <Icon name="cloze" size={15} /> Carte
+        </button>
       </div>
     {/if}
 
@@ -696,7 +588,7 @@
             onkeydown={(e) => {
               if (e.key !== 'Enter' || e.isComposing) return;
               e.preventDefault();
-              contentEl?.focus();
+              editor?.focus();
             }}
             onblur={() => void flushSave()}
           ></textarea>
@@ -782,45 +674,25 @@
                 <MindmapView content={note.content} />
               {/key}
             {:else}
-            <textarea
-              bind:this={contentEl}
-              value={note.content}
-              placeholder="Écrivez ici… Markdown pris en charge : titres, gras, italique, code, listes, tableaux, citations et liens. Les images s'importent depuis l'ordinateur."
-              aria-label="Contenu de la note"
-              spellcheck={$display.spellcheck}
-              oninput={(e) => applyContent((e.target as HTMLTextAreaElement).value, true)}
-              onblur={() => void flushSave()}
-              onkeydown={(e) => {
-                if (e.key === 'Tab') {
-                  e.preventDefault();
-                  insertTab(e.shiftKey);
-                  return;
-                }
-                if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-                  const key = e.key.toLowerCase();
-                  // Annuler / rétablir : Ctrl+Z, Ctrl+Maj+Z, Ctrl+Y
-                  if (key === 'z') {
-                    e.preventDefault();
-                    if (e.shiftKey) redo();
-                    else undo();
-                    return;
-                  }
-                  if (key === 'y' && !e.shiftKey) {
-                    e.preventDefault();
-                    redo();
-                    return;
-                  }
-                  // Gras / italique à la frappe (§3.4)
-                  if (!e.shiftKey && key === 'b') {
-                    e.preventDefault();
-                    wrap('**', '**', 'texte');
-                  } else if (!e.shiftKey && key === 'i') {
-                    e.preventDefault();
-                    wrap('*', '*', 'texte');
-                  }
-                }
-              }}
-            ></textarea>
+              {#key `${note.id} ${mode} ${$display.latex} ${$display.spellcheck}`}
+                <LiveEditor
+                  bind:this={editor}
+                  value={note.content}
+                  source={mode === 'split'}
+                  spellcheck={$display.spellcheck}
+                  latex={$display.latex}
+                  label="Contenu de la note"
+                  placeholder="Écrivez ici…"
+                  onchange={(value, typing) => applyContent(value, typing)}
+                  onblur={() => void flushSave()}
+                  onundo={undo}
+                  onredo={redo}
+                  onlook={(next) => (look = next)}
+                  onspan={(span) => (span ? openPanel({ kind: 'span', span }) : panel?.panel.kind === 'span' && closePanel(false))}
+                  oncard={addCard}
+                  onlink={startLink}
+                />
+              {/key}
             {/if}
           </div>
         {/if}
@@ -853,6 +725,25 @@
     </div>
   {/if}
 </section>
+
+{#if panel && editing}
+  {#key panel}
+    <CaretPanel
+      panel={panel.panel}
+      box={panel.box}
+      notes={$notes.filter((n) => n.id !== note?.id)}
+      onclose={closePanel}
+      oncard={(line) => editor?.insertBlock(line)}
+      onlink={addLink}
+      onedit={editSpan}
+      onunwrap={(span) => {
+        panel = null;
+        editor?.unwrap(span);
+      }}
+      onopen={openSpan}
+    />
+  {/key}
+{/if}
 
 {#if pendingDelete && note}
   <ConfirmDialog
@@ -1013,6 +904,14 @@
   .formatbar :global(.tool-btn[aria-expanded='true']) {
     background: var(--hover);
     color: var(--text);
+  }
+  .formatbar :global(.tool-btn.style) {
+    justify-content: space-between;
+    min-width: 6.5rem;
+  }
+  .formatbar .tool-btn[aria-pressed='true'] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
   }
   .h1,
   .h2,
@@ -1283,28 +1182,6 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-  }
-  textarea {
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-height: 100%;
-    padding: 1rem 0.9rem 3rem;
-    border: none;
-    outline: none;
-    resize: none;
-    background: transparent;
-    color: var(--text);
-    font-family: var(--editor-font);
-    font-size: var(--editor-font-size);
-    font-weight: var(--editor-weight);
-    letter-spacing: var(--editor-spacing);
-    text-align: var(--editor-align);
-    line-height: var(--editor-line-height);
-    tab-size: 2;
-  }
-  textarea::placeholder {
-    color: var(--text-faint);
   }
   .preview-holder {
     padding: 1rem 0.9rem 3rem;
