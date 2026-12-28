@@ -4,13 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Appelé par release.yml avant toute publication.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Une nouvelle poussée remplace la précédente, sauf pour une version.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 # La version d'Ubuntu est figée volontairement : le job « application »
 # compile contre la WebKitGTK du système, dont le nom de paquet change

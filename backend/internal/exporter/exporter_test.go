@@ -346,3 +346,114 @@ func TestSyncCasseDifferenteDUnFichierEtranger(t *testing.T) {
 		t.Fatalf("fichier de l'utilisateur touché : %v", files)
 	}
 }
+
+// Le dossier exporté peut venir d'ailleurs (clé USB, archive) avec un
+// manifeste piégé : rien ne doit être supprimé hors de ce dossier, ni autre
+// chose que des notes.
+func TestSyncManifestePiege(t *testing.T) {
+	svc := newSvc(t)
+	mustNote(t, svc, "Cours", "x")
+	root := t.TempDir()
+	dir, outside := filepath.Join(root, "export"), filepath.Join(root, "dehors")
+	for _, d := range []string{dir, outside, filepath.Join(root, "vide")} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep := []string{
+		filepath.Join(outside, "precieux.md"),
+		filepath.Join(outside, "lien.md"),
+		filepath.Join(dir, "config.json"),
+	}
+	for _, p := range keep {
+		if err := os.WriteFile(p, []byte("à garder"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []string{"../dehors/precieux.md", keep[0], "config.json"}
+	if err := os.Symlink(outside, filepath.Join(dir, "raccourci")); err == nil {
+		files = append(files, "raccourci/lien.md")
+	}
+	m := manifest{Version: manifestVer, Files: files, Dirs: []string{"../vide"}}
+	if err := os.WriteFile(filepath.Join(dir, ManifestName), mustJSON(m), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(svc).Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range append(keep, filepath.Join(root, "vide")) {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("supprimé à tort : %v", err)
+		}
+	}
+}
+
+// Un lien posé dans le dossier exporté ne doit pas faire écrire ailleurs.
+func TestSyncNEcritPasAuTraversDUnLien(t *testing.T) {
+	svc := newSvc(t)
+	ctx := context.Background()
+	mustNote(t, svc, "Alpha", "à la racine")
+	folder, err := svc.CreateFolder(ctx, "Maths")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := mustNote(t, svc, "Lisezmoi", "dans Maths")
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{FolderID: &folder.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dir, outside := t.TempDir(), t.TempDir()
+	victim := filepath.Join(outside, "bashrc")
+	if err := os.WriteFile(victim, []byte("à moi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(dir, ".notecore-export.tmp")); err != nil {
+		t.Skip("liens symboliques indisponibles")
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "Maths")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(svc).Sync(ctx, dir); err == nil {
+		t.Error("le fichier refusé doit être signalé")
+	}
+	if got, err := os.ReadFile(victim); err != nil || string(got) != "à moi" {
+		t.Errorf("fichier extérieur écrasé : %q %v", got, err)
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 1 {
+		t.Errorf("écriture hors du dossier : %v %v", entries, err)
+	}
+	if files := exportedBodies(t, dir); !strings.Contains(files["Alpha.md"], "à la racine") {
+		t.Errorf("les autres notes doivent être exportées : %v", files)
+	}
+}
+
+func TestSyncRetireLesDossiersVidesImbriques(t *testing.T) {
+	svc := newSvc(t)
+	ctx := context.Background()
+	a, err := svc.CreateFolder(ctx, "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := svc.CreateFolderIn(ctx, "B", a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := mustNote(t, svc, "note", "x")
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{FolderID: &b.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	s := New(svc)
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	root := ""
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{FolderID: &root}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "A")); !os.IsNotExist(err) {
+		t.Error("dossier vide laissé en place")
+	}
+}

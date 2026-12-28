@@ -128,18 +128,31 @@
     el.setSelectionRange(at, at);
   }
 
-  function insertAfter(index: number, depth?: number): void {
-    const node: Node = { id: nextId++, depth: depth ?? nodes[index].depth, text: '' };
-    nodes.splice(index + 1, 0, node);
+  /** Entrée : nouvelle puce, sans jamais prendre les enfants de l'actuelle. */
+  function insertAfter(index: number): void {
+    const { id, depth } = nodes[index];
+    const node: Node = { id: nextId++, depth, text: '' };
+    let at = index + 1;
+    if (id === zoomId || (hasChildren(index) && !collapsed.has(id))) {
+      // Branche ouverte ou racine du zoom : première puce de la branche.
+      node.depth++;
+      if (collapsed.has(id)) toggleCollapse(index);
+    } else {
+      // Branche repliée : après tout ce qu'elle cache.
+      while (at < nodes.length && nodes[at].depth > depth) at++;
+    }
+    nodes.splice(at, 0, node);
     emit();
-    void focusNode(index + 1);
+    void focusNode(at);
   }
 
   function removeNode(index: number): void {
+    // La puce visible du dessus : la précédente peut être dans une branche repliée.
+    const above = vis[vis.indexOf(index) - 1] ?? 0;
     nodes.splice(index, 1);
     if (nodes.length === 0) nodes.push({ id: nextId++, depth: 0, text: '' });
     emit();
-    void focusNode(Math.max(0, index - 1));
+    void focusNode(above);
   }
 
   function indent(index: number): void {

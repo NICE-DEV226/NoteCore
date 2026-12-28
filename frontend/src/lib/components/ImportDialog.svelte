@@ -139,7 +139,7 @@
             </div>
             <div class="row end"><button type="submit" class="btn primary" disabled={busy || !url.trim()}>{busy ? 'Réception…' : 'Recevoir'}</button></div>
           </form>
-          <p class="muted small">Seules les adresses de votre réseau local sont acceptées : NoteCore ne contacte jamais Internet.</p>
+          <p class="muted small">Seules les adresses de votre réseau local sont acceptées : jamais une adresse sur Internet.</p>
         {/if}
         {#if error}<p class="error" role="alert">{error}</p>{/if}
         <p class="muted small">Importer n'écrase rien : une note déjà présente est ignorée, une note différente de même titre est ajoutée à côté.</p>

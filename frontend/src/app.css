@@ -240,3 +240,20 @@ button {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Image distante pas encore chargée (markdown.ts) : aperçu, versions, cartes. */
+.md-remote-image {
+  padding: 0.35em 0.7em;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.85em;
+  text-align: left;
+  cursor: pointer;
+}
+.md-remote-image:hover {
+  color: var(--text);
+  border-style: solid;
+}

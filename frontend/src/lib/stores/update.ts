@@ -1,10 +1,10 @@
 /**
  * Vérification et installation de mise à jour : un appel réseau à la
  * sortie du dernier release GitHub, déclenché une fois par lancement
- * (et à la demande dans Paramètres). Hors ligne ou API muette → rien ne
+ * (désactivable) et à la demande dans Paramètres. Hors ligne ou API muette → rien ne
  * s'affiche : l'app reste 100 % fonctionnelle sans Internet.
  *
- * « Mettre à jour » enchaîne téléchargement → vérification SHA256 →
+ * « Mettre à jour » enchaîne signature → téléchargement → SHA256 →
  * installation adaptée au mode d'installation → redémarrage quand
  * c'est possible. La progression du téléchargement arrive par événement
  * Wails ; en mode mock/navigateur, elle reste à zéro.
@@ -21,7 +21,20 @@ export const updateDismissed = writable(false);
 export const updateProgress = writable<number | null>(null);
 export const updateApplying = writable(false);
 
+/** Réglage « 0 » : pas de vérification au démarrage. Absent : activée. */
+export const UPDATE_CHECK_SETTING = 'updateCheck';
+
 let checking = false;
+
+/** Vérification au démarrage, sauf si l'utilisateur l'a désactivée. */
+export async function checkAtStartup(): Promise<void> {
+  try {
+    if ((await api.getSettings())[UPDATE_CHECK_SETTING] === '0') return;
+  } catch {
+    return; // Réglage illisible : ne pas passer outre un refus possible.
+  }
+  await checkForUpdate();
+}
 
 export async function checkForUpdate(): Promise<void> {
   if (checking) return;
@@ -55,7 +68,8 @@ export async function applyUpdate(): Promise<string | null> {
     const res = await api.applyUpdate();
     return res.message || 'Mise à jour installée.';
   } catch (err) {
-    return err instanceof Error ? err.message : 'Mise à jour impossible.';
+    // Wails rejette avec une chaîne : elle dit quoi faire (signature absente…).
+    return err instanceof Error ? err.message : typeof err === 'string' && err ? err : 'Mise à jour impossible.';
   } finally {
     stop();
     updateApplying.set(false);

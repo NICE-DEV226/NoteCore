@@ -1,7 +1,9 @@
 name: Release
 
-# Construit les livrables Linux, Windows et macOS. Sur une étiquette `v*`, les publie
-# avec leurs empreintes SHA-256 ; sinon, les garde en artefacts du workflow
+# Construit les livrables Linux, Windows et macOS. Sur une étiquette `v*`, les
+# dépose dans un brouillon de release avec leurs empreintes SHA-256, que le
+# mainteneur signe et publie (packaging/sign-release.sh) ; sinon, les garde en
+# artefacts du workflow
 # (téléchargeables 90 jours) pour essayer une version avant de l'étiqueter.
 on:
   workflow_dispatch:
@@ -17,6 +19,13 @@ permissions:
   contents: read
 
 jobs:
+  # Mêmes contrôles que sur une pull request : une version ne sort jamais d'un
+  # commit dont les tests ont échoué ou ont été annulés.
+  tests:
+    name: Tests
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ci.yml
+
   linux:
     name: Linux x64 (.deb, .tar.gz)
     runs-on: ubuntu-24.04
@@ -252,8 +261,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publier le release (étiquette v*)
-    needs: [linux, windows, darwin, arch]
+    name: Préparer le release (étiquette v*)
+    needs: [tests, linux, windows, darwin, arch]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -262,8 +271,19 @@ jobs:
       - name: Récupérer le code (notes de version)
         uses: actions/checkout@v7
         with:
-          sparse-checkout: docs/release-notes
+          sparse-checkout: |
+            docs/release-notes
+            backend/internal/bindings
           sparse-checkout-cone-mode: true
+
+      # Sans clé publique, l'application livrée refuserait toutes les mises à
+      # jour suivantes.
+      - name: Vérifier la clé de signature
+        run: |
+          if [ ! -s backend/internal/bindings/release_key.pub ]; then
+            echo "::error::release_key.pub est vide : voir docs/procedure-build.md, « Signer et publier une version »"
+            exit 1
+          fi
 
       - name: Récupérer les livrables
         uses: actions/download-artifact@v8
@@ -276,18 +296,23 @@ jobs:
         working-directory: dist
         run: sha256sum * > SHA256SUMS && cat SHA256SUMS
 
-      - name: Créer ou compléter le release
+      # Brouillon : invisible des utilisateurs tant qu'il n'est pas signé.
+      - name: Créer ou compléter le brouillon
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         # Les notes de version sont celles du dépôt (docs/release-notes/<tag>.md) ;
         # à défaut, GitHub génère la liste des changements.
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$draft" = "false" ]; then
+            echo "::error::$TAG est déjà publiée et signée : ses fichiers ne sont pas remplacés. Publier une nouvelle version."
+            exit 1
+          elif [ "$draft" = "true" ]; then
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             if [ -f "docs/release-notes/${TAG}.md" ]; then notes=(--notes-file "docs/release-notes/${TAG}.md")
             else notes=(--generate-notes); fi
-            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft \
               --title "NoteCore $TAG" "${notes[@]}"
           fi
