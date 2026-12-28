@@ -58,10 +58,12 @@ var tablesBackup = []string{
 	"folders", "notes", "tags", "note_tags", "settings", "notes_fts",
 }
 
-// exportDirSetting (bindings/export.go) appartient à l'ordinateur, pas aux
-// notes. Restauré, il laisserait une sauvegarde piégée choisir où NoteCore
-// recopie en continu tout ce que l'utilisateur écrit ensuite.
-const exportDirSetting = "markdownExportDir"
+// localSettings appartiennent à l'ordinateur, pas aux notes : une restauration
+// garde ceux qui sont en place.
+//   - markdownExportDir : restauré, il laisserait une sauvegarde piégée choisir
+//     où NoteCore recopie en continu tout ce que l'utilisateur écrit ensuite ;
+//   - updateCheck : le refus de contacter GitHub ne doit pas s'annuler seul.
+const localSettings = `('markdownExportDir', 'updateCheck')`
 
 // schemaAddedTables décrit les tables introduites par version de schéma.
 // Les exiger seulement à partir de leur version laisse les sauvegardes
@@ -220,7 +222,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 	statements = append(statements,
 		`DELETE FROM notes`,
 		`DELETE FROM folders`,
-		`DELETE FROM settings WHERE key <> '`+exportDirSetting+`'`,
+		`DELETE FROM settings WHERE key NOT IN `+localSettings,
 		`INSERT INTO folders(id, name, created_at, updated_at)
 			SELECT id, name, created_at, updated_at FROM restore_source.folders`,
 	)
@@ -280,7 +282,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 		`INSERT INTO tags(id, name) SELECT id, name FROM restore_source.tags`,
 		`INSERT INTO note_tags(note_id, tag_id) SELECT note_id, tag_id FROM restore_source.note_tags`,
 		`INSERT INTO settings(key, value)
-			SELECT key, value FROM restore_source.settings WHERE key <> '`+exportDirSetting+`'`,
+			SELECT key, value FROM restore_source.settings WHERE key NOT IN `+localSettings,
 		`INSERT INTO notes_fts(title, content, tags_text, note_id)
 			SELECT title, content, tags_text, id FROM notes`,
 	)

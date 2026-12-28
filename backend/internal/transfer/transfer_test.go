@@ -849,7 +849,7 @@ func TestCreateBackupDossierAuNomParticulier(t *testing.T) {
 
 // Une sauvegarde reçue d'un tiers ne doit pas choisir où NoteCore copie les
 // notes : le dossier d'export reste celui de cet ordinateur.
-func TestRestoreBackupGardeLeDossierDExport(t *testing.T) {
+func TestRestoreBackupGardeLesReglagesDeLOrdinateur(t *testing.T) {
 	set := func(db *sql.DB, key, value string) {
 		t.Helper()
 		if _, err := db.Exec(`INSERT INTO settings(key, value) VALUES (?, ?)
@@ -877,11 +877,15 @@ func TestRestoreBackupGardeLeDossierDExport(t *testing.T) {
 		if mine != "" {
 			set(db, "markdownExportDir", mine)
 		}
+		set(db, "updateCheck", "0")
 		if err := RestoreBackup(db, 0, dest); err != nil {
 			t.Fatal(err)
 		}
 		if got := get(db, "markdownExportDir"); got != mine {
 			t.Errorf("dossier d'export : %q, attendu %q", got, mine)
+		}
+		if got := get(db, "updateCheck"); got != "0" {
+			t.Errorf("vérification des mises à jour réactivée : %q", got)
 		}
 		if got := get(db, "theme"); got != "dark" {
 			t.Errorf("les autres réglages doivent être restaurés : thème %q", got)
