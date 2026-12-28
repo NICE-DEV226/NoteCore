@@ -48,6 +48,11 @@ func (n *NoteCore) ReviewMastery() ([]review.MasteryRow, error) {
 	return rows, err
 }
 
+// ReviewMemory : l'état de mémoire de chaque carte et la courbe d'oubli.
+func (n *NoteCore) ReviewMemory() (review.MemoryMap, error) {
+	return n.rev.Memory(n.callContext())
+}
+
 // NoteCards résume les cartes d'une note.
 func (n *NoteCore) NoteCards(noteID string) (review.NoteSummary, error) {
 	if noteID == "" {

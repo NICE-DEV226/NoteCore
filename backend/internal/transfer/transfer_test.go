@@ -669,6 +669,41 @@ func TestRestoreBackupConserveLArborescence(t *testing.T) {
 	}
 }
 
+// Les couleurs suivent la sauvegarde ; une sauvegarde d'avant les couleurs en
+// reçoit, au lieu de rendre toutes les matières identiques.
+func TestRestoreBackupCouleursDesMatieres(t *testing.T) {
+	ctx := context.Background()
+	for name, old := range map[string]bool{"récente": false, "ancienne": true} {
+		db, svc := makeDB(t)
+		a, _ := svc.CreateFolder(ctx, "A")
+		svc.CreateFolder(ctx, "B")
+		if err := svc.SetFolderColor(ctx, a.ID, "rose"); err != nil {
+			t.Fatal(err)
+		}
+		if old {
+			if _, err := db.Exec(`ALTER TABLE folders DROP COLUMN color`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		dest := filepath.Join(t.TempDir(), "couleurs.zip")
+		schemaVersion, _ := storage.SchemaVersion(db)
+		if err := CreateBackup(db, schemaVersion, dest); err != nil {
+			t.Fatal(err)
+		}
+		db2, svc2 := makeDB(t)
+		if err := RestoreBackup(db2, schemaVersion, dest); err != nil {
+			t.Fatalf("%s : %v", name, err)
+		}
+		list, _ := svc2.ListFolders(ctx)
+		if len(list) != 2 || list[0].Color == "" || list[0].Color == list[1].Color {
+			t.Errorf("%s : couleurs perdues %+v", name, list)
+		}
+		if !old && list[0].Color != "rose" {
+			t.Errorf("couleur choisie perdue : %q", list[0].Color)
+		}
+	}
+}
+
 func TestExportNommeLeCheminDesDossiers(t *testing.T) {
 	_, svc := makeDB(t)
 	ctx := context.Background()

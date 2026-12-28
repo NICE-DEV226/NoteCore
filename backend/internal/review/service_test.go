@@ -3,9 +3,12 @@ package review_test
 import (
 	"context"
 	"database/sql"
+	"math"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"notecore/backend/internal/notes"
 	"notecore/backend/internal/review"
@@ -228,6 +231,72 @@ func TestMaitriseParDossierEtEtiquette(t *testing.T) {
 	}
 	if !sawFolder || !sawTag {
 		t.Errorf("maîtrise incomplète : %+v", rows)
+	}
+}
+
+// La courbe transmise à l'interface doit redonner exactement la probabilité de
+// FSRS, sinon les cahiers montreraient autre chose que ce que le moteur calcule.
+func TestCarteDeMemoire(t *testing.T) {
+	e := setup(t)
+	folder, err := e.notes.CreateFolder(e.ctx, "Cours")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := e.write(t, "N", "{{c1::a}} et {{c2::b}}")
+	fid := folder.ID
+	if _, err := e.notes.UpdateNote(e.ctx, n.ID, notes.Patch{FolderID: &fid}); err != nil {
+		t.Fatal(err)
+	}
+	gone := e.write(t, "Supprimée", "{{c1::x}}")
+	if err := e.notes.DeleteNote(e.ctx, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.rev.Next(e.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.rev.Answer(e.ctx, c.ID, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := e.rev.Memory(e.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Cards) != 2 {
+		t.Fatalf("2 cartes attendues (pas celle de la note supprimée), obtenu %+v", m.Cards)
+	}
+	learned := 0
+	for _, k := range m.Cards {
+		if k.NoteID != n.ID || k.FolderID != fid {
+			t.Errorf("carte mal rattachée : %+v", k)
+		}
+		if k.Seen == "" {
+			if k.Stability != 0 {
+				t.Errorf("une carte jamais apprise n'a pas de stabilité : %+v", k)
+			}
+			continue
+		}
+		learned++
+		seen, err := time.Parse(time.RFC3339Nano, k.Seen)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := fsrs.NewFSRS(fsrs.DefaultParam())
+		for _, days := range []float64{0, 1, 7, 30, 365} {
+			now := seen.Add(time.Duration(days * 24 * float64(time.Hour)))
+			want, err := f.Retrievability(fsrs.Card{State: fsrs.Review, Stability: k.Stability, LastReview: seen}, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := math.Pow(1+m.Factor*days/k.Stability, m.Decay)
+			if math.Abs(got-want) > 1e-9 {
+				t.Errorf("à %v jours : %v, FSRS donne %v", days, got, want)
+			}
+		}
+	}
+	if learned != 1 {
+		t.Errorf("une seule carte apprise attendue, obtenu %d", learned)
 	}
 }
 

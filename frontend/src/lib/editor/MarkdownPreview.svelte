@@ -221,10 +221,10 @@
 
   .md-preview :global(blockquote) {
     margin: 0.7em 0;
-    padding: 0.35em 0.9em;
-    border-left: 3px solid var(--accent);
-    background: var(--accent-soft);
-    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: 0.6em 1.1em;
+    background: var(--panel);
+    border-radius: var(--radius);
+    font-style: italic;
     color: var(--text-soft);
   }
   .md-preview :global(blockquote p) {

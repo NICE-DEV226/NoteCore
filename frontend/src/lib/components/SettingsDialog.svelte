@@ -1,14 +1,13 @@
 <script lang="ts">
   /**
-   * Paramètres : apparence, affichage de l'éditeur et données. Tout ce qui
-   * encombrait le pied de la barre latérale vit ici, une seule fois.
-   * Mêmes règles d'accessibilité que ConfirmDialog : focus piégé, Échap ferme,
-   * le focus revient à l'élément déclencheur.
+   * Paramètres : apparence, affichage de l'éditeur, révision et données.
+   * Catégories à gauche, réglages à droite : la hauteur ne change pas quand on
+   * passe de l'une à l'autre. Clavier et focus : utils/modal.ts.
    */
-  import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import { theme, setThemePref } from '../stores/appTheme';
   import FontPicker from './FontPicker.svelte';
+  import { modal } from '../utils/modal';
   import {
     ACCENT_SWATCHES,
     LIMITS,
@@ -26,8 +25,6 @@
   import { openGuide } from '../stores/guide';
   import { importOpen, shareDialog } from '../stores/ui';
   import { UPDATE_CHECK_SETTING, updateApplying, updateInfo, updateProgress, applyUpdate } from '../stores/update';
-
-  let dialogEl = $state<HTMLDivElement | null>(null);
 
   const themes = [
     { value: 'light', icon: 'sun', label: 'Clair' },
@@ -135,7 +132,7 @@
       const info = await api.checkForUpdate();
       updateInfo.set(info.available ? info : null);
       updateMsg = info.available
-        ? `NoteCore ${info.latest} est disponible — la version ${info.current} est installée.`
+        ? `NoteCore ${info.latest} est disponible. Vous avez la version ${info.current}.`
         : `Vous avez la dernière version (${info.current}).`;
     } catch {
       updateMsg = 'Vérification impossible : pas de connexion ou service injoignable.';
@@ -196,81 +193,56 @@
     void action();
   }
 
-  onMount(() => {
-    const restoreTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogEl?.querySelector<HTMLElement>('button')?.focus();
+  const behave = modal(close);
 
-    function onKeydown(event: KeyboardEvent): void {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-        return;
-      }
-      if (event.key !== 'Tab' || !dialogEl) return;
-      const items = Array.from(
-        dialogEl.querySelectorAll<HTMLElement>('button, select, [tabindex]:not([tabindex="-1"])')
-      ).filter((el) => !el.hasAttribute('disabled'));
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener('keydown', onKeydown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeydown, true);
-      restoreTo?.focus();
-    };
-  });
+  /** Flèches dans la liste des catégories, comme dans tout jeu d'onglets. */
+  function onTabKey(e: KeyboardEvent): void {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const i = tabs.findIndex((t) => t.id === tab);
+    tab = tabs[(i + step + tabs.length) % tabs.length].id;
+    document.getElementById(`tab-${tab}`)?.focus();
+  }
 </script>
 
-<div
-  class="overlay"
-  role="presentation"
-  onclick={(e) => {
-    if (e.target === e.currentTarget) close();
-  }}
->
-  <div
-    class="dialog"
-    bind:this={dialogEl}
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="settings-title"
-  >
-    <header>
+{#snippet toggle(label: string, on: boolean, set: (v: boolean) => void)}
+  <div class="row">
+    <span class="label">{label}</span>
+    <button class="switch" role="switch" aria-checked={on} aria-label={label} onclick={() => set(!on)}></button>
+  </div>
+{/snippet}
+
+<div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
+  <div class="dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1" {@attach behave}>
+    <nav>
       <h2 id="settings-title">Paramètres</h2>
-      <button class="close" title="Fermer" aria-label="Fermer les paramètres" onclick={close}>
-        <Icon name="x" size={16} />
-      </button>
-    </header>
+      <div role="tablist" aria-label="Catégories" aria-orientation="vertical">
+        {#each tabs as t (t.id)}
+          <button
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="settings-panel"
+            tabindex={tab === t.id ? 0 : -1}
+            onkeydown={onTabKey}
+            onclick={() => (tab = t.id)}
+          >
+            <Icon name={t.icon} size={16} />
+            {t.label}
+          </button>
+        {/each}
+      </div>
+    </nav>
 
-    <div class="tabs" role="tablist" aria-label="Catégories">
-      {#each tabs as t (t.id)}
-        <button
-          role="tab"
-          id={`tab-${t.id}`}
-          aria-selected={tab === t.id}
-          aria-controls="settings-panel"
-          class:active={tab === t.id}
-          onclick={() => (tab = t.id)}
-        >
-          <Icon name={t.icon} size={15} />
-          {t.label}
-        </button>
-      {/each}
-    </div>
-
+    <button class="icon-btn close" title="Fermer (Échap)" aria-label="Fermer les paramètres" onclick={close}>
+      <Icon name="x" size={16} />
+    </button>
     <div class="scroll" id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
       {#if tab === 'look'}
         <section>
           <h3>Thème</h3>
-          <div class="segmented wide" role="group" aria-label="Thème">
+          <div class="segmented" role="group" aria-label="Thème">
             {#each themes as t (t.value)}
               <button
                 class:active={$theme.pref === t.value}
@@ -357,7 +329,7 @@
           <h3>Préréglages</h3>
           <div class="presets">
             {#each PRESETS as p (p.id)}
-              <button class="preset" onclick={() => applyPreset(p.prefs)}>
+              <button class="option" onclick={() => applyPreset(p.prefs)}>
                 <strong>{p.label}</strong>
                 <small>{p.hint}</small>
               </button>
@@ -430,44 +402,14 @@
               >
             </div>
           </div>
-          <div class="row">
-            <span class="label">Correcteur orthographique</span>
-            <div class="segmented" role="group" aria-label="Correcteur orthographique">
-              <button
-                class:active={$display.spellcheck}
-                aria-pressed={$display.spellcheck}
-                onclick={() => setDisplayPref('spellcheck', true)}>Activé</button
-              >
-              <button
-                class:active={!$display.spellcheck}
-                aria-pressed={!$display.spellcheck}
-                onclick={() => setDisplayPref('spellcheck', false)}>Désactivé</button
-              >
-            </div>
-          </div>
-          <div class="row">
-            <span class="label">Formules LaTeX</span>
-            <div class="segmented" role="group" aria-label="Formules LaTeX dans l'aperçu">
-              <button
-                class:active={$display.latex}
-                aria-pressed={$display.latex}
-                onclick={() => setDisplayPref('latex', true)}>Activé</button
-              >
-              <button
-                class:active={!$display.latex}
-                aria-pressed={!$display.latex}
-                onclick={() => setDisplayPref('latex', false)}>Désactivé</button
-              >
-            </div>
-          </div>
+          {@render toggle('Correcteur orthographique', $display.spellcheck, (v) => setDisplayPref('spellcheck', v))}
+          {@render toggle('Formules LaTeX', $display.latex, (v) => setDisplayPref('latex', v))}
           <p class="hint">
-            Avec « Activé », les formules <code>$…$</code> et <code>$$…$$</code> de l'aperçu
-            sont rendues en notation mathématique. Le moteur se charge à la demande.
+            Les formules <code>$…$</code> et <code>$$…$$</code> s'affichent en notation
+            mathématique dans l'aperçu.
           </p>
-          <p class="hint foot">
-            Réglages locaux : ils ne modifient jamais le contenu de vos notes.
-            <button class="link" onclick={resetDisplay}>Rétablir les réglages d'origine</button>
-          </p>
+          <p class="hint">Ces réglages ne modifient jamais le contenu de vos notes.</p>
+          <button class="btn" onclick={resetDisplay}>Rétablir les réglages d'origine</button>
         </section>
       {:else if tab === 'review'}
         <section>
@@ -502,25 +444,11 @@
             La rétention visée est la probabilité de se souvenir d'une carte au moment où elle revient.
             Plus elle est haute, plus les révisions sont fréquentes. 90 % est un bon équilibre.
           </p>
-          <div class="row">
-            <span class="label">Notifications de révision</span>
-            <div class="segmented" role="group" aria-label="Notifications de révision">
-              <button
-                class:active={reviewNotify}
-                aria-pressed={reviewNotify}
-                onclick={() => void saveReviewNotify(true)}>Activé</button
-              >
-              <button
-                class:active={!reviewNotify}
-                aria-pressed={!reviewNotify}
-                onclick={() => void saveReviewNotify(false)}>Désactivé</button
-              >
-            </div>
-          </div>
+          {@render toggle('Notifications de révision', reviewNotify, (v) => void saveReviewNotify(v))}
           <p class="hint">
-            Un rappel discret du système quand des cartes sont dues — au plus une fois par heure.
+            Un rappel discret du système quand des cartes sont dues, au plus une fois par heure.
           </p>
-          {#if reviewMsg}<p class="hint err" role="alert">{reviewMsg}</p>{/if}
+          {#if reviewMsg}<p class="message error" role="alert">{reviewMsg}</p>{/if}
         </section>
         <section>
           <h3>Écrire une carte</h3>
@@ -545,10 +473,8 @@
         </section>
       {:else if tab === 'data'}
         <section>
-          <h3>Données</h3>
-          <p class="hint">
-            Tout reste sur cet ordinateur. Une sauvegarde est vérifiée avant d'être restaurée.
-          </p>
+          <h3>Vos notes</h3>
+          <p class="hint">Tout reste sur cet ordinateur.</p>
           <div class="actions">
             <button class="action" onclick={() => { close(); shareDialog.set({ scope: 'all', id: '' }); }}>
               <Icon name="share" size={16} />
@@ -564,21 +490,22 @@
             </button>
             <button class="action" onclick={() => run(createBackup)}>
               <Icon name="archive" size={16} />
-              <span><strong>Créer une sauvegarde</strong><small>Copie complète et vérifiable</small></span>
+              <span><strong>Créer une sauvegarde</strong><small>Copie complète de vos notes et fichiers</small></span>
             </button>
             <button class="action" onclick={() => run(chooseBackupToRestore)}>
               <Icon name="upload" size={16} />
-              <span><strong>Restaurer une sauvegarde</strong><small>Aperçu et confirmation avant tout</small></span>
+              <span><strong>Restaurer une sauvegarde</strong><small>Vérifiée, puis confirmée avant tout remplacement</small></span>
             </button>
           </div>
-          <h3>Dossier Markdown</h3>
+        </section>
+        <section>
+          <h3>Copie en Markdown</h3>
           <p class="hint">
             {#if exportDir}
-              Miroir actif vers <code>{exportDir}</code> : une note = un fichier .md,
-              les dossiers sont reproduits. Sens unique — NoteCore reste la source ;
-              les modifications faites dans ce dossier ne reviennent pas.
+              Copie active vers <code>{exportDir}</code> : un fichier .md par note, dans les
+              mêmes dossiers. Ce que vous modifiez là-bas ne revient pas dans NoteCore.
             {:else}
-              Aucun dossier configuré : les notes restent uniquement dans NoteCore.
+              NoteCore peut tenir à jour un dossier de fichiers .md, lisibles partout.
             {/if}
           </p>
           <div class="actions">
@@ -589,24 +516,20 @@
             {#if exportDir}
               <button class="action" onclick={() => void disableExportDir()}>
                 <Icon name="x" size={16} />
-                <span><strong>Désactiver le miroir</strong><small>Les fichiers déjà écrits restent en place</small></span>
+                <span><strong>Arrêter la copie</strong><small>Les fichiers déjà écrits restent en place</small></span>
               </button>
             {/if}
           </div>
-          {#if exportMsg}<p class="hint err" role="alert">{exportMsg}</p>{/if}
+          {#if exportMsg}<p class="message error" role="alert">{exportMsg}</p>{/if}
+        </section>
+        <section>
           <h3>Mise à jour</h3>
           <p class="hint">
             NoteCore fonctionne entièrement hors ligne. Au démarrage, il demande à GitHub
             le numéro de la dernière version : aucune note n'est envoyée. Le téléchargement
             et l'installation restent à votre main.
           </p>
-          <div class="row">
-            <span class="label">Vérifier au démarrage</span>
-            <div class="segmented" role="group" aria-label="Vérifier les mises à jour au démarrage">
-              <button class:active={updateAuto} aria-pressed={updateAuto} onclick={() => void saveUpdateAuto(true)}>Activé</button>
-              <button class:active={!updateAuto} aria-pressed={!updateAuto} onclick={() => void saveUpdateAuto(false)}>Désactivé</button>
-            </div>
-          </div>
+          {@render toggle('Vérifier au démarrage', updateAuto, (v) => void saveUpdateAuto(v))}
           <div class="actions">
             <button class="action" disabled={updateBusy} onclick={() => void runUpdateCheck()}>
               <Icon name="download" size={16} />
@@ -615,20 +538,17 @@
             {#if $updateInfo}
               <button class="action" disabled={$updateApplying} onclick={() => void runUpdateInstall()}>
                 <Icon name="upload" size={16} />
-                <span><strong>{$updateApplying ? `Installation… ${$updateProgress ?? '…'} %` : `Installer la version ${$updateInfo.latest}`}</strong><small>Télécharge, vérifie et applique — redémarrage si possible</small></span>
+                <span><strong>{$updateApplying ? `Installation… ${$updateProgress ?? '…'} %` : `Installer la version ${$updateInfo.latest}`}</strong><small>Télécharge, vérifie et installe</small></span>
               </button>
             {/if}
           </div>
-          {#if updateMsg}<p class="hint" role="status">{updateMsg}</p>{/if}
+          {#if updateMsg}<p class="message" role="status">{updateMsg}</p>{/if}
         </section>
       {:else}
         <section>
           <h3>Guide</h3>
-          <p class="hint">Cinq écrans pour découvrir l'essentiel : écrire, organiser, réviser, sauvegarder.</p>
-          <button class="action" onclick={() => { close(); openGuide(); }}>
-            <Icon name="notes" size={16} />
-            <span><strong>Ouvrir le guide de prise en main</strong><small>Avec une note d'exemple à essayer</small></span>
-          </button>
+          <p class="hint">Cinq écrans pour découvrir l'essentiel, avec une note d'exemple à essayer.</p>
+          <button class="btn" onclick={() => { close(); openGuide(); }}>Ouvrir le guide</button>
         </section>
         <section>
           <h3>Raccourcis</h3>
@@ -651,235 +571,82 @@
 </div>
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 120;
-    display: grid;
-    place-items: center;
-    background: var(--scrim);
-    backdrop-filter: blur(3px);
+  .settings {
+    --dialog-w: 52rem;
+    position: relative;
+    flex-direction: row;
+    height: min(42rem, calc(100vh - 3rem));
+    overflow: hidden;
   }
-  .dialog {
-    display: flex;
-    flex-direction: column;
-    width: min(40rem, calc(100% - 2rem));
-    height: min(44rem, calc(100vh - 3rem));
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    animation: pop 0.16s var(--ease);
-  }
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: translateY(6px) scale(0.985);
-    }
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1rem 1.2rem 0.8rem;
+  nav {
+    flex-shrink: 0;
+    width: 12rem;
+    padding: 1.1rem 0.6rem;
+    border-right: 1px solid var(--border);
+    background: var(--panel);
   }
   h2 {
-    margin: 0;
-    font-size: 1.05rem;
+    margin: 0 0 1rem;
+    padding: 0 0.6rem;
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
-  .close {
+  [role='tablist'] {
     display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
+    gap: 2px;
+  }
+  [role='tab'] {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    height: 34px;
+    padding: 0 0.6rem;
     border: none;
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-soft);
+    font: inherit;
+    text-align: left;
     cursor: pointer;
   }
-  .close:hover {
+  [role='tab']:hover {
     background: var(--hover);
     color: var(--text);
   }
+  [role='tab'][aria-selected='true'] {
+    background: var(--hover);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .close {
+    position: absolute;
+    top: 0.8rem;
+    right: 0.8rem;
+    z-index: 1;
+  }
   .scroll {
     flex: 1;
-    min-height: 0;
+    min-width: 0;
     overflow-y: auto;
-    padding: 0 1.2rem 1.2rem;
+    padding: 1.3rem 1.8rem 1.8rem;
   }
-  section {
-    padding: 0.9rem 0;
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 0.6rem;
-    font-size: 0.72rem;
-    font-weight: 650;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--text-faint);
+  section + section {
+    margin-top: 1.9rem;
   }
   .hint {
-    margin: -0.25rem 0 0.7rem;
-    color: var(--text-soft);
-    font-size: 0.82rem;
-    line-height: 1.45;
+    margin-bottom: 0.7rem;
+  }
+  .message {
+    margin-top: 0.7rem;
   }
   .row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.3rem 0;
-  }
-  .label {
-    color: var(--text);
-    font-size: 0.88rem;
-  }
-  .segmented {
-    display: inline-flex;
-    padding: 3px;
-    gap: 2px;
-    background: var(--input-bg);
-    border-radius: var(--radius);
-  }
-  .segmented button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.32rem 0.75rem;
-    border: none;
-    border-radius: calc(var(--radius) - 3px);
-    background: transparent;
-    color: var(--text-soft);
-    font: inherit;
-    font-size: 0.82rem;
-    cursor: pointer;
-    transition:
-      background 0.12s var(--ease),
-      color 0.12s var(--ease);
-  }
-  .segmented button:hover {
-    color: var(--text);
-  }
-  .segmented button.active {
-    background: var(--surface-elevated);
-    color: var(--text);
-    box-shadow: var(--shadow-sm);
-    font-weight: 600;
-  }
-  .actions {
-    display: grid;
-    gap: 0.4rem;
-  }
-  .action {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    width: 100%;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card-bg);
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      border-color 0.12s var(--ease),
-      background 0.12s var(--ease);
-  }
-  .action:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-  .action span {
-    display: grid;
-    gap: 1px;
-  }
-  .action strong {
-    font-size: 0.88rem;
-    font-weight: 600;
-  }
-  .action small {
-    color: var(--text-soft);
-    font-size: 0.78rem;
-  }
-  .keys {
-    margin: 0;
-    display: grid;
-    gap: 0.1rem;
-  }
-  .keys > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.3rem 0;
-  }
-  dt {
-    color: var(--text-soft);
-    font-size: 0.85rem;
-  }
-  dd {
-    margin: 0;
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-  }
-  kbd {
-    padding: 0.1rem 0.45rem;
-    border: 1px solid var(--border);
-    border-bottom-width: 2px;
-    border-radius: 6px;
-    background: var(--chip-bg);
-    font-family: var(--font-ui);
-    font-size: 0.72rem;
-    color: var(--text-soft);
-  }
-  .dot {
-    color: var(--text-faint);
-  }
-
-  .tabs {
-    display: flex;
-    gap: 0.2rem;
-    padding: 0 1.2rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .tabs button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.6rem 0.8rem;
-    margin-bottom: -1px;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--text-soft);
-    font: inherit;
-    font-size: 0.86rem;
-    cursor: pointer;
-  }
-  .tabs button:hover {
-    color: var(--text);
-  }
-  .tabs button.active {
-    color: var(--accent-text);
-    border-bottom-color: var(--accent);
-    font-weight: 600;
-  }
-  section:first-child {
-    border-top: none;
-  }
-  .segmented.wide {
-    width: 100%;
-  }
-  .segmented.wide button {
-    flex: 1;
-    justify-content: center;
+    min-height: 42px;
   }
 
   .swatches {
@@ -891,46 +658,42 @@
   .swatch {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
     border: 2px solid transparent;
-    border-radius: 50%;
-    background: oklch(0.55 0.2 var(--h));
+    border-radius: var(--radius-sm);
+    background: oklch(0.51 0.2 var(--h));
     color: white;
     cursor: pointer;
-    transition: transform 0.12s var(--ease);
-  }
-  .swatch:hover {
-    transform: scale(1.08);
   }
   .swatch.active {
     border-color: var(--surface);
-    box-shadow: 0 0 0 2px oklch(0.55 0.2 var(--h));
+    box-shadow: 0 0 0 2px var(--text);
   }
 
   .slider {
     display: grid;
-    grid-template-columns: 11rem 1fr 5rem;
+    grid-template-columns: 12.5rem 1fr 4rem;
     align-items: center;
     gap: 0.8rem;
-    padding: 0.28rem 0;
-    font-size: 0.86rem;
-  }
-  .slider label {
-    color: var(--text);
+    min-height: 34px;
   }
   .slider output {
     color: var(--text-soft);
+    font-size: var(--t-sm);
     font-variant-numeric: tabular-nums;
     text-align: right;
-    font-size: 0.8rem;
   }
   input[type='range'] {
     width: 100%;
     accent-color: var(--accent);
     cursor: pointer;
   }
+  /* Ici le dégradé est l'échelle elle-même : la teinte choisie sous le curseur. */
   .slider.hue input {
+    height: 6px;
+    border-radius: 999px;
     background: linear-gradient(
       90deg,
       oklch(0.7 0.18 0),
@@ -941,18 +704,16 @@
       oklch(0.7 0.18 300),
       oklch(0.7 0.18 360)
     );
-    height: 6px;
-    border-radius: 999px;
     appearance: none;
   }
   .slider.hue input::-webkit-slider-thumb {
-    appearance: none;
     width: 16px;
     height: 16px;
-    border-radius: 50%;
     border: 2px solid white;
+    border-radius: 50%;
     background: var(--accent);
-    box-shadow: var(--shadow-sm);
+    box-shadow: 0 0 0 1px var(--accent);
+    appearance: none;
   }
 
   .presets {
@@ -960,39 +721,12 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 0.5rem;
   }
-  .preset {
-    display: grid;
-    gap: 0.1rem;
-    padding: 0.6rem 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card-bg);
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      border-color 0.12s var(--ease),
-      background 0.12s var(--ease);
-  }
-  .preset:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-  .preset strong {
-    font-size: 0.86rem;
-  }
-  .preset small {
-    color: var(--text-soft);
-    font-size: 0.74rem;
-  }
 
   /* Aperçu : reprend exactement les variables appliquées à l'éditeur. */
   .sample {
     padding: 1rem 1.2rem;
-    border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--app-bg);
+    background: var(--panel);
     font-family: var(--editor-font);
     font-size: var(--editor-font-size);
     font-weight: var(--editor-weight);
@@ -1008,20 +742,11 @@
   .sample p {
     margin: var(--editor-para) 0;
   }
-  .sample code {
-    padding: 0.05em 0.35em;
-    border-radius: 5px;
-    background: var(--code-bg);
-    font-family: var(--font-mono);
-    font-size: 0.88em;
-  }
-  .err {
-    color: var(--danger);
-  }
+
   .syntax {
-    margin: 0 0 0.6rem;
     display: grid;
-    gap: 0.5rem;
+    gap: 0.6rem;
+    margin: 0 0 0.8rem;
   }
   .syntax > div {
     display: grid;
@@ -1029,30 +754,39 @@
     gap: 0.8rem;
     align-items: baseline;
   }
-  .syntax dt code {
-    padding: 0.1em 0.45em;
-    border-radius: 5px;
-    background: var(--code-bg);
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-  }
   .syntax dd {
     margin: 0;
     color: var(--text-soft);
-    font-size: 0.84rem;
     line-height: 1.45;
   }
-  .foot {
-    margin: 0.8rem 0 0;
+  .keys {
+    margin: 0;
   }
-  .link {
-    margin-left: 0.4rem;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--accent-text);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
+  .keys > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
+  }
+  .keys dd {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+  }
+  .dot {
+    color: var(--text-faint);
+  }
+
+  @media (max-width: 760px) {
+    nav {
+      width: 9.5rem;
+    }
+    .presets {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .slider {
+      grid-template-columns: 9rem 1fr 3.5rem;
+    }
   }
 </style>

@@ -37,6 +37,8 @@ export const FONTS: FontOption[] = [
   f('fraunces', 'Fraunces', 'serif', 'Fraunces', SERIF_FALLBACK),
   f('playfair', 'Playfair Display', 'serif', 'Playfair Display', SERIF_FALLBACK),
   // Sans empattement : interface et écriture moderne
+  f('atkinson', 'Atkinson Hyperlegible Next', 'sans', 'Atkinson Hyperlegible Next', SANS_FALLBACK),
+  f('bricolage', 'Bricolage Grotesque', 'sans', 'Bricolage Grotesque', SANS_FALLBACK),
   f('inter', 'Inter', 'sans', 'Inter', SANS_FALLBACK),
   f('dm-sans', 'DM Sans', 'sans', 'DM Sans', SANS_FALLBACK),
   f('manrope', 'Manrope', 'sans', 'Manrope', SANS_FALLBACK),

@@ -1,0 +1,96 @@
+# Le design de NoteCore
+
+Ce document s'adresse à qui modifie l'interface. Il dit ce qu'on a décidé, pourquoi, et comment vérifier qu'on ne l'a pas cassé.
+
+## Le principe
+
+NoteCore est un outil de travail sur la connaissance. Il doit convenir à un étudiant comme à un laboratoire, une entreprise ou une institution : l'interface reste neutre, dense et calme, et chaque domaine apporte son vocabulaire par ses modèles de dossiers, pas par l'habillage.
+
+Quatre règles en découlent.
+
+1. **L'encre du logo habille la barre latérale ; le reste est du papier.**
+2. **La couleur est un repère, jamais un décor.** Un petit carré désigne un dossier ; aucune surface n'est colorée.
+3. **L'accent marque l'action principale, la sélection et le focus.** Une seule action pleine par zone.
+4. **Un module ne se montre que s'il sert.** Sans carte de révision, rien ne parle de mémoire.
+
+Un premier essai représentait les dossiers par des couvertures de cahier. Il a été écarté : trop scolaire pour les domaines visés, et il mettait la révision au centre d'une application qui n'est pas faite que pour cela.
+
+## L'accueil
+
+Dans l'ordre : reprendre une note, traiter ce qui attend, ouvrir un dossier. La mémoire vient en dernier. Un futur module ajoute une ligne à « À traiter » ou un bloc en bas de page ; il ne réorganise pas l'accueil.
+
+## Les carrés de mémoire
+
+Chaque carte de révision est un carré, celui du logo, sur la ligne de son dossier.
+
+| Carré | Sens |
+|---|---|
+| Plein | Vous vous en souvenez presque sûrement |
+| De plus en plus petit | La probabilité de s'en souvenir baisse |
+| Contour vide | Carte jamais apprise |
+
+La valeur est la probabilité de rappel calculée par FSRS, le moteur de révision. Elle n'est ni un score ni une récompense : elle baisse toute seule avec le temps et remonte quand on révise.
+
+**Le curseur du temps**, sur l'accueil, évalue la même courbe à une date à venir : « le 27 janvier, 77 % en mémoire si vous ne révisez pas d'ici là ». Il ne modifie rien et ne planifie rien.
+
+Choix de réalisation :
+
+- **La taille, pas la transparence.** Un carré plus petit reste lisible dans les deux thèmes et quelle que soit la vision des couleurs. Un carré pâli, non.
+- **L'échelle commence à 50 %.** En dessous, la carte est à réapprendre ; l'écart utile est au-dessus. La taille n'est donc pas proportionnelle à la probabilité, et la valeur exacte est toujours écrite à côté.
+- **Chaque carte garde sa place**, de la plus ancienne à la plus récente.
+- **Une seule source pour la courbe.** Le moteur Go transmet les paramètres (`review.Memory`) ; un test compare le résultat à celui de FSRS.
+- **Deux tracés SVG par ligne**, quel que soit le nombre de cartes, pour que le curseur reste fluide. Au-delà de la place disponible, un carré représente la moyenne de plusieurs cartes.
+
+On retrouve les carrés dans la barre d'état d'une note, dans l'avancement d'une séance et dans son bilan, où ils passent de leur valeur d'avant à celle d'après.
+
+**Limites.** La probabilité est une estimation du modèle, avec ses réglages par défaut : elle n'est pas ajustée à chaque personne.
+
+## Couleur
+
+Les couleurs sont écrites en `oklch`, dont la clarté suit la perception. Les huit couleurs de dossier ont été calculées pour rester distinctes deux à deux, y compris avec un daltonisme : leurs clartés sont étalées, pas seulement leurs teintes.
+
+| Écart le plus faible entre deux couleurs | Première palette | Palette actuelle |
+|---|---|---|
+| Vision normale | 8,6 | 14,4 |
+| Protanopie | 7,7 | 9,3 |
+| Deutéranopie | 3,5 | 9,6 |
+| Tritanopie | 2,2 | 6,6 |
+
+L'écart est une distance dans l'espace OKLab, multipliée par 100. `frontend/scripts/test-covers.ts` impose un minimum de 6, et un contraste de 4,5:1 pour le texte. Il s'exécute avec `npm test`.
+
+La couleur aide à identifier un dossier ; on ne prétend pas qu'elle aide à apprendre, les études sont partagées ([synthèse favorable au guidage visuel](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5576760/), [essai sans bénéfice de la couleur](https://link.springer.com/article/10.1007/s11423-026-10745-5)). Le nom du dossier accompagne toujours sa couleur.
+
+## Texte
+
+- **Interface : Atkinson Hyperlegible Next**, dessinée par le Braille Institute pour distinguer les lettres qui se ressemblent.
+- **Titres : Bricolage Grotesque.**
+- **Texte des notes : Source Serif 4**, 46 rem de large.
+- Cinq tailles d'interface, de `--t-xs` à `--t-xl`. Pas d'étiquettes en capitales.
+
+## Mouvement
+
+On anime pour expliquer d'où vient ce qui apparaît, et d'autant moins que le geste est fréquent.
+
+| Fréquence du geste | Exemple | Animation |
+|---|---|---|
+| Cent fois par jour, ou au clavier | Palette, réponse à une carte, frappe | Aucune |
+| Quelques fois par jour | Survol, boîte de dialogue, curseur du temps | `--quick` (120 ms) ou `--move` (220 ms) |
+| Rare | Bilan de séance | 700 ms, une seule fois |
+
+- Une seule courbe, `--ease`.
+- On anime `transform` et `opacity`, pas la mise en page.
+- Avec « réduire les animations » dans le système, tout est immédiat.
+
+## Ce qu'on évite
+
+Objets imités (cahiers, étagères), grandes surfaces colorées, dégradés, flou, bandes colorées sur le côté, tuiles pastel, étiquettes en capitales, félicitations automatiques. Une icône seule a toujours une infobulle et un nom accessible.
+
+## Ce qui a nourri ces choix
+
+- [Linear, refonte de l'interface](https://linear.app/now/how-we-redesigned-the-linear-ui) : couleurs perceptuelles, moins de couleur dans le cadre, peu de variables.
+- [Emil Kowalski, Great animations](https://emilkowal.ski/ui/great-animations) : durées courtes, rien sur les gestes au clavier.
+- [Family Values, Benji Taylor](https://benji.org/family-values) : un élément se déplace au lieu de disparaître ; le plaisir se réserve aux moments rares.
+- [Things 3, analyse de MacStories](https://www.macstories.net/reviews/things-3-beauty-and-delight-in-a-task-manager/) : la position porte le sens.
+- [Data Mountain, Microsoft Research](https://www.microsoft.com/en-us/research/wp-content/uploads/1999/01/interact99.pdf) : on retrouve des documents à leur place même après des mois.
+
+Des outils de cartes comme RemNote ou Anki planifient et mesurent déjà la mémoire. Parmi les applications de notes étudiées, aucune ne la montrait dans l'interface des notes elle-même. C'est une observation sur cet échantillon, pas une preuve d'antériorité.

@@ -18,6 +18,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"notecore/backend/internal/storage"
 )
 
 // Bornes de sécurité. Elles s'appliquent AVANT toute écriture : une
@@ -163,6 +165,13 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 		return fmt.Errorf("inspection du schéma sauvegardé : %w", err)
 	}
 	hasParent := parentCols > 0
+	// Couleur des matières (schéma 8).
+	var colorCols int
+	if err := db.QueryRow(
+		`SELECT COUNT(*) FROM pragma_table_info('folders', 'restore_source') WHERE name = 'color'`,
+	).Scan(&colorCols); err != nil {
+		return fmt.Errorf("inspection du schéma sauvegardé : %w", err)
+	}
 	// Corbeille (schéma 5) : une sauvegarde plus ancienne n'a pas la colonne ;
 	// ses notes restaurées sont toutes actives, ce qui est le bon défaut.
 	var deletedCols int
@@ -251,6 +260,13 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 			`UPDATE folders SET parent_id = (SELECT s.parent_id FROM restore_source.folders s WHERE s.id = folders.id)`,
 		)
 	}
+	if colorCols > 0 {
+		statements = append(statements,
+			`UPDATE folders SET color = (SELECT s.color FROM restore_source.folders s WHERE s.id = folders.id)`,
+		)
+	}
+	// Une sauvegarde plus ancienne n'a pas de couleurs : elles sont attribuées.
+	statements = append(statements, storage.ColorRootFolders)
 	if hasCards {
 		statements = append(statements,
 			`INSERT INTO cards(id, note_id, key, kind, front, back, due, stability, difficulty,

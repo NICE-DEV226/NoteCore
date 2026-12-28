@@ -240,7 +240,26 @@ CREATE VIRTUAL TABLE IF NOT EXISTS attachments_fts USING fts5(
 	tokenize='unicode61 remove_diacritics 1'
 );
 `},
+	{version: 8, sql: `
+-- Couleur d'une matière, comme un protège-cahier. Vide = automatique : un
+-- sous-dossier prend celle de son parent.
+ALTER TABLE folders ADD COLUMN color TEXT NOT NULL DEFAULT '';
+` + ColorRootFolders},
 }
+
+// ColorRootFolders donne une couleur aux dossiers racine qui n'en ont pas, par
+// ordre de création : deux matières voisines ne se confondent pas. Sert à la
+// migration et à la restauration d'une sauvegarde plus ancienne.
+const ColorRootFolders = `
+UPDATE folders SET color = CASE (
+	SELECT COUNT(*) FROM folders b
+	 WHERE b.parent_id IS NULL
+	   AND (b.created_at < folders.created_at OR (b.created_at = folders.created_at AND b.id < folders.id))
+) % 8
+	WHEN 0 THEN 'bleu' WHEN 1 THEN 'rouge' WHEN 2 THEN 'vert' WHEN 3 THEN 'jaune'
+	WHEN 4 THEN 'violet' WHEN 5 THEN 'turquoise' WHEN 6 THEN 'orange' ELSE 'rose' END
+WHERE parent_id IS NULL AND color = '';
+`
 
 // SchemaVersion renvoie la version de schéma courante — information
 // du manifeste de backup (ADR-004 : le backup est un contrat versionné).

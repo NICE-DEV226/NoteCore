@@ -9,7 +9,7 @@
     "build:wails": "vite build && rm -rf ../backend/frontenddist && cp -r dist ../backend/frontenddist",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --experimental-strip-types scripts/test-markdown.ts && node --experimental-strip-types scripts/test-folders.ts && node --experimental-strip-types scripts/test-templates.ts && node --experimental-strip-types scripts/test-wiki.ts && node --experimental-strip-types scripts/test-savequeue.ts && node --experimental-strip-types scripts/test-outline.ts"
+    "test": "node --experimental-strip-types scripts/test-markdown.ts && node --experimental-strip-types scripts/test-folders.ts && node --experimental-strip-types scripts/test-templates.ts && node --experimental-strip-types scripts/test-wiki.ts && node --experimental-strip-types scripts/test-savequeue.ts && node --experimental-strip-types scripts/test-outline.ts && node --experimental-strip-types scripts/test-covers.ts && node --experimental-strip-types scripts/test-memory.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.3",
@@ -24,6 +24,8 @@
     "esbuild@0.25.12": true
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.1",
     "@fontsource-variable/caveat": "^5.3.0",
     "@fontsource-variable/crimson-pro": "^5.3.0",
     "@fontsource-variable/dm-sans": "^5.3.0",

@@ -1,14 +1,13 @@
 <script lang="ts">
   /**
-   * Identité : le symbole du logo (vectoriel, il prend la couleur du texte et
-   * suit donc les deux thèmes) suivi du nom en toutes lettres. Le nom est du
+   * Identité : le symbole du logo, à la couleur du texte avec son carré à la
+   * couleur d'accent, suivi du nom en toutes lettres. Le nom est du
    * texte, pas une image : net à toutes les tailles et lisible en sombre.
    */
-  let { size = 30, stacked = false }: { size?: number; stacked?: boolean } = $props();
+  let { size = 30, stacked = false, markOnly = false }: { size?: number; stacked?: boolean; markOnly?: boolean } = $props();
 </script>
 
 <span class="brand" class:stacked style:--size="{size}px">
-  <span class="mark-tile">
     <svg class="mark" viewBox="160 171 211 229" role="img" aria-label="NoteCore">
     <g transform="translate(0,572) scale(0.1,-0.1)" fill="currentColor" stroke="none">
       <path d="M2195 3899 c-55 -33 -200 -116 -322 -186 l-223 -128 0 -716 0 -716
@@ -26,11 +25,10 @@
 c50 -33 107 -73 128 -89 l37 -30 0 -177 c0 -157 -2 -180 -17 -193 -19 -16
 -278 -177 -292 -181 -4 -1 -67 40 -139 92 l-132 94 0 181 0 181 146 90 c80 49
 148 93 150 97 6 10 4 11 119 -65z" />
-      <path d="M2520 2865 l0 -135 130 0 130 0 0 135 0 135 -130 0 -130 0 0 -135z" />
+      <path class="dot" d="M2520 2865 l0 -135 130 0 130 0 0 135 0 135 -130 0 -130 0 0 -135z" />
     </g>
     </svg>
-  </span>
-  <span class="name" aria-hidden="true">Note<span class="core">Core</span></span>
+  {#if !markOnly}<span class="name" aria-hidden="true">Note<span class="core">Core</span></span>{/if}
 </span>
 
 <style>
@@ -44,33 +42,22 @@ c50 -33 107 -73 128 -89 l37 -30 0 -177 c0 -157 -2 -180 -17 -193 -19 -16
     flex-direction: column;
     gap: calc(var(--size) * 0.28);
   }
-  /* Le symbole pose sur une tuile de la couleur de l'accent : il se lit
-     comme une icône d'application et ne dépend plus de la couleur du texte
-     (le trait noir « flottant » était illisible en barre latérale). */
-  .mark-tile {
-    display: grid;
-    place-items: center;
+  .mark {
+    flex-shrink: 0;
     width: var(--size);
     height: var(--size);
-    flex-shrink: 0;
-    background: var(--accent-soft);
-    border: 1px solid var(--border);
-    border-radius: calc(var(--size) * 0.26);
-    color: var(--accent-text);
   }
-  .mark {
-    display: block;
-    width: 68%;
-    height: 68%;
+  .dot {
+    fill: var(--accent-text);
   }
   .name {
-    font-family: var(--font-ui);
-    font-size: calc(var(--size) * 0.64);
-    font-weight: 750;
-    letter-spacing: -0.035em;
+    font-family: var(--font-heading);
+    font-size: calc(var(--size) * 0.66);
+    font-weight: 400;
+    letter-spacing: -0.02em;
     line-height: 1;
   }
   .core {
-    color: var(--accent-text);
+    font-weight: 750;
   }
 </style>

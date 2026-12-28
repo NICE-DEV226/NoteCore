@@ -6,10 +6,12 @@
 
 import { get, writable } from 'svelte/store';
 import { api } from '../api/client';
-import type { MasteryRow, ReviewCard, ReviewRating, ReviewStats } from '../api/types';
+import type { MasteryRow, MemoryMap, ReviewCard, ReviewRating, ReviewStats } from '../api/types';
 
 export const reviewStats = writable<ReviewStats | null>(null);
 export const mastery = writable<MasteryRow[]>([]);
+/** Ce dont on se souvient, carte par carte (utils/memory.ts). */
+export const memory = writable<MemoryMap | null>(null);
 
 /** Séance en plein écran ouverte ? */
 export const reviewOpen = writable(false);
@@ -18,25 +20,22 @@ export const revealed = writable(false);
 export const reviewBusy = writable(false);
 export const reviewError = writable<string | null>(null);
 
-export interface SessionTally {
-  answered: number;
-  again: number;
-  hard: number;
-  good: number;
-  easy: number;
-}
-const EMPTY: SessionTally = { answered: 0, again: 0, hard: 0, good: 0, easy: 0 };
-export const tally = writable<SessionTally>({ ...EMPTY });
-/** Réponses données dans la séance, pour pouvoir annuler la dernière. */
+/** Réponses de la séance, dans l'ordre. */
+export const answers = writable<ReviewRating[]>([]);
+/** Notes dont une carte a été revue, et mémoire au début : le bilan compare les deux. */
+export const reviewedNotes = writable<Set<string>>(new Set());
+export const memoryBefore = writable<MemoryMap | null>(null);
+/** La dernière réponse peut-elle être annulée ? */
 export const undoable = writable(false);
 
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
 export async function refreshReview(): Promise<void> {
   try {
-    const [stats, rows] = await Promise.all([api.reviewStats(), api.reviewMastery()]);
+    const [stats, rows, map] = await Promise.all([api.reviewStats(), api.reviewMastery(), api.reviewMemory()]);
     reviewStats.set(stats);
     mastery.set(rows);
+    memory.set(map);
   } catch (err) {
     console.warn('Statistiques de révision indisponibles :', err);
   }
@@ -62,7 +61,9 @@ async function loadNext(): Promise<void> {
 }
 
 export async function startReview(): Promise<void> {
-  tally.set({ ...EMPTY });
+  answers.set([]);
+  reviewedNotes.set(new Set());
+  memoryBefore.set(get(memory));
   undoable.set(false);
   reviewOpen.set(true);
   reviewBusy.set(true);
@@ -80,13 +81,8 @@ export async function answerCard(rating: ReviewRating): Promise<void> {
   reviewBusy.set(true);
   try {
     await api.reviewAnswer(card.id, rating);
-    tally.update((t) => ({
-      answered: t.answered + 1,
-      again: t.again + (rating === 1 ? 1 : 0),
-      hard: t.hard + (rating === 2 ? 1 : 0),
-      good: t.good + (rating === 3 ? 1 : 0),
-      easy: t.easy + (rating === 4 ? 1 : 0)
-    }));
+    answers.update((list) => [...list, rating]);
+    reviewedNotes.update((set) => new Set(set).add(card.noteId));
     undoable.set(true);
     await loadNext();
     void refreshReview();
@@ -105,7 +101,7 @@ export async function undoAnswer(): Promise<void> {
     if (card) {
       currentCard.set(card);
       revealed.set(false);
-      tally.update((t) => ({ ...t, answered: Math.max(0, t.answered - 1) }));
+      answers.update((list) => list.slice(0, -1));
     }
     undoable.set(false);
     void refreshReview();

@@ -48,9 +48,9 @@ export interface DisplayPrefs {
 }
 
 export const DEFAULTS: DisplayPrefs = {
-  uiFont: 'inter',
+  uiFont: 'atkinson',
   editorFont: 'source-serif',
-  headingFont: 'ui',
+  headingFont: 'bricolage',
   codeFont: 'jetbrains-mono',
   fontSize: 17,
   lineHeight: 1.75,
@@ -129,6 +129,8 @@ export const ACCENT_SWATCHES: Array<{ label: string; hue: number }> = [
 
 /** Clé unique de la table `settings` : un objet JSON (≤ 512 octets). */
 export const DISPLAY_SETTING_KEY = 'display.prefs';
+/** Version des réglages d'origine (voir withNewDefaults). */
+const PREFS_VERSION = 2;
 /** Anciennes clés (v0.1.x), relues une fois pour ne rien perdre. */
 const LEGACY = { font: 'editor.font', size: 'editor.size', width: 'editor.width' };
 
@@ -168,8 +170,8 @@ export function sanitize(raw: unknown, base: DisplayPrefs = DEFAULTS): DisplayPr
 
 const RADII: Record<RadiusChoice, [string, string, string]> = {
   sharp: ['3px', '5px', '8px'],
-  soft: ['7px', '11px', '18px'],
-  round: ['10px', '16px', '26px']
+  soft: ['6px', '8px', '12px'],
+  round: ['9px', '14px', '20px']
 };
 
 function apply(p: DisplayPrefs): void {
@@ -199,7 +201,7 @@ function apply(p: DisplayPrefs): void {
 
   const compact = p.density === 'compact';
   set('--nav-h', compact ? '28px' : '32px');
-  set('--item-pad', compact ? '0.4rem' : '0.65rem');
+  set('--item-pad', compact ? '0.35rem' : '0.6rem');
 }
 
 display.subscribe(apply);
@@ -211,7 +213,7 @@ function persist(): void {
   if (persistTimer !== null) clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     persistTimer = null;
-    void api.setSetting(DISPLAY_SETTING_KEY, JSON.stringify(get(display))).catch((err) => {
+    void api.setSetting(DISPLAY_SETTING_KEY, JSON.stringify({ v: PREFS_VERSION, ...get(display) })).catch((err) => {
       console.warn("Enregistrement de la préférence d'affichage impossible :", err);
     });
   }, 250);
@@ -247,6 +249,17 @@ function fromLegacy(settings: Record<string, string>): Partial<DisplayPrefs> {
   return out;
 }
 
+/**
+ * Les réglages sont enregistrés en bloc : changer la taille du texte figeait
+ * aussi les polices d'origine de l'époque. Un réglage sans version qui les
+ * porte encore n'est donc pas un choix, et suit les polices d'origine actuelles.
+ */
+export function withNewDefaults(stored: unknown): unknown {
+  const o = stored as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || o.v === PREFS_VERSION || o.uiFont !== 'inter' || o.headingFont !== 'ui') return stored;
+  return { ...o, uiFont: DEFAULTS.uiFont, headingFont: DEFAULTS.headingFont };
+}
+
 /** Applique les valeurs relues de la table `settings` (défauts sinon). */
 export function applyStoredDisplay(settings: Record<string, string>): void {
   let stored: unknown = null;
@@ -258,7 +271,7 @@ export function applyStoredDisplay(settings: Record<string, string>): void {
       stored = null; // valeur corrompue : réglages par défaut
     }
   }
-  display.set(sanitize(stored ?? fromLegacy(settings)));
+  display.set(sanitize(stored ? withNewDefaults(stored) : fromLegacy(settings)));
 }
 
 /** Hydrate les préférences d'affichage depuis la base au démarrage. */

@@ -62,6 +62,8 @@ export interface Folder {
   /** Dossier parent (null = racine). Dossiers imbriqués, ADR-009. */
   parentId?: string | null;
   name: string;
+  /** Couleur du dossier (utils/covers.ts) ; absente ou vide = celle du parent. */
+  color?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -166,6 +168,24 @@ export interface MasteryRow {
   due: number;
   /** Probabilité moyenne de se souvenir, de 0 à 1. */
   retention: number;
+}
+
+/** État de mémoire d'une carte, sans son texte. */
+export interface MemoryCard {
+  noteId: string;
+  /** Vide : note sans dossier. */
+  folderId: string;
+  /** Stabilité FSRS en jours ; 0 si la carte n'a jamais été apprise. */
+  stability: number;
+  /** Dernière réponse (RFC 3339) ; vide si la carte n'a jamais été apprise. */
+  seen: string;
+}
+
+/** Cartes et courbe d'oubli : R = (1 + factor × jours / stability) ^ decay. */
+export interface MemoryMap {
+  decay: number;
+  factor: number;
+  cards: MemoryCard[];
 }
 
 export interface NoteCards {
@@ -284,7 +304,7 @@ export interface InboxItem {
   suggestions: FolderSuggestion[];
 }
 
-// --- modèles de matière (ADR-009) -------------------------------------------
+// --- modèles de dossiers (ADR-009) ------------------------------------------
 
 /** Un dossier à créer, avec ses sous-dossiers. */
 export interface FolderSpec {

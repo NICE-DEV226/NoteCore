@@ -19,8 +19,9 @@ Ce qui est établi et ce qui ne l'est pas : l'efficacité du rappel espacé est 
 
 - **Cartes écrites dans les notes** (trou, question/réponse) — ADR-007.
 - **Séance de révision** au clavier, planifiée par FSRS.
-- **Tableau de bord** : cartes à voir, série de jours, activité sur 14 jours, maîtrise par dossier et par étiquette.
-- **Personnalisation du texte et de l'interface** : 22 polices embarquées, taille, interligne, graisse, largeur, accent, densité, préréglages.
+- **Tableau de bord** : cartes à voir, série de jours, activité sur 14 jours, matières et étiquettes à renforcer.
+- **Carrés de mémoire et curseur du temps** : ce dont on se souvient, carte par carte, aujourd'hui ou à une date à venir — voir `docs/design.md`.
+- **Personnalisation du texte et de l'interface** : 27 polices embarquées, taille, interligne, graisse, largeur, accent, densité, préréglages.
 - **Refonte de l'interface** : accueil, palette de commandes, modes Éditer / Scinder / Aperçu, concentration.
 
 ### 2.2 Exclus (inchangé)

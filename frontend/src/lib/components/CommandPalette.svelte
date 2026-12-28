@@ -11,8 +11,9 @@
   import { focusMode, paletteOpen, settingsOpen } from '../stores/ui';
   import { theme, setThemePref } from '../stores/appTheme';
   import {
+    covers,
     createNote,
-    currentView,
+    openView,
     exportAllNotes,
     folders,
     goHome,
@@ -26,11 +27,15 @@
   import { importOpen, shareDialog, templateDialog } from '../stores/ui';
   import { goFiles } from '../stores/workspace';
 
+  const GROUPS = { note: 'Notes', folder: 'Dossiers', action: 'Actions' } as const;
+
   type Item = {
     id: string;
-    kind: 'note' | 'action' | 'folder';
+    kind: keyof typeof GROUPS;
     icon: string;
     label: string;
+    /** Dossier de la note ou dossier lui-même : donne le carré de couleur. */
+    folderId?: string | null;
     hint?: string;
     hit?: SearchHit;
     run: () => void;
@@ -41,7 +46,6 @@
   let active = $state(0);
   let inputEl = $state<HTMLInputElement | null>(null);
   let listEl = $state<HTMLUListElement | null>(null);
-  let dialogEl = $state<HTMLDivElement | null>(null);
   let seq = 0;
 
   function close(): void {
@@ -73,7 +77,7 @@
       run: () => setThemePref($theme.theme === 'dark' ? 'light' : 'dark')
     },
     { id: 'settings', kind: 'action', icon: 'settings', label: 'Ouvrir les paramètres', hint: 'Ctrl ,', run: () => settingsOpen.set(true) },
-    { id: 'template', kind: 'action', icon: 'layout', label: 'Nouvelle matière à partir d\'un modèle…', run: () => templateDialog.set({ parentId: null }) },
+    { id: 'template', kind: 'action', icon: 'layout', label: 'Nouveau dossier à partir d\'un modèle…', run: () => templateDialog.set({ parentId: null }) },
     { id: 'files', kind: 'action', icon: 'paperclip', label: 'Parcourir les fichiers joints', run: () => void goFiles() },
     { id: 'share', kind: 'action', icon: 'share', label: 'Partager des notes sans connexion…', run: () => shareDialog.set({ scope: $selectedNote ? 'note' : 'all', id: $selectedNote?.id ?? '' }) },
     { id: 'import', kind: 'action', icon: 'upload', label: 'Importer des notes…', run: () => importOpen.set(true) },
@@ -91,7 +95,7 @@
     if (!q) {
       const recent = [...$notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);
       for (const n of recent) {
-        out.push({ id: `n-${n.id}`, kind: 'note', icon: 'notes', label: n.title || 'Sans titre', run: () => void selectNote(n.id) });
+        out.push({ id: `n-${n.id}`, kind: 'note', icon: 'notes', label: n.title || 'Sans titre', folderId: n.folderId, run: () => void selectNote(n.id) });
       }
       return [...out, ...actions];
     }
@@ -105,6 +109,7 @@
         kind: 'note',
         icon: 'notes',
         label: n.title || 'Sans titre',
+        folderId: n.folderId,
         hit: h,
         run: () => void selectNote(h.noteId)
       });
@@ -115,11 +120,9 @@
           id: `f-${f.id}`,
           kind: 'folder',
           icon: 'folder',
-          label: `Dossier : ${f.name}`,
-          run: () => {
-            currentView.set({ kind: 'folder', folderId: f.id });
-            void goHome();
-          }
+          label: f.name,
+          folderId: f.id,
+          run: () => openView({ kind: 'folder', folderId: f.id })
         });
       }
     }
@@ -183,14 +186,8 @@
   });
 </script>
 
-<div
-  class="overlay"
-  role="presentation"
-  onclick={(e) => {
-    if (e.target === e.currentTarget) close();
-  }}
->
-  <div class="palette" bind:this={dialogEl} role="dialog" aria-modal="true" aria-label="Palette de commandes">
+<div class="overlay top" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Rechercher ou agir">
     <div class="field">
       <Icon name="search" size={17} />
       <input
@@ -211,6 +208,9 @@
 
     <ul id="palette-list" role="listbox" bind:this={listEl}>
       {#each items as item, i (item.id)}
+        {#if items[i - 1]?.kind !== item.kind}
+          <li class="group" role="presentation">{GROUPS[item.kind]}</li>
+        {/if}
         <!-- Combobox : le clavier est géré par le champ (flèches, Entrée),
              les options ne reçoivent jamais le focus. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -222,7 +222,11 @@
           onmousemove={() => (active = i)}
           onclick={() => pick(item.run)}
         >
-          <span class="ic"><Icon name={item.icon} size={16} /></span>
+          {#if item.kind === 'action'}
+            <Icon name={item.icon} size={16} />
+          {:else}
+            <span class="ic"><i class="square" data-cover={item.folderId ? $covers.get(item.folderId) : undefined}></i></span>
+          {/if}
           <span class="body">
             <span class="label">{item.label}</span>
             {#if item.hit}
@@ -233,55 +237,36 @@
             {/if}
           </span>
           {#if item.hint}<kbd>{item.hint}</kbd>{/if}
-          {#if i === active}<Icon name="corner-down-left" size={14} />{/if}
         </li>
       {:else}
         <li class="none" role="presentation">Aucun résultat pour « {query.trim()} ».</li>
       {/each}
     </ul>
-
-    <footer>
-      <span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span>
-      <span><kbd>↵</kbd> ouvrir</span>
-    </footer>
   </div>
 </div>
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 150;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
+  /* Ouverte au clavier, des dizaines de fois par jour : aucune animation. */
+  .overlay.top,
+  .dialog {
+    animation: none;
+  }
+  .overlay.top {
+    align-items: start;
     padding-top: 12vh;
-    background: var(--scrim);
-    backdrop-filter: blur(3px);
   }
-  .palette {
-    display: flex;
-    flex-direction: column;
-    width: min(38rem, calc(100% - 2rem));
-    max-height: min(68vh, 34rem);
-    background: var(--surface-elevated);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
+  .dialog {
+    --dialog-w: 38rem;
+    max-height: min(70vh, 36rem);
     overflow: hidden;
-    animation: drop 0.14s var(--ease);
-  }
-  @keyframes drop {
-    from {
-      opacity: 0;
-      transform: translateY(-8px) scale(0.985);
-    }
   }
   .field {
     display: flex;
     align-items: center;
-    gap: 0.7rem;
-    padding: 0.85rem 1rem;
+    gap: 0.8rem;
+    height: 52px;
+    flex-shrink: 0;
+    padding: 0 1rem;
     border-bottom: 1px solid var(--border);
     color: var(--text-faint);
   }
@@ -293,16 +278,9 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 1rem;
+    font-size: var(--t-lg);
   }
-  kbd {
-    padding: 0.05rem 0.4rem;
-    border: 1px solid var(--border);
-    border-bottom-width: 2px;
-    border-radius: 5px;
-    background: var(--chip-bg);
-    font-family: var(--font-ui);
-    font-size: 0.68rem;
+  input::placeholder {
     color: var(--text-faint);
   }
   ul {
@@ -314,51 +292,51 @@
   li {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.55rem 0.65rem;
-    border-radius: var(--radius);
+    gap: 0.8rem;
+    min-height: 36px;
+    padding: 0.3rem 0.6rem;
+    border-radius: var(--radius-sm);
     color: var(--text);
     cursor: pointer;
   }
-  li.active {
-    background: var(--accent-soft);
+  li > :global(svg) {
+    flex-shrink: 0;
+    color: var(--text-soft);
   }
-  li.active .ic,
-  li.active > :global(svg) {
-    color: var(--accent-text);
+  li.active {
+    background: var(--hover);
+  }
+  li.group {
+    min-height: 0;
+    padding: 0.7rem 0.6rem 0.3rem;
+    color: var(--text-faint);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    cursor: default;
+  }
+  li.group:first-child {
+    padding-top: 0.3rem;
   }
   .ic {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    background: var(--chip-bg);
-    color: var(--text-soft);
+    width: 16px;
     flex-shrink: 0;
-  }
-  li.active .ic {
-    background: var(--surface);
   }
   .body {
     flex: 1;
     min-width: 0;
     display: grid;
-    gap: 1px;
   }
-  .label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.92rem;
-    font-weight: 550;
-  }
+  .label,
   .sub {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .sub {
     color: var(--text-soft);
-    font-size: 0.8rem;
+    font-size: var(--t-sm);
   }
   .sub :global(mark) {
     background: var(--mark-bg);
@@ -368,21 +346,8 @@
   }
   .none {
     justify-content: center;
-    color: var(--text-faint);
+    color: var(--text-soft);
     cursor: default;
     padding: 1.4rem;
-  }
-  footer {
-    display: flex;
-    gap: 1rem;
-    padding: 0.5rem 1rem;
-    border-top: 1px solid var(--border);
-    color: var(--text-faint);
-    font-size: 0.74rem;
-  }
-  footer span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
   }
 </style>

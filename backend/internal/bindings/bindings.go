@@ -335,6 +335,11 @@ func (n *NoteCore) RenameFolder(id, name string) error {
 	return n.svc.RenameFolder(n.callContext(), id, name)
 }
 
+// SetFolderColor change la couleur d'une matière ("" = celle du parent).
+func (n *NoteCore) SetFolderColor(id, color string) error {
+	return n.svc.SetFolderColor(n.callContext(), id, color)
+}
+
 // DeleteFolder renvoie les notes déplacées à la racine — l'interface
 // les affiche sans perte silencieuse (cahier des charges §3.2).
 func (n *NoteCore) DeleteFolder(id string) ([]notes.Note, error) {

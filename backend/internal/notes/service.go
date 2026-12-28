@@ -40,10 +40,12 @@ type Note struct {
 type Folder struct {
 	ID string `json:"id"`
 	// ParentID : dossier contenant celui-ci (nil = racine), ADR-009.
-	ParentID  *string `json:"parentId,omitempty"`
-	Name      string  `json:"name"`
-	CreatedAt string  `json:"createdAt"`
-	UpdatedAt string  `json:"updatedAt"`
+	ParentID *string `json:"parentId,omitempty"`
+	Name     string  `json:"name"`
+	// Color : une des FolderColors, ou "" (celle du parent).
+	Color     string `json:"color"`
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 // Patch décrit les champs modifiables d'une note.

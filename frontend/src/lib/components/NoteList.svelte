@@ -2,16 +2,17 @@
   /**
    * Zone B — Liste des notes (cahier des charges §4.2)
    * Recherche (titre, contenu, étiquettes — §3.3), filtres, état vide,
-   * extraits et dates de modification (§4.2).
+   * extraits et dates de modification (§4.2). Dans un dossier, l'en-tête
+   * porte son repère de couleur.
    */
   import Icon from './Icon.svelte';
   import EmptyState from './EmptyState.svelte';
+  import { tick } from 'svelte';
   import { derived, get } from 'svelte/store';
   import { dragging, folderPicker, listCollapsed } from '../stores/ui';
   import { folderPath, pathLabel } from '../utils/folders';
   import type { Note } from '../api/types';
   import { excerpt, formatRelative, snippetParts } from '../utils/format';
-  import { tagTint } from '../utils/tags';
   import { SEARCH_INPUT_ID } from '../constants';
   import {
     acceptAllConfident,
@@ -20,8 +21,10 @@
     inboxSuggestions,
     moveNotesTo,
     selectedIds,
+    covers,
     createNote,
     currentView,
+    openView,
     favoritesCount,
     filteredNotes,
     folders,
@@ -44,7 +47,7 @@
   ] as const;
 
   function setFilter(kind: (typeof NOTE_FILTERS)[number]['kind']): void {
-    currentView.set({ kind });
+    openView({ kind });
   }
 
   /** Titre lisible de la vue active (en-tête de section de la liste). */
@@ -57,7 +60,7 @@
       case 'recent':
         return 'Récentes';
       case 'folder':
-        return pathLabel(folderPath($folders, $view.folderId)) || 'Dossier';
+        return $folders.find((f) => f.id === $view.folderId)?.name ?? 'Dossier';
       case 'inbox':
         return 'À classer';
       case 'tag':
@@ -219,101 +222,89 @@
     return groups;
   }
 
+  /** Dossier ouvert : sa couverture remplace l'en-tête, ses parents le situent. */
+  const folderId = $derived($currentView.kind === 'folder' ? $currentView.folderId : null);
+  const parents = $derived(folderId ? pathLabel(folderPath($folders, folderId).slice(0, -1)) : '');
+  const folderNames = $derived(new Map($folders.map((f) => [f.id, f.name])));
+
+  let searchShown = $state(false);
+  const searching = $derived(searchShown || $searchQuery !== '');
+
+  async function toggleSearch(): Promise<void> {
+    if (searching) {
+      searchShown = false;
+      searchQuery.set('');
+      return;
+    }
+    searchShown = true;
+    await tick();
+    document.getElementById(SEARCH_INPUT_ID)?.focus();
+  }
+
   const groups = $derived(
     groupNotes($filteredNotes, $searchQuery.trim().length > 0 || $currentView.kind === 'recent')
   );
 </script>
 
-<section class="note-list">
-  {#if $listCollapsed}
-    <!-- Rail : accès rapide à la création et à la recherche ; le chevron
-         ou la liste des notes (clic sur une note) réaffiche le panneau. -->
-    <div class="rail">
-      <button
-        class="rail-btn"
-        title="Déplier la liste — icône liste dans l'éditeur"
-        aria-label="Déplier la liste des notes"
-        onclick={() => listCollapsed.set(false)}
-      >
-        <Icon name="chevron-right" size={16} />
+<section class="note-list" aria-label="Liste des notes">
+  <header>
+    {#if parents}<p class="parents">{parents}</p>{/if}
+    <div class="head-row">
+      <h2>{#if folderId}<i class="square" data-cover={$covers.get(folderId)}></i>{/if}<span>{$viewTitle}</span></h2>
+      <button class="icon-btn" aria-pressed={searching} title="Filtrer cette liste" aria-label="Filtrer cette liste" onclick={() => void toggleSearch()}>
+        <Icon name="search" />
       </button>
-      <button class="rail-btn" title="Nouvelle note — Ctrl+N" aria-label="Nouvelle note" onclick={createNoteHere}>
-        <Icon name="plus" size={16} stroke={2.2} />
-      </button>
-      <button
-        class="rail-btn"
-        title="Rechercher dans la liste"
-        aria-label="Rechercher dans la liste"
-        onclick={() => {
-          listCollapsed.set(false);
-          setTimeout(() => document.getElementById(SEARCH_INPUT_ID)?.focus(), 50);
-        }}
-      >
-        <Icon name="search" size={16} />
+      {#if folderId}
+        <button class="icon-btn" title="Nouvelle note dans ce dossier" aria-label="Nouvelle note dans ce dossier" onclick={createNoteHere}>
+          <Icon name="plus" size={17} stroke={2} />
+        </button>
+      {/if}
+      <button class="icon-btn" title="Masquer la liste" aria-label="Masquer la liste des notes" onclick={() => listCollapsed.set(true)}>
+        <Icon name="chevron-left" />
       </button>
     </div>
-  {:else}
-  <header class="list-head">
-    <h2>{$viewTitle}</h2>
-    <span class="list-count">{$filteredNotes.length}</span>
-    <button class="add" title="Nouvelle note — Ctrl+N" aria-label="Nouvelle note" onclick={createNoteHere}>
-      <Icon name="plus" size={15} stroke={2.2} />
-    </button>
-    <button
-      class="collapse"
-      title="Replier la liste des notes"
-      aria-label="Replier la liste des notes"
-      onclick={() => listCollapsed.set(true)}
-    >
-      <Icon name="chevron-left" size={15} />
-    </button>
+    <p class="list-count">{$filteredNotes.length} note{$filteredNotes.length > 1 ? 's' : ''}</p>
   </header>
 
-  <div class="filters" role="group" aria-label="Filtrer les notes">
-    {#each NOTE_FILTERS as f (f.kind)}
-      <button
-        aria-pressed={$currentView.kind === f.kind}
-        class="filter"
-        class:active={$currentView.kind === f.kind}
-        onclick={() => setFilter(f.kind)}
-      >
-        {f.label}
-        {#if f.kind === 'favorites' && $favoritesCount > 0}
-          <span class="filter-count">{$favoritesCount}</span>
-        {:else if f.kind === 'inbox' && $inboxCount > 0}
-          <span class="filter-count todo">{$inboxCount}</span>
-        {/if}
-      </button>
-    {/each}
-  </div>
-
-  <div class="search">
-    <Icon name="search" size={14} />
-    <input
-      id={SEARCH_INPUT_ID}
-      type="search"
-      placeholder="Filtrer cette liste…"
-      bind:value={$searchQuery}
-      aria-label="Rechercher dans cette liste"
-    />
-    {#if $searchQuery}
-      <button class="clear" title="Effacer la recherche" aria-label="Effacer la recherche" onclick={() => searchQuery.set('')}>
+  {#if searching}
+    <div class="search">
+      <Icon name="search" size={14} />
+      <input
+        id={SEARCH_INPUT_ID}
+        type="search"
+        placeholder="Titre, contenu ou étiquette"
+        bind:value={$searchQuery}
+        aria-label="Rechercher dans cette liste"
+        onkeydown={(e) => e.key === 'Escape' && void toggleSearch()}
+      />
+      <button class="icon-btn sm" title="Fermer la recherche" aria-label="Fermer la recherche" onclick={() => void toggleSearch()}>
         <Icon name="x" size={13} />
       </button>
-    {/if}
-  </div>
+    </div>
+  {/if}
+
+  {#if !folderId && $currentView.kind !== 'tag'}
+    <div class="filters" role="group" aria-label="Filtrer les notes">
+      {#each NOTE_FILTERS as f (f.kind)}
+        <button aria-pressed={$currentView.kind === f.kind} onclick={() => setFilter(f.kind)}>
+          {f.label}
+          {#if f.kind === 'favorites' && $favoritesCount > 0}<span>{$favoritesCount}</span>{/if}
+          {#if f.kind === 'inbox' && $inboxCount > 0}<span>{$inboxCount}</span>{/if}
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   {#if $selectedIds.size > 0}
     <div class="selbar" role="status">
       <strong>{$selectedIds.size}</strong> sélectionnée{$selectedIds.size > 1 ? 's' : ''}
       <span class="grow"></span>
-      <button onclick={moveSelectionTo}><Icon name="move" size={13} /> Ranger dans…</button>
-      <button class="plain" onclick={clearSelection}>Annuler</button>
+      <button class="btn sm primary" onclick={moveSelectionTo}>Ranger dans…</button>
+      <button class="btn sm ghost" onclick={clearSelection}>Annuler</button>
     </div>
   {:else if $currentView.kind === 'inbox' && $filteredNotes.length > 0}
     <div class="tidy">
       <p>
-        <Icon name="sparkles" size={14} />
         {#if confidentCount > 0}
           <strong>{confidentCount}</strong> note{confidentCount > 1 ? 's' : ''} {confidentCount > 1 ? 'ont' : 'a'} un dossier évident.
         {:else}
@@ -321,12 +312,10 @@
         {/if}
       </p>
       {#if confidentCount > 0}
-        <button disabled={tidying} onclick={() => void tidyAll()}>Ranger les {confidentCount} sûre{confidentCount > 1 ? 's' : ''}</button>
+        <button class="btn sm primary" disabled={tidying} onclick={() => void tidyAll()}>Ranger les {confidentCount} sûre{confidentCount > 1 ? 's' : ''}</button>
       {/if}
       {#if tidyMessage}<small>{tidyMessage}</small>{/if}
     </div>
-  {:else if $filteredNotes.length > 1 && $currentView.kind !== 'recent'}
-    <p class="tip">Astuce : Ctrl+clic pour choisir plusieurs notes, puis glissez-les dans un dossier.</p>
   {/if}
 
   <div class="list-inner">
@@ -340,7 +329,7 @@
       <EmptyState
         icon="notes"
         title="Aucune note créée"
-        message="Créez votre première note pour commencer à organiser vos cours et vos projets."
+        message="Créez votre première note pour commencer. Vous la rangerez quand vous voudrez."
         actionLabel="Créer une note"
         onaction={createNoteHere}
       />
@@ -396,21 +385,18 @@
                     <span class="excerpt">{excerpt(note.content, 140) || 'Note vide'}</span>
                   {/if}
                   <span class="meta">
-                    <span class="when">{formatRelative(note.updatedAt)}</span>
-                    {#if (note.tags ?? []).length > 0}
-                      <span class="item-tags">
-                        {#each (note.tags ?? []).slice(0, 2) as tag (tag)}
-                          <span class="mini-tag tint-{tagTint(tag)}">{tag}</span>
-                        {/each}
-                        {#if (note.tags ?? []).length > 2}
-                          <span class="mini-more">+{(note.tags ?? []).length - 2}</span>
-                        {/if}
+                    {#if note.folderId !== folderId}
+                      <span class="where">
+                        <span class="square" data-cover={note.folderId ? $covers.get(note.folderId) : undefined}></span>
+                        <span class="where-name">{(note.folderId && folderNames.get(note.folderId)) || 'À classer'}</span>
                       </span>
                     {/if}
+                    <span class="when">{formatRelative(note.updatedAt)}</span>
+                    {#each (note.tags ?? []).slice(0, 2) as tag (tag)}<span class="tag-text">{tag}</span>{/each}
                   </span>
                 </button>
                 <button
-                  class="pin"
+                  class="icon-btn sm pin"
                   class:pinned={note.isPinned}
                   aria-pressed={note.isPinned}
                   title={note.isPinned ? 'Retirer des favoris' : 'Ajouter aux favoris'}
@@ -423,11 +409,11 @@
                   <div class="suggest" class:none={!top}>
                     {#if top}
                       <span class="why" title={[top.tags.length ? `Étiquettes en commun : ${top.tags.join(', ')}` : '', top.terms.length ? `Mots en commun : ${top.terms.join(', ')}` : ''].filter(Boolean).join(' — ') || 'Vocabulaire proche des notes de ce dossier'}>
-                        <Icon name="sparkles" size={12} />
+                        <span class="square" data-cover={$covers.get(top.folderId)}></span>
                         <span class="path">{pathLabel(top.path)}</span>
                         <em class={top.confidence}>{confidenceLabel[top.confidence]}</em>
                       </span>
-                      <button class="accept" onclick={() => void acceptSuggestion(note.id, top.folderId)}>Ranger</button>
+                      <button class="btn sm" onclick={() => void acceptSuggestion(note.id, top.folderId)}>Ranger</button>
                     {:else}
                       <span class="why muted">Pas de proposition : trop peu de texte ou aucun dossier proche.</span>
                     {/if}
@@ -440,7 +426,6 @@
       {/each}
     {/if}
   </div>
-  {/if}
 </section>
 
 <style>
@@ -450,110 +435,90 @@
     min-width: 0;
     min-height: 0;
     border-right: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--panel);
   }
 
-  .list-head {
+  header {
+    padding: 0.75rem 0.6rem 0.6rem 1rem;
+  }
+  .head-row {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 1rem 0.9rem 0.5rem 1.1rem;
+    gap: 1px;
   }
-  .list-head h2 {
-    margin: 0;
+  h2 {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
     min-width: 0;
+    margin: 0;
+    white-space: nowrap;
+    font-family: var(--font-heading);
+    font-size: var(--t-lg);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  h2 span {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    color: var(--text);
   }
+  .parents,
   .list-count {
-    flex: 1;
+    margin: 0;
     color: var(--text-faint);
-    font-size: 0.8rem;
+    font-size: var(--t-sm);
     font-variant-numeric: tabular-nums;
-  }
-  .add {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    cursor: pointer;
-    transition: background 0.12s var(--ease);
-  }
-  .add:hover {
-    background: var(--accent);
-    color: var(--on-accent);
   }
 
   .filters {
     display: flex;
-    gap: 2px;
-    padding: 0 0.5rem 0.45rem;
+    gap: 0.1rem;
+    padding: 0 0.5rem;
     border-bottom: 1px solid var(--border);
   }
-  .filter {
+  .filters button {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    flex: 1;
-    height: 26px;
+    height: 32px;
+    margin-bottom: -1px;
     padding: 0 0.5rem;
     border: none;
-    border-radius: var(--radius-sm);
+    border-bottom: 2px solid transparent;
     background: transparent;
-    color: var(--text-faint);
+    color: var(--text-soft);
     font: inherit;
-    font-size: 0.76rem;
+    font-size: var(--t-sm);
     white-space: nowrap;
     cursor: pointer;
-    transition: background 0.12s var(--ease), color 0.12s var(--ease);
   }
-  .filter:hover {
-    background: var(--hover);
-    color: var(--text-soft);
+  .filters button:hover {
+    color: var(--text);
   }
-  .filter.active {
-    background: var(--accent-soft);
-    color: var(--accent-text);
+  .filters button[aria-pressed='true'] {
+    border-bottom-color: var(--accent);
+    color: var(--text);
     font-weight: 600;
   }
-  .filter-count {
-    font-size: 0.68rem;
-    font-weight: 600;
+  .filters span {
     color: var(--text-faint);
-  }
-  .filter-count.todo {
-    color: var(--accent-text);
-  }
-  .filter.active .filter-count {
-    color: var(--accent-text);
+    font-size: var(--t-xs);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
   }
 
   .search {
-    position: relative;
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    margin: 0 0.8rem 0.4rem;
-    padding: 0 0.6rem;
-    height: 32px;
+    height: 34px;
+    margin: 0.6rem 0.6rem 0.4rem;
+    padding: 0 0.3rem 0 0.6rem;
+    border: 1px solid var(--accent);
     border-radius: var(--radius);
-    background: var(--input-bg);
-    color: var(--text-faint);
-    border: 1px solid transparent;
-    transition: border-color 0.12s var(--ease);
-  }
-  .search:focus-within {
-    border-color: var(--accent);
     background: var(--surface);
+    color: var(--text-faint);
   }
   .search input {
     flex: 1;
@@ -563,77 +528,54 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 0.85rem;
+  }
+  .search input::placeholder {
+    color: var(--text-faint);
   }
   .search input::-webkit-search-cancel-button {
     display: none;
-  }
-  .clear {
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border: none;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--text-faint);
-    cursor: pointer;
-  }
-  .clear:hover {
-    background: var(--hover);
-    color: var(--text);
   }
 
   .list-inner {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 0.5rem 1rem;
+    padding: 0.25rem 0.5rem 1rem;
   }
-
   .group-label {
-    margin: 0.9rem 0.6rem 0.25rem;
+    margin: 1rem 0.5rem 0.3rem;
     color: var(--text-faint);
-    font-size: 0.68rem;
-    font-weight: 650;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--t-xs);
+    font-weight: 600;
   }
   ul {
+    display: grid;
+    gap: 1px;
     margin: 0;
     padding: 0;
     list-style: none;
-    display: grid;
-    gap: 1px;
   }
 
   .item-row {
     position: relative;
     border-radius: var(--radius);
-    transition: background 0.1s var(--ease);
   }
   .item-row:hover {
     background: var(--hover);
   }
   .item-row.active {
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border), var(--shadow-sm);
+  }
+  .item-row.picked {
     background: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent);
   }
-  .item-row.active::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0.7rem;
-    bottom: 0.7rem;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--accent);
-  }
-
   .item {
     display: grid;
-    gap: 0.2rem;
+    gap: 0.15rem;
     width: 100%;
-    padding: var(--item-pad) 2.2rem var(--item-pad) 0.85rem;
+    padding: var(--item-pad) 0.6rem;
     border: none;
     border-radius: var(--radius);
     background: transparent;
@@ -643,12 +585,11 @@
     cursor: pointer;
   }
   .title {
+    padding-right: 1.4rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--text);
+    font-weight: 650;
   }
   .excerpt {
     display: -webkit-box;
@@ -657,132 +598,86 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     color: var(--text-soft);
-    font-size: 0.8rem;
+    font-size: var(--t-sm);
     line-height: 1.4;
   }
   .excerpt :global(mark) {
+    border-radius: 2px;
     background: var(--mark-bg);
     color: inherit;
-    border-radius: 3px;
-    padding: 0 0.1em;
   }
   .pj-badge {
-    display: inline-block;
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--accent-text);
-    background: var(--accent-soft);
-    border-radius: 4px;
-    padding: 0.05rem 0.3rem;
-    margin-right: 0.35rem;
-    vertical-align: 1px;
+    margin-right: 0.3rem;
+    padding: 0 0.3rem;
+    border-radius: 3px;
+    background: var(--chip-bg);
+    font-size: var(--t-xs);
+    font-weight: 600;
   }
   .meta {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.1rem;
-    color: var(--text-faint);
-    font-size: 0.72rem;
-  }
-  .item-tags {
-    display: inline-flex;
-    gap: 0.25rem;
+    gap: 0.6rem;
     min-width: 0;
+    margin-top: 0.15rem;
+    overflow: hidden;
+    color: var(--text-faint);
+    font-size: var(--t-xs);
   }
-  .mini-tag {
-    padding: 0 0.45rem;
-    border-radius: 999px;
-    background: var(--tint-bg);
-    color: var(--tint-ink);
-    font-size: 0.68rem;
-    line-height: 1.5;
+  .where {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    color: var(--text-soft);
+  }
+  .where-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .mini-more {
-    color: var(--text-faint);
+  .when {
+    flex-shrink: 0;
+  }
+  .pin {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.3rem;
+    opacity: 0;
+  }
+  .item-row:hover .pin,
+  .pin:focus-visible,
+  .pin.pinned {
+    opacity: 1;
+  }
+  .pin.pinned {
+    background: transparent;
+    color: var(--warning);
   }
 
-  .item-row.picked {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
-  .item-row[draggable='true'] {
-    cursor: grab;
-  }
   .selbar {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin: 0 0.8rem 0.4rem;
-    padding: 0.35rem 0.5rem 0.35rem 0.7rem;
+    gap: 0.35rem;
+    margin: 0.5rem 0.6rem 0;
+    padding: 0.3rem 0.3rem 0.3rem 0.7rem;
     border-radius: var(--radius);
     background: var(--accent-soft);
-    color: var(--accent-text);
-    font-size: 0.8rem;
+    font-size: var(--t-sm);
   }
   .selbar .grow {
     flex: 1;
   }
-  .selbar button {
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.2rem 0.6rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: var(--accent);
-    color: var(--on-accent);
-    font: inherit;
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .selbar button.plain {
-    background: transparent;
-    color: var(--accent-text);
-  }
-  .tip {
-    margin: 0 1rem 0.3rem;
-    color: var(--text-faint);
-    font-size: 0.72rem;
-  }
   .tidy {
     display: grid;
-    gap: 0.4rem;
-    margin: 0 0.8rem 0.5rem;
-    padding: 0.6rem 0.7rem;
-    border: 1px dashed var(--accent);
-    border-radius: var(--radius);
-    background: var(--accent-soft);
-    font-size: 0.8rem;
+    justify-items: start;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    font-size: var(--t-sm);
   }
   .tidy p {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
     margin: 0;
-    color: var(--text);
-  }
-  .tidy :global(svg) {
-    color: var(--accent-text);
-  }
-  .tidy button {
-    justify-self: start;
-    padding: 0.25rem 0.8rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: var(--accent);
-    color: var(--on-accent);
-    font: inherit;
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .tidy button:disabled {
-    opacity: 0.6;
   }
   .tidy small {
     color: var(--text-soft);
@@ -792,137 +687,32 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    margin: -0.15rem 0.6rem 0.5rem 0.85rem;
-    padding: 0.3rem 0.4rem 0.3rem 0.5rem;
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    font-size: 0.74rem;
-  }
-  .suggest.none {
-    background: transparent;
-    border-style: dashed;
+    padding: 0 0.5rem 0.6rem 0.6rem;
+    font-size: var(--t-sm);
   }
   .why {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.4rem;
     min-width: 0;
-    color: var(--accent-text);
   }
   .why.muted {
     color: var(--text-faint);
+    font-size: var(--t-xs);
   }
   .why .path {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text);
     font-weight: 600;
   }
   .why em {
     flex-shrink: 0;
-    padding: 0 0.4rem;
-    border-radius: 999px;
+    color: var(--text-faint);
+    font-size: var(--t-xs);
     font-style: normal;
-    font-size: 0.66rem;
-    font-weight: 650;
-    background: var(--chip-bg);
-    color: var(--text-soft);
   }
   .why em.high {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-  .why em.medium {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-  .accept {
-    flex-shrink: 0;
-    padding: 0.15rem 0.6rem;
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--accent-text);
-    font: inherit;
-    font-size: 0.74rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .accept:hover {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-  .pin {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.45rem;
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--text-faint);
-    opacity: 0;
-    cursor: pointer;
-    transition: opacity 0.1s var(--ease);
-  }
-  .item-row:hover .pin,
-  .pin:focus-visible,
-  .pin.pinned {
-    opacity: 1;
-  }
-  .pin:hover {
-    background: var(--chip-bg);
-    color: var(--text);
-  }
-  .pin.pinned {
-    color: var(--warning);
-  }
-
-  /* Rail replié : mêmes actions essentielles que la sidebar. */
-  .rail {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.7rem 0.3rem;
-    flex: 1;
-    min-height: 0;
-  }
-  .rail-btn {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--text-soft);
-    width: 34px;
-    height: 34px;
-    border-radius: var(--radius-sm);
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .rail-btn:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .collapse {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--text-faint);
-    padding: 0.3rem;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-  }
-  .collapse:hover {
-    background: var(--hover);
-    color: var(--text);
+    color: var(--success);
   }
 </style>

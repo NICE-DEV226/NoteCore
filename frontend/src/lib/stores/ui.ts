@@ -5,7 +5,7 @@
  * base à chaque changement de présentation.
  */
 
-import { writable } from 'svelte/store';
+import { derived, writable } from 'svelte/store';
 
 export type EditorMode = 'edit' | 'split' | 'preview' | 'brainstorm' | 'mindmap';
 
@@ -38,7 +38,7 @@ export const paletteOpen = writable(false);
 export const settingsOpen = writable(false);
 
 function persistedBool(key: string): ReturnType<typeof writable<boolean>> {
-  let initial = true;
+  let initial = false;
   try {
     const stored = localStorage.getItem(key);
     if (stored === '0') initial = false;
@@ -60,9 +60,27 @@ function persistedBool(key: string): ReturnType<typeof writable<boolean>> {
 /** Mode concentration : seule la zone d'écriture reste visible. */
 export const focusMode = writable(false);
 
-/** Panneaux latéraux repliés en rail d'icônes (persisté comme le mode). */
-export const sidebarCollapsed = persistedBool('notecore.sidebarCollapsed');
-export const listCollapsed = persistedBool('notecore.listCollapsed');
+/** Barre latérale réduite à un rail, liste masquée (persisté comme le mode). */
+export const sidebarCollapsed = persistedBool('notecore.sidebarRail');
+export const listCollapsed = persistedBool('notecore.listHidden');
+
+/**
+ * Fenêtre étroite (demi-écran) : la barre latérale passe en rail d'elle-même,
+ * sans toucher au réglage. L'ouvrir à la main l'emporte jusqu'au prochain
+ * changement de largeur.
+ */
+const narrow = writable(false);
+if (typeof window !== 'undefined' && window.matchMedia) {
+  const query = window.matchMedia('(max-width: 1080px)');
+  narrow.set(query.matches);
+  query.addEventListener('change', (e) => narrow.set(e.matches));
+}
+export const sidebarRail = derived([sidebarCollapsed, narrow], ([$collapsed, $narrow]) => $collapsed || $narrow);
+
+export function setSidebarRail(rail: boolean): void {
+  narrow.set(false);
+  sidebarCollapsed.set(rail);
+}
 
 /** Boîte de partage : ce qu'elle propose de partager (note ouverte, dossier, tout). */
 export const shareDialog = writable<{ scope: 'note' | 'folder' | 'all'; id: string } | null>(null);
@@ -83,5 +101,5 @@ export const folderPicker = writable<{
   onpick: (folderId: string | null) => void;
 } | null>(null);
 
-/** Boîte « Nouvelle matière » (modèles de dossiers) ; parentId = dossier d'accueil proposé. */
+/** Boîte « Nouveau dossier » (modèles de dossiers) ; parentId = dossier d'accueil proposé. */
 export const templateDialog = writable<{ parentId: string | null } | null>(null);

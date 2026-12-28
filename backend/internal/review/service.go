@@ -685,6 +685,58 @@ func (s *Service) Mastery(ctx context.Context) ([]MasteryRow, error) {
 	return out, nil
 }
 
+// MemoryCard est l'état de mémoire d'une carte, sans son texte.
+type MemoryCard struct {
+	NoteID    string  `json:"noteId"`
+	FolderID  string  `json:"folderId"`  // vide : note sans dossier
+	Stability float64 `json:"stability"` // en jours ; 0 : carte jamais apprise
+	Seen      string  `json:"seen"`      // dernière réponse (RFC 3339) ; vide si jamais apprise
+}
+
+// MemoryMap donne de quoi calculer, à n'importe quelle date, la probabilité de
+// se souvenir de chaque carte : R(j) = (1 + Factor × j / Stability) ^ Decay, où
+// j est le nombre de jours depuis Seen. La courbe est transmise avec les cartes
+// pour que l'interface n'en garde pas une copie qui divergerait de FSRS.
+type MemoryMap struct {
+	Decay  float64      `json:"decay"`
+	Factor float64      `json:"factor"`
+	Cards  []MemoryCard `json:"cards"`
+}
+
+// Memory renvoie toutes les cartes actives, de la plus ancienne à la plus
+// récente : chacune garde donc sa place à l'écran d'une ouverture à l'autre.
+func (s *Service) Memory(ctx context.Context) (MemoryMap, error) {
+	p := s.scheduler(s.settings(ctx, s.db)).Parameters
+	out := MemoryMap{Decay: p.Decay, Factor: p.Factor, Cards: []MemoryCard{}}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT c.note_id, COALESCE(n.folder_id, ''), c.stability, c.last_review, c.state
+		  FROM cards c JOIN notes n ON n.id = c.note_id
+		 WHERE c.orphaned_at IS NULL AND n.deleted_at IS NULL
+		 ORDER BY c.created_at, c.key, c.id`)
+	if err != nil {
+		return out, fmt.Errorf("carte de mémoire : %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c MemoryCard
+		var last string
+		var state int64
+		if err := rows.Scan(&c.NoteID, &c.FolderID, &c.Stability, &last, &state); err != nil {
+			return out, fmt.Errorf("carte de mémoire : %w", err)
+		}
+		if seen := parseTS(last); fsrs.State(state) != fsrs.New && !seen.IsZero() {
+			c.Seen = seen.Format(time.RFC3339Nano)
+		} else {
+			c.Stability = 0
+		}
+		out.Cards = append(out.Cards, c)
+	}
+	if err := rows.Err(); err != nil {
+		return out, fmt.Errorf("carte de mémoire : %w", err)
+	}
+	return out, nil
+}
+
 // NoteSummary résume les cartes d'une note, pour l'éditeur.
 type NoteSummary struct {
 	Cards int `json:"cards"`

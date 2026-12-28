@@ -17,6 +17,7 @@ import type {
   AttachmentData,
   Folder,
   MasteryRow,
+  MemoryMap,
   Note,
   NoteCards,
   NotePatch,
@@ -207,6 +208,10 @@ class WailsAdapter implements NoteCoreApi {
     // L'interface ne lit jamais les dates du renommage : renvoyer
     // l'objet suffit ; le backend est l'autorité sur les timestamps.
     return { id, name, createdAt: '', updatedAt: '' };
+  }
+
+  async setFolderColor(id: string, color: string): Promise<void> {
+    await this.svc.SetFolderColor(id, color);
   }
 
   async deleteFolder(id: string): Promise<Note[]> {
@@ -444,6 +449,10 @@ class WailsAdapter implements NoteCoreApi {
 
   async reviewMastery(): Promise<MasteryRow[]> {
     return ((await this.svc.ReviewMastery()) as MasteryRow[] | null) ?? [];
+  }
+
+  async reviewMemory(): Promise<MemoryMap> {
+    return (await this.svc.ReviewMemory()) as MemoryMap;
   }
 
   async noteCards(noteId: string): Promise<NoteCards> {
