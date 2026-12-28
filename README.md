@@ -47,15 +47,15 @@ Notes, dossiers, tags, recherche plein texte, mise en forme complète avec aper�
 
 - Cartes écrites **dans la note** : `{{c1::mot caché}}`, `{{c1::mot::indice}}` ou une ligne `Question :: Réponse`. Pas de seconde copie à synchroniser.
 - Séance au clavier (`Espace`, `1`–`4`, `Z` pour annuler), planifiée par l'algorithme **FSRS**, entièrement local.
-- **Carrés de mémoire** : chaque carte est un carré sur la couverture de sa matière. Il rapetisse à mesure que vous l'oubliez et se remplit quand vous la révisez.
-- **Curseur du temps** : sur l'accueil, avancez jusqu'à la date de l'examen pour voir ce qu'il vous en restera si vous ne révisez pas d'ici là. Le calcul se fait sur votre ordinateur, à partir de vos réponses.
-- Accueil : cartes à voir, série de jours, activité sur 14 jours, matières et étiquettes à renforcer.
+- **Carrés de mémoire** : chaque carte est un carré sur la ligne de son dossier. Il rapetisse à mesure que vous l'oubliez et se remplit quand vous la révisez.
+- **Curseur du temps** : sur l'accueil, avancez jusqu'à une échéance pour voir ce qu'il vous en restera si vous ne révisez pas d'ici là. Le calcul se fait sur votre ordinateur, à partir de vos réponses.
+- Accueil : notes à reprendre, ce qui reste à traiter, dossiers, activité sur 14 jours et étiquettes à renforcer. Le bloc Mémoire n'apparaît que si vous avez appris des cartes.
 
 **Ranger sans effort**
 
 - **Glissez-déposez** une note (ou plusieurs : Ctrl/Maj+clic) sur un dossier, ou un dossier sur un autre. Sans souris : *Ranger dans…* et *Déplacer ce dossier…*.
 - **À classer** : les notes sans dossier arrivent dans une boîte, avec **une proposition de dossier** pour chacune, calculée localement d'après le vocabulaire et les étiquettes des notes déjà rangées. *Ranger* l'accepte ; *Ranger les N sûres* range d'un coup les propositions évidentes. NoteCore propose, vous décidez — rien n'est rangé tout seul.
-- **Modèles de matière** : *Nouvelle matière* crée d'un coup *Réseaux* avec *Cours*, *TD*, *TP*, *Révisions*, *Examens* (ou un projet, un semestre…). La structure est un texte indenté que vous modifiez avant de valider, avec aperçu ; vous pouvez en enregistrer vos propres modèles. Réappliquer un modèle complète la structure sans rien dupliquer.
+- **Modèles de dossiers** : *Nouveau dossier* crée d'un coup toute une structure : projet, recherche, équipe, matière, semestre… La structure est un texte indenté que vous modifiez avant de valider, avec aperçu ; vous pouvez en enregistrer vos propres modèles. Réappliquer un modèle complète la structure sans rien dupliquer.
 - Supprimer un dossier ne supprime rien : notes et sous-dossiers remontent d'un niveau.
 
 **Partage hors connexion**
