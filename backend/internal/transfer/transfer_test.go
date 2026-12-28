@@ -828,3 +828,21 @@ func TestCreateBackupApresUneInterruption(t *testing.T) {
 		t.Error("copie de travail laissée sur le disque")
 	}
 }
+
+func TestCreateBackupDossierAuNomParticulier(t *testing.T) {
+	db, _ := makeDB(t)
+	for _, name := range []string{"Cours C#", "100% notes", "quoi%20", "été & co"} {
+		dir := filepath.Join(t.TempDir(), name)
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		dest := filepath.Join(dir, "sauvegarde.zip")
+		if err := CreateBackup(db, 1, dest); err != nil {
+			t.Errorf("%s : %v", name, err)
+			continue
+		}
+		if err := RestoreBackup(db, 0, dest); err != nil {
+			t.Errorf("%s : %v", name, err)
+		}
+	}
+}

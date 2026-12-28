@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -348,11 +349,18 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 	return "", fmt.Errorf("archive incomplète : la base est absente")
 }
 
+// openReadOnly ouvre un fichier de base sans pouvoir le modifier. Le chemin est
+// lu comme une URI : « # », « ? » et « % » y ont un sens et sont échappés.
+func openReadOnly(path string) (*sql.DB, error) {
+	escaped := strings.NewReplacer("%", "%25", "#", "%23", "?", "%3F").Replace(path)
+	return sql.Open("sqlite", "file:"+escaped+"?mode=ro")
+}
+
 // checkDatabaseFile ouvre la base restaurée en lecture seule et vérifie
 // son intégrité ainsi que la présence des tables attendues pour le
 // schéma annoncé par le manifeste.
 func checkDatabaseFile(path string, schemaVersion int) error {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	db, err := openReadOnly(path)
 	if err != nil {
 		return fmt.Errorf("ouverture de la base sauvegardée : %w", err)
 	}
@@ -379,7 +387,7 @@ func checkDatabaseFile(path string, schemaVersion int) error {
 // countNotes compte les notes d'une copie de base, pour le manifeste et
 // l'aperçu de restauration. La copie existe déjà : lecture en mode seul.
 func countNotes(path string) (int, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	db, err := openReadOnly(path)
 	if err != nil {
 		return 0, fmt.Errorf("ouverture de la copie : %w", err)
 	}
