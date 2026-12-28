@@ -6,7 +6,7 @@
    * devient lui-même une version.
    */
   import { onMount } from 'svelte';
-  import Icon from './Icon.svelte';
+  import Dialog from './Dialog.svelte';
   import MarkdownPreview from '../editor/MarkdownPreview.svelte';
   import { api } from '../api/client';
   import { flushSave } from '../stores/workspace';
@@ -28,9 +28,6 @@
   let loading = $state(true);
   let busy = $state(false);
   let error = $state('');
-  let dialogEl = $state<HTMLDivElement | null>(null);
-
-  const uid = `vh-${Math.random().toString(36).slice(2, 8)}`;
 
   async function pick(v: NoteVersionInfo): Promise<void> {
     if (selected?.id === v.id) {
@@ -65,216 +62,106 @@
   }
 
   onMount(() => {
-    const restoreTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogEl?.focus();
     void api.listNoteVersions(noteId)
       .then((v) => (versions = v))
       .catch((e) => (error = e instanceof Error ? e.message : 'Lecture impossible.'))
       .finally(() => (loading = false));
-    function onKeydown(e: KeyboardEvent): void {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onclose();
-      }
-    }
-    document.addEventListener('keydown', onKeydown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeydown, true);
-      restoreTo?.focus();
-    };
   });
 </script>
 
-<div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
-  <div
-    class="dialog"
-    bind:this={dialogEl}
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="{uid}-title"
-    tabindex="-1"
-  >
-    <header>
-      <h2 id="{uid}-title"><Icon name="clock" size={16} /> Historique de la note</h2>
-      <button class="x" aria-label="Fermer" onclick={onclose}><Icon name="x" size={15} /></button>
-    </header>
-
-    {#if loading}
-      <p class="muted">Chargement…</p>
-    {:else if versions.length === 0}
-      <p class="muted">Aucune version pour l'instant : chaque modification enregistrée de cette note sera conservée ici.</p>
-    {:else}
-      <div class="body">
-        <ul class="list">
-          {#each versions as v (v.id)}
-            <li>
-              <button
-                class="item"
-                class:on={selected?.id === v.id}
-                aria-pressed={selected?.id === v.id}
-                onclick={() => void pick(v)}
-              >
-                <span class="when">{formatRelative(v.createdAt)}</span>
-                <span class="what">
-                  <strong>{v.title || 'Sans titre'}</strong>
-                  <small>{v.chars.toLocaleString('fr-FR')} caractères</small>
-                </span>
-              </button>
-            </li>
-          {/each}
-        </ul>
+<Dialog title="Historique de la note" {onclose} width="56rem">
+  {#if loading}
+    <p class="hint">Chargement…</p>
+  {:else if versions.length === 0}
+    <p class="hint">Aucune version pour l'instant : chaque modification enregistrée de cette note sera conservée ici.</p>
+  {:else}
+    <div class="cols">
+      <ul class="list">
+        {#each versions as v (v.id)}
+          <li>
+            <button class="item" aria-pressed={selected?.id === v.id} onclick={() => void pick(v)}>
+              <strong>{formatRelative(v.createdAt)}</strong>
+              <span>{v.title || 'Sans titre'}</span>
+              <small>{v.chars.toLocaleString('fr-FR')} caractères</small>
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <div class="preview">
         {#if selected}
-          <div class="preview">
-            <div class="preview-head">
-              <span class="muted">{formatRelative(selected.createdAt)} — aperçu</span>
-              <button class="btn primary" disabled={busy} onclick={() => void restore()}>
-                <Icon name="undo" size={14} /> Restaurer cette version
-              </button>
-            </div>
-            <div class="preview-body"><MarkdownPreview content={selected.content} /></div>
-          </div>
+          <MarkdownPreview content={selected.content} />
+        {:else}
+          <p class="hint">Choisissez une version pour la relire.</p>
         {/if}
-        {#if error}<p class="error" role="alert">{error}</p>{/if}
-        <p class="muted small">Restaurer est sans risque : la version actuelle est conservée dans l'historique.</p>
       </div>
-    {/if}
-  </div>
-</div>
+    </div>
+  {/if}
+  {#if error}<p class="message error" role="alert">{error}</p>{/if}
+
+  {#snippet footer()}
+    <p class="hint foot">La version actuelle reste dans l'historique : vous pourrez y revenir.</p>
+    <button class="btn" onclick={onclose}>Fermer</button>
+    <button class="btn primary" disabled={busy || !selected} onclick={() => void restore()}>Restaurer cette version</button>
+  {/snippet}
+</Dialog>
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    background: var(--scrim);
-    backdrop-filter: blur(3px);
+  .cols {
     display: grid;
-    place-items: center;
-    z-index: 100;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 1rem;
+    height: min(30rem, 56vh);
   }
-  .dialog {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    width: min(46rem, calc(100% - 2rem));
-    max-height: min(80vh, 44rem);
-    display: flex;
-    flex-direction: column;
-    box-shadow: var(--shadow-lg);
-    overflow: hidden;
-  }
-  .dialog:focus { outline: none; }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.9rem 1.1rem;
-    border-bottom: 1px solid var(--border);
-  }
-  h2 {
-    margin: 0;
-    font-size: 0.98rem;
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  .x {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--text-soft);
-    cursor: pointer;
-    padding: 0.3rem;
-    border-radius: var(--radius);
-    display: grid;
-    place-items: center;
-  }
-  .x:hover { background: var(--hover); color: var(--text); }
-  .body {
-    padding: 0.9rem 1.1rem 1.1rem;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 0.8rem;
-  }
-  .muted { color: var(--text-soft); font-size: 0.88rem; margin: 0; }
-  .small { font-size: 0.8rem; }
-  .error { color: var(--danger); font-size: 0.85rem; margin: 0; }
   .list {
-    list-style: none;
-    margin: 0;
+    margin: 0 0 0 -0.6rem;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    max-height: 12rem;
     overflow-y: auto;
+    list-style: none;
   }
   .item {
-    appearance: none;
-    border: 1px solid transparent;
-    background: transparent;
+    display: grid;
+    gap: 1px;
     width: 100%;
-    text-align: left;
+    padding: 0.5rem 0.6rem;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
     font: inherit;
+    text-align: left;
     cursor: pointer;
-    display: flex;
-    align-items: baseline;
-    gap: 0.8rem;
-    padding: 0.45rem 0.6rem;
-    border-radius: var(--radius);
   }
-  .item:hover { background: var(--hover); }
-  .item.on { background: var(--accent-soft); border-color: var(--accent); }
-  .when {
-    flex: none;
-    width: 7.5rem;
-    font-size: 0.78rem;
-    color: var(--text-soft);
+  .item:hover {
+    background: var(--hover);
   }
-  .what { display: flex; flex-direction: column; min-width: 0; }
-  .what strong {
-    font-size: 0.88rem;
+  .item[aria-pressed='true'] {
+    background: var(--accent-soft);
+  }
+  .item strong {
     font-weight: 600;
+  }
+  .item span,
+  .item small {
     overflow: hidden;
+    color: var(--text-soft);
+    font-size: var(--t-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .what small { font-size: 0.76rem; color: var(--text-soft); }
+  .item small {
+    color: var(--text-faint);
+    font-size: var(--t-xs);
+  }
   .preview {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    max-height: 22rem;
-  }
-  .preview-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    padding: 0.5rem 0.7rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-2, var(--hover));
-  }
-  .preview-body {
     overflow-y: auto;
-    padding: 0.8rem 1rem;
-    font-size: 0.9rem;
-  }
-  .btn {
-    appearance: none;
-    border: none;
-    font: inherit;
-    font-size: 0.84rem;
-    padding: 0.38rem 0.8rem;
+    padding: 1rem 1.2rem;
     border-radius: var(--radius);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
+    background: var(--panel);
   }
-  .btn.primary { background: var(--accent); color: var(--on-accent); }
-  .btn.primary:hover { filter: brightness(1.08); }
-  .btn:disabled { opacity: 0.55; cursor: default; }
+  .message {
+    margin-top: 0.8rem;
+  }
+  .foot {
+    flex: 1;
+  }
 </style>
