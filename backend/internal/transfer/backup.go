@@ -469,10 +469,7 @@ func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 	if err := os.Chmod(dest, 0o600); err != nil {
 		return fmt.Errorf("permissions de la sauvegarde : %w", err)
 	}
-	// Le renommage est durable : on synchronise le répertoire parent.
-	if err := syncDir(filepath.Dir(dest)); err != nil {
-		return err
-	}
+	syncDir(filepath.Dir(dest))
 	return nil
 }
 
@@ -528,20 +525,15 @@ func writeZip(tmpZip, tmpDB string, manifestRaw []byte) error {
 }
 
 // syncDir force l'écriture des métadonnées du répertoire (durabilité du
-// renommage). Best-effort selon les systèmes de fichiers.
-func syncDir(dir string) error {
-	if dir == "" {
-		dir = "."
-	}
+// renommage). Sans garantie : Windows refuse cette opération sur un dossier,
+// et la sauvegarde est de toute façon déjà complète et en place.
+func syncDir(dir string) {
 	d, err := os.Open(dir)
 	if err != nil {
-		return fmt.Errorf("synchronisation du répertoire : %w", err)
+		return
 	}
 	defer d.Close()
-	if err := d.Sync(); err != nil {
-		return fmt.Errorf("synchronisation du répertoire : %w", err)
-	}
-	return nil
+	_ = d.Sync()
 }
 
 // checksumFile calcule l'empreinte et la taille d'un fichier.
