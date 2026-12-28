@@ -215,6 +215,8 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
   .split, .head, .sort, .resume, .private, .next { grid-template-columns: minmax(0, 1fr); }
   .sort img { justify-self: start; }
   .resume .palette { left: auto; right: 0; }
+  .row { grid-template-columns: 6rem 1fr 3.5rem; gap: 1.25rem; }
+  .row i { width: 2.1vw; }
 }
 @media (max-width: 44rem) {
   :root { --rail: 0rem; }
