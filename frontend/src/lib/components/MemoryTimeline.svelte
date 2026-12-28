@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Curseur du temps : avancer jusqu'au jour de l'examen et voir ce qu'il en
+   * Curseur du temps : avancer jusqu'à une date et voir ce qu'il en
    * restera si on ne révise pas d'ici là. Tout est calculé ici, à partir des
    * réponses déjà données ; rien n'est planifié ni modifié.
    */

@@ -1,13 +1,13 @@
 <script lang="ts">
   /**
-   * Fin de séance. Les cahiers travaillés montrent les carrés d'avant la
+   * Fin de séance. Les dossiers travaillés montrent les carrés d'avant la
    * séance, qui se remplissent jusqu'à leur valeur d'aujourd'hui : le résultat
    * du travail, pas une récompense inventée.
    */
   import { onMount } from 'svelte';
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import Notebook from './Notebook.svelte';
+  import MemoryRows from './MemoryRows.svelte';
   import { answers, closeReview, memory, memoryBefore, refreshReview, reviewStats, reviewedNotes } from '../stores/review';
   import { covers, folders, notes } from '../stores/workspace';
   import { ancestorIds } from '../utils/folders';
@@ -21,7 +21,7 @@
   const s = (n: number): string => (n > 1 ? 's' : '');
 
   const rootOf = (folderId: string): string => ancestorIds($folders, folderId).at(-1) ?? folderId;
-  /** Les matières des notes révisées, quatre au plus. */
+  /** Les dossiers racine des notes révisées, quatre au plus. */
   const roots = [
     ...new Set($notes.filter((n) => n.folderId && $reviewedNotes.has(n.id)).map((n) => rootOf(n.folderId!)))
   ]
@@ -43,7 +43,7 @@
   });
 
   const percent = (values: Array<number | null>): number => Math.round(outlook(values).average * 100);
-  const shelf = $derived(
+  const rows = $derived(
     roots.map((id) => {
       const from = valuesOf($memoryBefore, id);
       const to = valuesOf(after, id);
@@ -54,12 +54,14 @@
         if (start === null) return progress.current === 0 ? null : v * progress.current;
         return start + (v - start) * progress.current;
       });
+      const was = percent(from);
+      const kept = percent(to.length ? to : from);
       return {
         id,
         name: $folders.find((f) => f.id === id)?.name ?? '',
+        cover: $covers.get(id),
         values,
-        was: percent(from),
-        kept: percent(to.length ? to : from)
+        text: was > 0 && was < kept ? `De ${was} à ${kept} %` : `${kept} % en mémoire`
       };
     })
   );
@@ -72,13 +74,7 @@
       {answered} carte{s(answered)} revue{s(answered)}{#if again > 0}, dont {again} à revoir{/if}.
       {#if $reviewStats?.nextDue}Prochaine révision {formatUntil($reviewStats.nextDue)}.{/if}
     </p>
-    {#if shelf.length > 0}
-      <div class="shelf">
-        {#each shelf as n (n.id)}
-          <Notebook name={n.name} cover={$covers.get(n.id)} values={n.values} foot={n.was > 0 && n.was < n.kept ? `De ${n.was} à ${n.kept} %` : `${n.kept} % en mémoire`} />
-        {/each}
-      </div>
-    {/if}
+    {#if rows.length > 0}<div class="rows"><MemoryRows {rows} /></div>{/if}
   {:else if ($reviewStats?.total ?? 0) === 0}
     <p>
       Écrivez une carte dans une note : <code>{'{{c1::mot caché}}'}</code> ou <code>Question :: Réponse</code>.
@@ -94,7 +90,7 @@
     display: grid;
     justify-items: center;
     gap: 0.5rem;
-    max-width: 44rem;
+    width: min(44rem, 100%);
     text-align: center;
   }
   h2 {
@@ -108,15 +104,9 @@
     color: var(--text-soft);
     line-height: 1.5;
   }
-  .shelf {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 1rem;
+  .rows {
+    width: min(40rem, 100%);
     margin-top: 1.5rem;
-  }
-  .shelf > :global(*) {
-    width: 10rem;
   }
   code {
     padding: 0.05em 0.4em;
