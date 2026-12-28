@@ -70,7 +70,7 @@ function safeImageSrc(url: string): string | null {
  */
 const ATTACHMENT_RE = /^attachment:([A-Za-z0-9-]{1,64})$/;
 
-function attachmentId(url: string): string | null {
+export function attachmentId(url: string): string | null {
   const m = ATTACHMENT_RE.exec(url.trim());
   return m ? m[1] : null;
 }
@@ -87,8 +87,16 @@ const unescapeHtml = (s: string): string =>
 
 // Parenthèses : un niveau d'imbrication toléré dans l'URL (`a_(b)`).
 const URL_PART = '((?:[^()]|\\([^()]*\\))+)';
-const IMAGE_RE = new RegExp(`!\\[([^\\]]*)\\]\\(${URL_PART}\\)`, 'g');
-const LINK_RE = new RegExp(`\\[([^\\]]+)\\]\\(${URL_PART}\\)`, 'g');
+export const IMAGE_RE = new RegExp(`!\\[([^\\]]*)\\]\\(${URL_PART}\\)`, 'g');
+export const LINK_RE = new RegExp(`\\[([^\\]]+)\\]\\(${URL_PART}\\)`, 'g');
+// Partagées avec l'éditeur (live/inline.ts) : ce qu'il masque est ainsi
+// exactement ce que l'aperçu met en forme.
+export const CODE_RE = /`([^`\n]+)`/g;
+export const CLOZE_RE = /\{\{c(\d{1,2})::(.+?)(?:::(.+?))?\}\}/g;
+export const WIKI_RE = /\[\[([^\][|\n]+?)(?:\|([^\][\n]*?))?\]\]/g;
+export const STRONG_RE = /\*\*(?=\S)(.+?)(?<=\S)\*\*/g;
+export const MARK_RE = /==(?=\S)(.+?)(?<=\S)==/g;
+export const EM_RE = /(^|[^*])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?!\*)/g;
 
 /**
  * Le balisage produit (code, liens, images) est mis de côté sous forme de
@@ -101,14 +109,14 @@ function renderInline(text: string): string {
   const keep = (html: string): string => `\u0000${stash.push(html) - 1}\u0000`;
 
   // code inline d'abord ; un backtick isolé reste un simple caractère
-  let out = text.replace(/`([^`\n]+)`/g, (_m, code: string) =>
+  let out = text.replace(CODE_RE, (_m, code: string) =>
     keep(`<code class="md-inline">${code}</code>`)
   );
 
   // trous de révision {{c1::réponse}} / {{c1::réponse::indice}} (ADR-007) :
   // dans une note, la réponse reste lisible, mise en évidence. Seules les
   // balises sont isolées : la réponse garde son gras, son lien, etc.
-  out = out.replace(/\{\{c(\d{1,2})::(.+?)(?:::(.+?))?\}\}/g, (_m, n: string, answer: string, hint?: string) => {
+  out = out.replace(CLOZE_RE, (_m, n: string, answer: string, hint?: string) => {
     const title = hint ? `Carte c${n} — indice : ${hint}` : `Carte c${n}`;
     return `${keep(`<span class="md-cloze" title="${title}">`)}${answer}${keep('</span>')}`;
   });
@@ -149,36 +157,36 @@ function renderInline(text: string): string {
   // data-wikilink (l'aperçu la résout vers une note), le libellé garde le
   // gras / italique du flux. Placé après les liens […](url) : une syntaxe
   // de lien markdown prime.
-  out = out.replace(/\[\[([^\][|\n]+?)(?:\|([^\][\n]*?))?\]\]/g, (_m, target: string, alias?: string) => {
+  out = out.replace(WIKI_RE, (_m, target: string, alias?: string) => {
     const label = (alias ?? target).trim() || target.trim();
     return `${keep(`<a class="md-wikilink" data-wikilink="${target.trim()}" href="#">`)}${label}${keep('</a>')}`;
   });
 
   // gras, mise en évidence, italique (imbrication permise)
-  out = out.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>');
-  out = out.replace(/==(?=\S)(.+?)(?<=\S)==/g, '<mark>$1</mark>');
-  out = out.replace(/(^|[^*])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?!\*)/g, '$1<em>$2</em>');
+  out = out.replace(STRONG_RE, '<strong>$1</strong>');
+  out = out.replace(MARK_RE, '<mark>$1</mark>');
+  out = out.replace(EM_RE, '$1<em>$2</em>');
 
   return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => stash[Number(i)] ?? '');
 }
 
 // --- mise en bloc ----------------------------------------------------------
 
-const FENCE_RE = /^\s{0,3}```(\S*)\s*$/;
-const HEADING_RE = /^(#{1,6})\s+(.*)$/;
-const HR_RE = /^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/;
-const ITEM_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+export const FENCE_RE = /^\s{0,3}```(\S*)\s*$/;
+export const HEADING_RE = /^(#{1,6})\s+(.*)$/;
+export const HR_RE = /^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/;
+export const ITEM_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const TABLE_SEP_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /** Découpe une ligne de tableau en cellules (`\|` reste un caractère). */
-function splitCells(line: string): string[] {
+export function splitCells(line: string): string[] {
   let body = line.trim();
   if (body.startsWith('|')) body = body.slice(1);
   if (body.endsWith('|') && !body.endsWith('\\|')) body = body.slice(0, -1);
   return body.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|').trim());
 }
 
-const isTableStart = (line: string, next: string | undefined): boolean =>
+export const isTableStart = (line: string, next: string | undefined): boolean =>
   next !== undefined &&
   line.includes('|') &&
   next.includes('-') &&
