@@ -95,6 +95,9 @@ OutFile "..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the inst
 !else
   InstallDir "$PROGRAMFILES64\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}"
 !endif # Default installing folder ($PROGRAMFILES is Program Files folder).
+# Mise à jour : reprendre le dossier choisi la première fois, sinon une seconde
+# copie s'installerait dans le dossier par défaut. NSIS retire le « .exe » final.
+InstallDirRegKey HKCU "${UNINST_KEY}" "DisplayIcon"
 ShowInstDetails show # This will always show the installation details.
 
 Function .onInit
