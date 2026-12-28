@@ -316,3 +316,33 @@ func TestSyncTitreTropLongEnOctets(t *testing.T) {
 		t.Fatalf("2 fichiers attendus : %d", len(files))
 	}
 }
+
+// Sous Linux, « cours.md » et « Cours.md » sont deux fichiers : posséder l'un
+// ne donne aucun droit sur l'autre.
+func TestSyncCasseDifferenteDUnFichierEtranger(t *testing.T) {
+	svc := newSvc(t)
+	ctx := context.Background()
+	n := mustNote(t, svc, "cours", "ma note")
+	dir := t.TempDir()
+	s := New(svc)
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "COURS.md")); err == nil {
+		t.Skip("système de fichiers insensible à la casse")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Cours.md"), []byte("à moi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	title := "Cours"
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	files := exportedBodies(t, dir)
+	if files["Cours.md"] != "à moi" || !strings.Contains(files["Cours-2.md"], "ma note") || len(files) != 2 {
+		t.Fatalf("fichier de l'utilisateur touché : %v", files)
+	}
+}

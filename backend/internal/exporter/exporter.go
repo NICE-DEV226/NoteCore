@@ -84,20 +84,27 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 	if err != nil {
 		return res, err
 	}
-	owned := make(map[string]bool, len(oldManifest.Files))
-	for _, rel := range oldManifest.Files {
-		owned[strings.ToLower(rel)] = true
-	}
 	// Un fichier présent mais absent du manifeste appartient à l'utilisateur :
 	// la note prend un autre nom. Un contenu identique vient d'un export dont
 	// le manifeste s'est perdu, il est repris tel quel.
 	foreign := func(rel, body string) bool {
-		if owned[strings.ToLower(rel)] {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		info, err := os.Lstat(path)
+		if err != nil || sameFile(path, body) {
 			return false
 		}
-		path := filepath.Join(dir, filepath.FromSlash(rel))
-		_, err := os.Lstat(path)
-		return err == nil && !sameFile(path, body)
+		return !slices.ContainsFunc(oldManifest.Files, func(old string) bool {
+			if old == rel {
+				return true
+			}
+			if !strings.EqualFold(old, rel) {
+				return false
+			}
+			// Seule la casse change : un même fichier sous Windows et macOS,
+			// deux fichiers distincts sous Linux.
+			oldInfo, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(old)))
+			return err == nil && os.SameFile(oldInfo, info)
+		})
 	}
 
 	targets, dirs, err := plan(all, folders, foreign)
