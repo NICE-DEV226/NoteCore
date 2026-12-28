@@ -2,8 +2,8 @@
   /**
    * Zone B — Liste des notes (cahier des charges §4.2)
    * Recherche (titre, contenu, étiquettes — §3.3), filtres, état vide,
-   * extraits et dates de modification (§4.2). Dans une matière, l'en-tête est
-   * la couverture du cahier.
+   * extraits et dates de modification (§4.2). Dans un dossier, l'en-tête
+   * porte son repère de couleur.
    */
   import Icon from './Icon.svelte';
   import EmptyState from './EmptyState.svelte';
@@ -247,10 +247,10 @@
 </script>
 
 <section class="note-list" aria-label="Liste des notes">
-  <header class:cover={folderId} data-cover={folderId ? $covers.get(folderId) : undefined}>
+  <header>
     {#if parents}<p class="parents">{parents}</p>{/if}
     <div class="head-row">
-      <h2>{$viewTitle}</h2>
+      <h2>{#if folderId}<i class="square" data-cover={$covers.get(folderId)}></i>{/if}<span>{$viewTitle}</span></h2>
       <button class="icon-btn" aria-pressed={searching} title="Filtrer cette liste" aria-label="Filtrer cette liste" onclick={() => void toggleSearch()}>
         <Icon name="search" />
       </button>
@@ -329,7 +329,7 @@
       <EmptyState
         icon="notes"
         title="Aucune note créée"
-        message="Créez votre première note pour commencer à organiser vos cours et vos projets."
+        message="Créez votre première note pour commencer. Vous la rangerez quand vous voudrez."
         actionLabel="Créer une note"
         onaction={createNoteHere}
       />
@@ -441,22 +441,6 @@
   header {
     padding: 0.75rem 0.6rem 0.6rem 1rem;
   }
-  /* La couverture du cahier : la matière se reconnaît avant de lire son nom. */
-  header.cover {
-    view-transition-name: notebook;
-    --text-soft: var(--on-cover);
-    --text-faint: var(--on-cover);
-    --hover: color-mix(in oklab, var(--on-cover) 16%, transparent);
-    --accent-soft: color-mix(in oklab, var(--on-cover) 22%, transparent);
-    --accent-text: var(--on-cover);
-    padding-top: 1rem;
-    padding-bottom: 0.9rem;
-    background: var(--cover);
-    color: var(--on-cover);
-  }
-  header.cover .icon-btn:hover {
-    color: var(--on-cover);
-  }
   .head-row {
     display: flex;
     align-items: center;
@@ -464,19 +448,20 @@
   }
   h2 {
     flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
     min-width: 0;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
     font-family: var(--font-heading);
     font-size: var(--t-lg);
     font-weight: 700;
     letter-spacing: -0.01em;
   }
-  .cover h2 {
-    font-size: var(--t-xl);
-    line-height: 1.25;
+  h2 span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .parents,
   .list-count {
