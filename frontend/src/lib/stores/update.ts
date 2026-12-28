@@ -14,6 +14,7 @@ import { writable } from 'svelte/store';
 import { api } from '../api/client';
 import type { UpdateInfo } from '../api/types';
 import { flushSave } from './workspace';
+import { tr } from '../i18n.ts';
 
 export const updateInfo = writable<UpdateInfo | null>(null);
 export const updateDismissed = writable(false);
@@ -59,17 +60,17 @@ export async function applyUpdate(): Promise<string | null> {
   if (get(updateApplying)) return null;
   // L'installation ferme l'application : rien ne doit rester à écrire.
   if (!(await flushSave())) {
-    return "Mise à jour annulée : des modifications n'ont pas pu être enregistrées.";
+    return tr('Update cancelled: some changes could not be saved.');
   }
   updateApplying.set(true);
   updateProgress.set(0);
   const stop = api.onUpdateProgress((pct) => updateProgress.set(pct));
   try {
     const res = await api.applyUpdate();
-    return res.message || 'Mise à jour installée.';
+    return res.message || tr('Update installed.');
   } catch (err) {
     // Wails rejette avec une chaîne : elle dit quoi faire (signature absente…).
-    return err instanceof Error ? err.message : typeof err === 'string' && err ? err : 'Mise à jour impossible.';
+    return err instanceof Error ? err.message : typeof err === 'string' && err ? err : tr('The update could not be installed.');
   } finally {
     stop();
     updateApplying.set(false);

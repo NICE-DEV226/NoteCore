@@ -30,6 +30,7 @@
   import { splitNoteId, splitOpen } from '../lib/stores/workspace';
   import { updateApplying, updateDismissed, updateInfo, updateProgress, applyUpdate, checkAtStartup } from '../lib/stores/update';
   import { listCollapsed, setSidebarRail, sidebarRail } from '../lib/stores/ui';
+  import { tr } from '../lib/i18n.ts';
 
   /**
    * Raccourcis globaux (cahier des charges §3.6). On ne réagit qu'à Ctrl/Cmd pour ne
@@ -119,9 +120,9 @@
 </main>
 
 {#if $focusMode}
-  <button class="leave-focus" onclick={() => focusMode.set(false)} title="Quitter le mode concentration (Ctrl+\\)">
+  <button class="leave-focus" onclick={() => focusMode.set(false)} title={tr('Leave focus mode (Ctrl+\\)')}>
     <Icon name="panel-left" size={14} />
-    Quitter la concentration
+    {tr('Leave focus mode')}
   </button>
 {/if}
 
@@ -165,16 +166,16 @@
   <div class="notice update" role="status" transition:fly={{ y: 8, duration: 150 }}>
     <Icon name="download" size={14} />
     {#if $updateApplying}
-      <span>Téléchargement et installation… {$updateProgress ?? '…'} %</span>
+      <span>{tr('Downloading and installing… {n}%', { n: $updateProgress ?? '…' })}</span>
     {:else if applyMsg}
       <span>{applyMsg}</span>
     {:else}
-      <span>NoteCore {$updateInfo.latest} est disponible</span>
-      <button class="update-link" onclick={() => void installUpdate()}>Mettre à jour</button>
-      <button class="update-link" onclick={() => void api.openExternal($updateInfo!.url)}>Notes de version</button>
+      <span>{tr('NoteCore {version} is available', { version: $updateInfo.latest })}</span>
+      <button class="update-link" onclick={() => void installUpdate()}>{tr('Update now')}</button>
+      <button class="update-link" onclick={() => void api.openExternal($updateInfo!.url)}>{tr('Release notes')}</button>
     {/if}
     {#if !$updateApplying}
-      <button class="update-x" aria-label="Masquer" onclick={() => { updateDismissed.set(true); applyMsg = ''; }}><Icon name="x" size={12} /></button>
+      <button class="update-x" aria-label={tr('Hide')} onclick={() => { updateDismissed.set(true); applyMsg = ''; }}><Icon name="x" size={12} /></button>
     {/if}
   </div>
 {/if}

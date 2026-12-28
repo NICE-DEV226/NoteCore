@@ -32,6 +32,7 @@ import type {
   UpdateInfo,
   UpdateResult
 } from './types';
+import { tr } from '../i18n.ts';
 
 /**
  * Point d'accès unique de l'interface au backend (ARCHITECTURE.md §2).
@@ -476,7 +477,7 @@ class WailsAdapter implements NoteCoreApi {
  */
 function brokenApi(): NoteCoreApi {
   const fail = (): never => {
-    throw new Error("Le lien avec l'application est introuvable. Relancez NoteCore.");
+    throw new Error(tr('The link with the application was lost. Restart NoteCore.'));
   };
   return new Proxy({} as NoteCoreApi, {
     get: () => async () => fail()

@@ -25,6 +25,7 @@ import type {
   SearchHit,
   View
 } from '../api/types';
+import { locale, tr, trn } from '../i18n.ts';
 
 /** Délai sans saisie avant écriture (cahier des charges §3.5 : courte période). */
 const AUTOSAVE_DELAY_MS = 800;
@@ -66,7 +67,7 @@ export const splitNote = derived([notes, splitNoteId], ([$notes, $id]) =>
 export const allTags = derived(notes, ($notes) => {
   const counts = new Map<string, number>();
   for (const n of $notes) for (const t of n.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
-  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => a.tag.localeCompare(b.tag, 'fr'));
+  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => a.tag.localeCompare(b.tag, locale));
 });
 
 /**
@@ -91,7 +92,7 @@ function handleBeforeUnload(e: BeforeUnloadEvent): void {
   // L'écriture passe par le pont Wails et ne peut pas être attendue :
   // on demande confirmation plutôt que de perdre la saisie en silence.
   e.preventDefault();
-  e.returnValue = 'Des modifications ne sont pas encore enregistrées.';
+  e.returnValue = tr('Some changes are not saved yet.');
 }
 
 /** Filet de sécurité : exécuté même si `beforeunload` est ignoré. */
@@ -290,7 +291,7 @@ export async function initWorkspace(): Promise<void> {
   if (safetyCopy) {
     notifyTransfer(
       'info',
-      `Mise à jour appliquée. Vos données précédentes sont conservées dans ${safetyCopy}.`
+      tr('Update applied. Your previous data is kept in {path}.', { path: safetyCopy })
     );
   }
 
@@ -374,28 +375,29 @@ function adoptNewNote(note: Note): void {
   markSavedIfIdle();
 }
 
+const longDate = (place: string): string =>
+  new Date().toLocaleDateString(place, { day: 'numeric', month: 'long', year: 'numeric' });
+
 /**
  * « Note du jour » : la note titrée du jour (ex. « 11 novembre 2026 »).
  * Si elle existe déjà, on l'ouvre simplement — la capture du jour reste
  * un seul et même endroit, jamais une ribambelle de doublons.
  */
 export async function createDailyNote(): Promise<void> {
-  const title = new Date().toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
-  const existing = get(notes).find((n) => n.title === title);
+  const title = longDate(locale);
+  // A note made before the interface changed language is still today's note.
+  const titles = [title, longDate('en-US'), longDate('en-GB'), longDate('fr-FR')];
+  const existing = get(notes).find((n) => titles.includes(n.title));
   if (existing) {
     await selectNote(existing.id);
-    announce(`« ${title} » est déjà là.`);
+    announce(tr('“{title}” is already there.', { title }));
     return;
   }
   await flushSave();
   try {
     const note = await api.createNote({ title });
     adoptNewNote(note);
-    announce(`« ${title} » créée.`);
+    announce(tr('“{title}” created.', { title }));
   } catch {
     saveState.set('error');
   }
@@ -446,7 +448,7 @@ export async function deleteNote(id: string): Promise<void> {
     markSavedIfIdle();
     void refreshTrash();
     void refreshReview();
-    announce('Note déplacée à la corbeille — restauration possible depuis « Corbeille ».');
+    announce(tr('Note moved to the trash — you can restore it from “Trash”.'));
   } catch {
     saveState.set('error');
   }
@@ -462,9 +464,9 @@ export async function restoreTrashedNote(id: string): Promise<void> {
     notes.update((list) => [...list, restored]);
     void refreshReview();
     void refreshInbox();
-    announce(`« ${restored.title || 'Sans titre'} » restaurée.`);
+    announce(tr('“{title}” restored.', { title: restored.title || tr('Untitled') }));
   } catch {
-    announce("La restauration n'a pas pu aboutir.");
+    announce(tr('The note could not be restored.'));
   }
 }
 
@@ -478,7 +480,7 @@ export async function deleteTrashedForever(id: string): Promise<boolean> {
     void refreshReview();
     return true;
   } catch {
-    announce("La suppression définitive n'a pas pu aboutir.");
+    announce(tr('The note could not be deleted forever.'));
     return false;
   }
 }
@@ -490,9 +492,9 @@ export async function emptyTrashAll(): Promise<void> {
     for (const note of get(trashedNotes)) saveQueue.discard(note.id);
     trashedNotes.set([]);
     void refreshReview();
-    announce(n === 0 ? 'La corbeille était déjà vide.' : `${n} note${n > 1 ? 's' : ''} détruite${n > 1 ? 's' : ''} définitivement.`);
+    announce(n === 0 ? tr('The trash was already empty.') : trn(n, '{n} note deleted forever.', '{n} notes deleted forever.'));
   } catch {
-    announce("Le vidage de la corbeille n'a pas pu aboutir.");
+    announce(tr('The trash could not be emptied.'));
   }
 }
 
@@ -505,7 +507,7 @@ export async function emptyTrashAll(): Promise<void> {
 export const folderError = writable<string | null>(null);
 
 function folderErrorText(err: unknown): string {
-  return err instanceof Error ? err.message : "L'opération a échoué.";
+  return err instanceof Error ? err.message : tr('The operation failed.');
 }
 
 export async function createFolder(name: string, parentId: string | null = null): Promise<boolean> {
@@ -597,8 +599,8 @@ export async function applyFolderTemplate(parentId: string | null, tree: FolderS
   const n = res.created.length;
   announce(
     n === 0
-      ? 'Cette structure existe déjà : rien à créer.'
-      : `${n} dossier${n > 1 ? 's' : ''} créé${n > 1 ? 's' : ''}${res.existing > 0 ? `, ${res.existing} déjà présent${res.existing > 1 ? 's' : ''}` : ''}.`
+      ? tr('This structure already exists: nothing to create.')
+      : trn(n, '{n} folder created', '{n} folders created') + (res.existing > 0 ? tr(', {n} already there', { n: res.existing }) : '') + '.'
   );
   return res;
 }
@@ -693,7 +695,7 @@ export async function refreshInbox(): Promise<void> {
     const items: InboxItem[] = await api.inbox();
     inboxSuggestions.set(new Map(items.map((i) => [i.noteId, i.suggestions])));
   } catch (err) {
-    console.warn('Propositions de rangement indisponibles :', err);
+    console.warn(tr('Folder suggestions unavailable:'), err);
   }
 }
 
@@ -756,7 +758,7 @@ function notifyTransfer(kind: 'info' | 'error', text: string): void {
 }
 
 function transferErrorText(err: unknown): string {
-  return err instanceof Error ? err.message : "l'opération a échoué";
+  return err instanceof Error ? err.message : tr('the operation failed');
 }
 
 /** Exporte la note sélectionnée en Markdown autonome. */
@@ -766,9 +768,9 @@ export async function exportSelectedNote(): Promise<void> {
   await flushSave();
   try {
     const done = await api.exportNote(id);
-    if (done) notifyTransfer('info', 'Note exportée en Markdown.');
+    if (done) notifyTransfer('info', tr('Note exported as Markdown.'));
   } catch (err) {
-    notifyTransfer('error', `Échec de l'export : ${transferErrorText(err)}`);
+    notifyTransfer('error', tr('Export failed: {reason}', { reason: transferErrorText(err) }));
   }
 }
 
@@ -777,9 +779,9 @@ export async function exportAllNotes(): Promise<void> {
   await flushSave();
   try {
     const done = await api.exportAllNotes();
-    if (done) notifyTransfer('info', 'Archive d’export créée.');
+    if (done) notifyTransfer('info', tr('Export archive created.'));
   } catch (err) {
-    notifyTransfer('error', `Échec de l'export : ${transferErrorText(err)}`);
+    notifyTransfer('error', tr('Export failed: {reason}', { reason: transferErrorText(err) }));
   }
 }
 
@@ -789,12 +791,12 @@ export async function createBackup(): Promise<void> {
   const complete = await flushSave();
   try {
     const done = await api.createBackup();
-    if (done && complete) notifyTransfer('info', 'Sauvegarde créée.');
+    if (done && complete) notifyTransfer('info', tr('Backup created.'));
     else if (done) {
-      notifyTransfer('error', "Sauvegarde créée, mais sans vos dernières modifications : elles n'ont pas pu être enregistrées.");
+      notifyTransfer('error', tr('Backup created, but without your latest changes: they could not be saved.'));
     }
   } catch (err) {
-    notifyTransfer('error', `Échec de la sauvegarde : ${transferErrorText(err)}`);
+    notifyTransfer('error', tr('Backup failed: {reason}', { reason: transferErrorText(err) }));
   }
 }
 
@@ -813,7 +815,7 @@ export async function chooseBackupToRestore(): Promise<void> {
     if (!preview.path) return; // sélecteur annulé
     restorePreview.set(preview);
   } catch (err) {
-    notifyTransfer('error', `Sauvegarde refusée : ${transferErrorText(err)}`);
+    notifyTransfer('error', tr('Backup refused: {reason}', { reason: transferErrorText(err) }));
   }
 }
 
@@ -827,7 +829,7 @@ export async function restoreBackup(): Promise<void> {
     // déclencher pendant la restauration et écrire dans la base restaurée.
     if (!(await flushSave())) {
       throw new Error(
-        "des modifications n'ont pas pu être enregistrées. Copiez votre texte, puis réessayez ou relancez NoteCore"
+        tr('some changes could not be saved. Copy your text, then try again or restart NoteCore')
       );
     }
     const safetyPath = await api.restoreBackup(preview.path);
@@ -841,10 +843,10 @@ export async function restoreBackup(): Promise<void> {
     notifyTransfer(
       'info',
       safetyPath
-        ? `Sauvegarde restaurée. Vos données précédentes sont conservées dans ${safetyPath}.`
-        : 'Sauvegarde restaurée.'
+        ? tr('Backup restored. Your previous data is kept in {path}.', { path: safetyPath })
+        : tr('Backup restored.')
     );
   } catch (err) {
-    notifyTransfer('error', `Échec de la restauration : ${transferErrorText(err)}`);
+    notifyTransfer('error', tr('Restore failed: {reason}', { reason: transferErrorText(err) }));
   }
 }
