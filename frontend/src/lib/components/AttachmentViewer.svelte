@@ -10,6 +10,7 @@
    * son worker, une image par <img>.
    */
   import { onMount, tick } from 'svelte';
+  import { modal } from '../utils/modal';
   import Icon from './Icon.svelte';
   import { api } from '../api/client';
   import { renderMarkdown } from '../editor/markdown';
@@ -38,7 +39,6 @@
   let pdfEl = $state<HTMLDivElement | null>(null);
   let pdfDoc: PdfDoc | null = null;
   let pdfPages = $state(0);
-  let dialogEl = $state<HTMLDivElement | null>(null);
 
   const MAX_TEXT_CHARS = 1_000_000;
   const MAX_ROWS = 500;
@@ -270,69 +270,52 @@
     if (id) void selectNote(id);
   }
 
-  onMount(() => {
-    const restoreTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogEl?.focus();
-    function onKeydown(e: KeyboardEvent): void {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeViewer();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        stepViewer(1);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        stepViewer(-1);
-      } else if ((e.key === '+' || e.key === '=') && (kind === 'image' || kind === 'pdf')) {
-        e.preventDefault();
-        zoomBy(1.25);
-      } else if (e.key === '-' && (kind === 'image' || kind === 'pdf')) {
-        e.preventDefault();
-        zoomBy(0.8);
-      }
+  onMount(() => () => observer?.disconnect());
+
+  const behave = modal(closeViewer, (e) => {
+    const zoomable = kind === 'image' || kind === 'pdf';
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepViewer(e.key === 'ArrowRight' ? 1 : -1);
+    } else if (zoomable && (e.key === '+' || e.key === '=' || e.key === '-')) {
+      e.preventDefault();
+      zoomBy(e.key === '-' ? 0.8 : 1.25);
     }
-    document.addEventListener('keydown', onKeydown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeydown, true);
-      observer?.disconnect();
-      restoreTo?.focus();
-    };
   });
 </script>
 
 {#if file}
-  <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && closeViewer()}>
-    <div class="viewer" bind:this={dialogEl} role="dialog" aria-modal="true" aria-label={`Lecture de ${file.filename}`} tabindex="-1">
+  <div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && closeViewer()}>
+    <div class="dialog viewer" {@attach behave} role="dialog" aria-modal="true" aria-label={`Lecture de ${file.filename}`} tabindex="-1">
       <header>
         <div class="title">
-          <Icon name={kind === 'image' ? 'image' : kind === 'archive' ? 'file-archive' : kind === 'pdf' || kind === 'markdown' || kind === 'text' || kind === 'table' ? 'file-text' : kind === 'audio' ? 'music' : kind === 'video' ? 'film' : 'file'} size={17} />
           <div class="names">
             <strong title={file.filename}>{file.filename}</strong>
-            <span>{KIND_LABELS[kind]} · {formatBytes(file.size)}{#if pdfPages} · {pdfPages} page{pdfPages > 1 ? 's' : ''}{/if} · dans « {file.noteTitle || 'Sans titre'} »</span>
+            <span>{KIND_LABELS[kind]}, {formatBytes(file.size)}{#if pdfPages}, {pdfPages} page{pdfPages > 1 ? 's' : ''}{/if}, dans « {file.noteTitle || 'Sans titre'} »</span>
           </div>
         </div>
 
         <div class="actions">
           {#if total > 1}
-            <button class="icon" aria-label="Fichier précédent" title="Précédent — ←" disabled={position <= 0} onclick={() => stepViewer(-1)}><Icon name="chevron-left" size={16} /></button>
+            <button class="icon-btn" aria-label="Fichier précédent" title="Précédent (←)" disabled={position <= 0} onclick={() => stepViewer(-1)}><Icon name="chevron-left" size={16} /></button>
             <span class="count">{position + 1} / {total}</span>
-            <button class="icon" aria-label="Fichier suivant" title="Suivant — →" disabled={position >= total - 1} onclick={() => stepViewer(1)}><Icon name="chevron-right" size={16} /></button>
+            <button class="icon-btn" aria-label="Fichier suivant" title="Suivant (→)" disabled={position >= total - 1} onclick={() => stepViewer(1)}><Icon name="chevron-right" size={16} /></button>
           {/if}
           {#if kind === 'image' || kind === 'pdf'}
-            <button class="icon" aria-label="Zoom arrière" title="Zoom arrière — -" onclick={() => zoomBy(0.8)}><Icon name="zoom-out" size={16} /></button>
-            <button class="zoom" title="Taille d'origine" onclick={() => (zoom = 1)}>{Math.round(zoom * 100)} %</button>
-            <button class="icon" aria-label="Zoom avant" title="Zoom avant — +" onclick={() => zoomBy(1.25)}><Icon name="zoom-in" size={16} /></button>
+            <button class="icon-btn" aria-label="Zoom arrière" title="Zoom arrière (-)" onclick={() => zoomBy(0.8)}><Icon name="zoom-out" size={16} /></button>
+            <button class="btn ghost sm" title="Taille d'origine" onclick={() => (zoom = 1)}>{Math.round(zoom * 100)} %</button>
+            <button class="icon-btn" aria-label="Zoom avant" title="Zoom avant (+)" onclick={() => zoomBy(1.25)}><Icon name="zoom-in" size={16} /></button>
           {/if}
           <span class="sep"></span>
-          <button class="btn" title="Ouvrir avec l'application du système" onclick={() => void openWithSystem()}><Icon name="external-link" size={14} /> Ouvrir</button>
-          <button class="btn" title="Enregistrer une copie" onclick={() => void saveAs()}><Icon name="download" size={14} /> Enregistrer</button>
-          <button class="btn" title="Aller à la note" onclick={goToNote}><Icon name="notes" size={14} /> Note</button>
-          <button class="icon" aria-label="Fermer" title="Fermer — Échap" onclick={closeViewer}><Icon name="x" size={17} /></button>
+          <button class="btn sm" title="Ouvrir avec l'application du système" onclick={() => void openWithSystem()}>Ouvrir</button>
+          <button class="btn sm" title="Enregistrer une copie" onclick={() => void saveAs()}>Enregistrer</button>
+          <button class="btn sm" title="Aller à la note" onclick={goToNote}>Voir la note</button>
+          <button class="icon-btn" aria-label="Fermer" title="Fermer (Échap)" onclick={closeViewer}><Icon name="x" size={17} /></button>
         </div>
       </header>
 
       {#if notice}
-        <p class="notice" role="alert">{notice}</p>
+        <p class="message error" role="alert">{notice}</p>
       {/if}
 
       <div class="body" class:centered={kind === 'image' || kind === 'audio' || kind === 'video'}>
@@ -395,49 +378,21 @@
 {/if}
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 160;
-    display: grid;
-    place-items: center;
-    padding: 1rem;
-    background: var(--scrim);
-    backdrop-filter: blur(4px);
-  }
   .viewer {
-    display: flex;
-    flex-direction: column;
-    width: min(70rem, 100%);
-    height: min(52rem, 100%);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
+    --dialog-w: 70rem;
+    height: min(52rem, calc(100vh - 3rem));
     overflow: hidden;
-    outline: none;
-    animation: pop 0.16s var(--ease);
-  }
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: scale(0.99);
-    }
   }
   header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.8rem;
-    padding: 0.6rem 0.8rem 0.6rem 1rem;
+    gap: 1rem;
+    padding: 0.7rem 0.8rem 0.7rem 1.2rem;
     border-bottom: 1px solid var(--border);
   }
   .title {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
     min-width: 0;
-    color: var(--accent-text);
   }
   .names {
     display: grid;
@@ -474,51 +429,14 @@
     margin: 0 0.3rem;
     background: var(--border);
   }
-  .icon,
-  .btn,
-  .zoom {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    height: 30px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-soft);
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-  .icon {
-    width: 30px;
-  }
-  .btn,
-  .zoom {
-    padding: 0 0.6rem;
-  }
-  .icon:hover:not(:disabled),
-  .btn:hover,
-  .zoom:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .icon:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-  .notice {
-    margin: 0;
-    padding: 0.5rem 1rem;
-    background: var(--danger-soft);
-    color: var(--danger);
-    font-size: 0.82rem;
+  .message {
+    border-radius: 0;
   }
   .body {
     flex: 1;
     min-height: 0;
     overflow: auto;
-    background: var(--app-bg);
+    background: var(--panel);
   }
   .body.centered {
     display: grid;
@@ -667,10 +585,5 @@
   }
   .archive li.dir {
     color: var(--text-soft);
-  }
-  @media (max-width: 860px) {
-    .btn {
-      padding: 0 0.4rem;
-    }
   }
 </style>
