@@ -62,6 +62,22 @@
   }
 }
 
+/* La couverture devient l'en-tête de la liste (utils/motion.ts). */
+::view-transition-group(notebook) {
+  animation-duration: var(--scene);
+  animation-timing-function: var(--ease);
+}
+::view-transition-old(notebook),
+::view-transition-new(notebook) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+}
+
 /* --- couleurs de matière (utils/covers.ts, notes.FolderColors) ------------
  * Calculées, pas choisies à l'œil : les clartés sont étalées pour que deux
  * cahiers restent distincts avec un daltonisme. scripts/test-covers.ts vérifie

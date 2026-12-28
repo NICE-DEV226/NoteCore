@@ -443,6 +443,7 @@
   }
   /* La couverture du cahier : la matière se reconnaît avant de lire son nom. */
   header.cover {
+    view-transition-name: notebook;
     --text-soft: var(--on-cover);
     --text-faint: var(--on-cover);
     --hover: color-mix(in oklab, var(--on-cover) 16%, transparent);

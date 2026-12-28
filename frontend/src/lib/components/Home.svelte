@@ -16,7 +16,7 @@
   import { excerpt, formatRelative, formatUntil } from '../utils/format';
   import { folderPath, pathLabel, subtreeIds } from '../utils/folders';
   import { DAY, outlook, recall } from '../utils/memory';
-  import { duration } from '../utils/motion';
+  import { duration, morph } from '../utils/motion';
   import type { Note } from '../api/types';
 
   const todayRaw = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -116,7 +116,7 @@
               values={$memory
                 ? (cardsByRoot.get(node.folder.id) ?? []).map((c) => recall($memory, c, now + shown.current * DAY))
                 : []}
-              onclick={() => openView({ kind: 'folder', folderId: node.folder.id })}
+              onclick={(e) => morph(e, () => openView({ kind: 'folder', folderId: node.folder.id }))}
             />
           {/each}
           {#if $inboxCount > 0}
