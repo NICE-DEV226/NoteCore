@@ -10,10 +10,13 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # Nothing to package when only text changed. Tags ignore this filter.
+    paths-ignore: ['docs/**', 'site/**', '**.md']
 
+# One build per commit: merges in quick succession no longer cancel each other.
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: true
+  group: release-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read

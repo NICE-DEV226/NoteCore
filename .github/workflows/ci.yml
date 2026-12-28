@@ -11,9 +11,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  # Une nouvelle poussée remplace la précédente, sauf pour une version.
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  # On main every commit keeps its own result: merges a few seconds apart used
+  # to cancel each other. On a pull request, a new push replaces the last one.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # La version d'Ubuntu est figée volontairement : le job « application »
 # compile contre la WebKitGTK du système, dont le nom de paquet change
