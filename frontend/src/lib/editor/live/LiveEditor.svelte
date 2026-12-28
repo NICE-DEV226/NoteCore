@@ -396,6 +396,11 @@
       background: color-mix(in oklab, var(--accent) 24%, transparent);
     }
 
+    /* Une ligne vide sépare deux paragraphes : elle n'en prend pas la place. */
+    .cm-blank {
+      line-height: 1.15;
+    }
+
     /* --- titres --- */
     .cm-h {
       font-family: var(--font-heading);

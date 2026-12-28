@@ -30,6 +30,7 @@ function dressLine(state: EditorState, number: number, out: Range<Decoration>[],
   }
   if (!isProse(b)) return;
 
+  if (line.length === 0) return look('cm-blank');
   const start = line.from + b.prefix;
   if (b.quote) look('cm-quote');
   if (b.kind === 'heading') look(`cm-h cm-h${b.level}`);
