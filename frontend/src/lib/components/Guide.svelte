@@ -6,6 +6,7 @@
    */
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
+  import MemorySquares from './MemorySquares.svelte';
   import Brand from './Brand.svelte';
   import { api } from '../api/client';
   import type { AppInfo } from '../api/types';
@@ -166,6 +167,10 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
             </div>
             <ul class="points">
               <li><Icon name="play" size={16} /><span>« Réviser », à gauche, lance la séance. <kbd>Espace</kbd> retourne, <kbd>1</kbd>–<kbd>4</kbd> répondent.</span></li>
+              <li class="legend">
+                <span class="demo"><MemorySquares values={[1, 0.85, 0.7, 0.55, null]} /></span>
+                <span>Chaque carte est un carré sur son cahier : <strong>plein</strong>, vous la savez ; il <strong>rapetisse</strong> avec l'oubli ; <strong>vide</strong>, elle reste à apprendre. Sur l'accueil, avancez le curseur jusqu'à votre examen.</span>
+              </li>
               <li><Icon name="rotate" size={16} /><span>L'algorithme FSRS espace les révisions selon vos réponses, en local.</span></li>
             </ul>
           {:else}
@@ -247,6 +252,12 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
     padding: 0;
     list-style: none;
   }
+  .demo {
+    display: grid;
+    height: 18px;
+    margin-top: 0.15rem;
+    color: var(--accent-text);
+  }
   .points li {
     display: grid;
     grid-template-columns: 16px 1fr;
@@ -254,7 +265,10 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
     align-items: start;
     line-height: 1.5;
   }
-  .points :global(svg) {
+  .points .legend {
+    grid-template-columns: 90px 1fr;
+  }
+  .points > li:not(.legend) > :global(svg) {
     margin-top: 0.15rem;
     color: var(--text-faint);
   }
