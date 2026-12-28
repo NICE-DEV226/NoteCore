@@ -19,6 +19,21 @@ Un premier essai représentait les dossiers par des couvertures de cahier. Il a 
 
 Dans l'ordre : reprendre une note, traiter ce qui attend, ouvrir un dossier. La mémoire vient en dernier. Un futur module ajoute une ligne à « À traiter » ou un bloc en bas de page ; il ne réorganise pas l'accueil.
 
+## La liste de notes
+
+On la parcourt du regard pour retrouver une note, on ne la lit pas. Chaque chose a donc une place fixe.
+
+- **Trois colonnes** : le repère du dossier, le titre, la date courte. Le titre commence toujours au même endroit.
+- **Une seule ligne sous le titre**, plus pâle : le dossier, puis le début du texte. Les titres internes de la note en sont retirés, ils répétaient le sien.
+- **Pas d'étiquettes dans les lignes.** Elles mélangeaient deux classements dans le même espace.
+- **Toutes les lignes ont la même hauteur** : la liste ne monte que celles qui se voient, et reste fluide avec des milliers de notes (`utils/rows.ts`).
+
+## Les étiquettes
+
+Une liste de A à Z, le même `#` devant chacune, le nombre de notes à droite. Les sept plus utilisées d'abord visibles, les autres à la demande.
+
+L'ancien nuage grossissait les étiquettes fréquentes. Les mesures vont contre : l'ordre alphabétique fait trouver plus vite, et une taille variable n'apporte rien de sûr par rapport à une liste ([Halvey et Keane, 2007](https://archives.iw3c2.org/www2007/htmlposters/poster988/index.html), [Hearst et Rosner, 2008](https://people.ischool.berkeley.edu/~hearst/papers/tagclouds.pdf)).
+
 ## Les carrés de mémoire
 
 Chaque carte de révision est un carré, celui du logo, sur la ligne de son dossier.
