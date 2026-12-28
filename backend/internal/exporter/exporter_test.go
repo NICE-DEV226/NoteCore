@@ -174,3 +174,40 @@ func TestSanitize(t *testing.T) {
 }
 
 func strPtrT(s string) *string { return &s }
+
+// exportedBodies relit tous les .md du dossier, par nom de fichier.
+func exportedBodies(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(dir, "*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, p := range paths {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[filepath.Base(p)] = string(raw)
+	}
+	return out
+}
+
+func TestSyncTitresEnCollision(t *testing.T) {
+	svc := newSvc(t)
+	for i, title := range []string{"A", "A", "A-2", "Cours", "cours"} {
+		mustNote(t, svc, title, "contenu "+string(rune('0'+i)))
+	}
+	dir := t.TempDir()
+	if _, err := New(svc).Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	files := exportedBodies(t, dir)
+	seen := map[string]bool{}
+	for name := range files {
+		seen[strings.ToLower(name)] = true
+	}
+	if len(files) != 5 || len(seen) != 5 {
+		t.Fatalf("5 notes doivent donner 5 fichiers distincts, même sans la casse : %v", files)
+	}
+}

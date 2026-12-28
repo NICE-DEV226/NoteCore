@@ -213,18 +213,18 @@ func plan(all []notes.Note, folders []notes.Folder) (map[string]string, map[stri
 	})
 
 	targets := make(map[string]string, len(items))
-	counts := map[string]int{}
+	// En minuscules : Windows et macOS confondent « Cours.md » et « cours.md ».
+	used := make(map[string]bool, len(items))
 	for _, it := range items {
-		key := it.relDir + "/" + it.base
-		counts[key]++
-		name := it.base
-		if counts[key] > 1 {
-			name = fmt.Sprintf("%s-%d", it.base, counts[key])
-		}
-		rel := name + ".md"
+		stem := it.base
 		if it.relDir != "" {
-			rel = it.relDir + "/" + rel
+			stem = it.relDir + "/" + it.base
 		}
+		rel := stem + ".md"
+		for i := 2; used[strings.ToLower(rel)]; i++ {
+			rel = fmt.Sprintf("%s-%d.md", stem, i)
+		}
+		used[strings.ToLower(rel)] = true
 		targets[rel] = it.body
 	}
 	return targets, dirs, nil
