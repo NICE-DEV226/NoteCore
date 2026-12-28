@@ -4,7 +4,7 @@
  * (et à la demande dans Paramètres). Hors ligne ou API muette → rien ne
  * s'affiche : l'app reste 100 % fonctionnelle sans Internet.
  *
- * « Mettre à jour » enchaîne téléchargement → vérification SHA256 →
+ * « Mettre à jour » enchaîne signature → téléchargement → SHA256 →
  * installation adaptée au mode d'installation → redémarrage quand
  * c'est possible. La progression du téléchargement arrive par événement
  * Wails ; en mode mock/navigateur, elle reste à zéro.
@@ -55,7 +55,8 @@ export async function applyUpdate(): Promise<string | null> {
     const res = await api.applyUpdate();
     return res.message || 'Mise à jour installée.';
   } catch (err) {
-    return err instanceof Error ? err.message : 'Mise à jour impossible.';
+    // Wails rejette avec une chaîne : elle dit quoi faire (signature absente…).
+    return err instanceof Error ? err.message : typeof err === 'string' && err ? err : 'Mise à jour impossible.';
   } finally {
     stop();
     updateApplying.set(false);
