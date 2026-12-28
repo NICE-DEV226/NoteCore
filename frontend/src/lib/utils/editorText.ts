@@ -1,6 +1,9 @@
 /**
  * Helpers purs de l'éditeur : pièces jointes. Aucun état Svelte ici — tout est testable.
  */
+
+import { tr } from '../i18n.ts';
+
 /** Borne miroir du backend : refuser tôt évite un aller-retour inutile. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
@@ -14,7 +17,7 @@ export function looksLikeImage(file: File): boolean {
 
 /** Légende sûre pour un lien/une image Markdown. */
 export function altText(name: string): string {
-  return name.replace(/[[\]\n\r]/g, ' ').trim() || 'pièce jointe';
+  return name.replace(/[[\]\n\r]/g, ' ').trim() || tr('attachment');
 }
 
 /** Lit un fichier en base64 (sans le préfixe data:). */
@@ -26,7 +29,7 @@ export function readFileAsBase64(file: File): Promise<string> {
       const comma = result.indexOf(',');
       resolve(comma >= 0 ? result.slice(comma + 1) : '');
     };
-    reader.onerror = () => reject(reader.error ?? new Error('lecture impossible'));
+    reader.onerror = () => reject(reader.error ?? new Error(tr('could not be read')));
     reader.readAsDataURL(file);
   });
 }
@@ -41,7 +44,7 @@ export function stripAttachmentRefs(content: string, attachmentId: string): stri
 
 /** Libellé court d'une pièce jointe : taille lisible, nom complet en info. */
 export function attachmentSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} Mio`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} Kio`;
+  if (bytes >= 1024 * 1024) return tr('{n} MiB', { n: (bytes / (1024 * 1024)).toFixed(1) });
+  if (bytes >= 1024) return tr('{n} KiB', { n: Math.round(bytes / 1024) });
   return `${bytes} o`;
 }

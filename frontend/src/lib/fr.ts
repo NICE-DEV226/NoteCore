@@ -5,5 +5,20 @@ export const FR: Record<string, string> = {
   'Cannot follow the system theme:': 'Impossible de suivre le thème système :',
   'Try again': 'Réessayer',
   'Opening your workspace…': 'Ouverture de votre espace de travail…',
-  'Some changes are not saved yet.': 'Des modifications ne sont pas encore enregistrées.'
+  'Markdown': 'Markdown',
+  'Table': 'Tableau',
+  'attachment': 'fichier joint',
+  'The files could not be read.': 'Les fichiers sont illisibles.',
+  'Image': 'Image',
+  'Text and code': 'Texte et code',
+  'Archive': 'Archive',
+  'Audio': 'Audio',
+  'Video': 'Vidéo',
+  'Other': 'Autre',
+  '{n} MiB': '{n} Mio',
+  '{n} KiB': '{n} Kio',
+  'Some changes are not saved yet.': 'Des modifications ne sont pas encore enregistrées.',
+  'could not be read': 'lecture impossible',
+  'just now': 'à l\'instant',
+  'in a moment': 'dans un instant'
 };

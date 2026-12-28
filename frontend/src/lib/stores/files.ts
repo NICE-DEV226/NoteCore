@@ -7,6 +7,7 @@
 import { get, writable } from 'svelte/store';
 import { api } from '../api/client';
 import type { AttachmentRef } from '../api/types';
+import { tr } from '../i18n.ts';
 
 export const attachmentIndex = writable<AttachmentRef[]>([]);
 export const attachmentIndexError = writable<string | null>(null);
@@ -16,7 +17,7 @@ export async function refreshAttachmentIndex(): Promise<void> {
     attachmentIndex.set(await api.listAllAttachments());
     attachmentIndexError.set(null);
   } catch (err) {
-    attachmentIndexError.set(err instanceof Error ? err.message : 'Les fichiers sont illisibles.');
+    attachmentIndexError.set(err instanceof Error ? err.message : tr('The files could not be read.'));
   }
 }
 
@@ -84,19 +85,19 @@ export function kindOf(a: { filename: string; mime: string }): FileKind {
 }
 
 export const KIND_LABELS: Record<FileKind, string> = {
-  image: 'Image',
+  image: tr('Image'),
   pdf: 'PDF',
-  markdown: 'Markdown',
-  text: 'Texte et code',
-  table: 'Tableau',
-  archive: 'Archive',
-  audio: 'Audio',
-  video: 'Vidéo',
-  other: 'Autre'
+  markdown: tr('Markdown'),
+  text: tr('Text and code'),
+  table: tr('Table'),
+  archive: tr('Archive'),
+  audio: tr('Audio'),
+  video: tr('Video'),
+  other: tr('Other')
 };
 
 export function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} Mio`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} Kio`;
+  if (bytes >= 1024 * 1024) return tr('{n} MiB', { n: (bytes / (1024 * 1024)).toFixed(1) });
+  if (bytes >= 1024) return tr('{n} KiB', { n: Math.round(bytes / 1024) });
   return `${bytes} o`;
 }
