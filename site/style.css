@@ -174,6 +174,16 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bord
 .private p { margin-top: 0.4rem; color: oklch(0.87 0.012 250); }
 .private img { display: block; width: 100%; max-width: 30rem; height: auto; border-radius: 12px; }
 
+/* --- la suite ------------------------------------------------------------- */
+.next { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 7vw, 7rem); padding: var(--gap) var(--side); }
+.next > div p { margin-top: 1.4rem; }
+.next ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.next li { display: grid; grid-template-columns: 2.5rem 1fr; padding: 1.35rem 0; border-top: 1px solid var(--line); counter-increment: step; }
+.next li:last-child { border-bottom: 1px solid var(--line); }
+.next li::before { content: counter(step); grid-row: span 2; color: var(--soft); font: 660 1.4rem/1.25 Bricolage, sans-serif; }
+.next h3 { font: 660 1.4rem/1.25 Bricolage, sans-serif; letter-spacing: -0.015em; }
+.next li p { margin-top: 0.35rem; color: var(--soft); }
+
 /* --- le rappel ------------------------------------------------------------ */
 .recall { padding: clamp(4rem, 9vw, 8rem) var(--side); background: var(--signal); }
 .card { margin-top: 2.5rem; min-height: 15rem; }
@@ -201,7 +211,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1r
 footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 
 @media (max-width: 60rem) {
-  .split, .head, .sort, .resume, .private { grid-template-columns: minmax(0, 1fr); }
+  .split, .head, .sort, .resume, .private, .next { grid-template-columns: minmax(0, 1fr); }
   .sort img { justify-self: start; }
   .resume .palette { left: auto; right: 0; }
 }
