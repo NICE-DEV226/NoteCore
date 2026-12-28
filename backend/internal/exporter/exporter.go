@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 )
 
@@ -73,21 +74,21 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 
 	all, err := s.svc.ListNotes(ctx)
 	if err != nil {
-		return res, fmt.Errorf("export : lecture des notes : %w", err)
+		return res, lang.Errorf("export: reading the notes: %w", err)
 	}
 	folders, err := s.svc.ListFolders(ctx)
 	if err != nil {
-		return res, fmt.Errorf("export : lecture des dossiers : %w", err)
+		return res, lang.Errorf("export: reading the folders: %w", err)
 	}
 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return res, fmt.Errorf("export : création du dossier : %w", err)
+		return res, lang.Errorf("export: creating the folder: %w", err)
 	}
 	// Tout passe par `root` : un chemin du manifeste ou un lien posé dans le
 	// dossier, qui peut venir d'un tiers, ne mène jamais au-dehors.
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return res, fmt.Errorf("export : ouverture du dossier : %w", err)
+		return res, lang.Errorf("export: opening the folder: %w", err)
 	}
 	defer root.Close()
 
@@ -166,7 +167,7 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		if err := writeAtomic(root, rel, body); err != nil {
 			failed++
 			if firstErr == nil {
-				firstErr = fmt.Errorf("%s : %w", rel, err)
+				firstErr = fmt.Errorf("%s: %w", rel, err)
 			}
 		}
 	}
@@ -177,7 +178,7 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 	}
 
 	if failed > 0 {
-		return res, fmt.Errorf("export : %d fichier(s) non écrit(s), dont %w", failed, firstErr)
+		return res, lang.Errorf("export: %d file(s) not written, including %w", failed, firstErr)
 	}
 
 	res.Files = len(targets)
@@ -241,7 +242,7 @@ func plan(all []notes.Note, folders []notes.Folder, foreign func(rel, body strin
 		}
 		segs, ok := resolve(strPtr(n.FolderID), map[string]bool{})
 		if !ok {
-			return nil, nil, fmt.Errorf("export : arborescence de dossiers invalide")
+			return nil, nil, lang.Errorf("export: invalid folder tree")
 		}
 		for i := range segs {
 			dirs[strings.Join(segs[:i+1], "/")] = true
@@ -393,7 +394,7 @@ func readManifest(root *os.Root) (manifest, error) {
 		return m, nil
 	}
 	if err != nil {
-		return m, fmt.Errorf("export : manifeste illisible : %w", err)
+		return m, lang.Errorf("export: unreadable manifest: %w", err)
 	}
 	if err := json.Unmarshal(raw, &m); err != nil || m.Version != manifestVer {
 		// Manifeste corrompu ou d'une autre version : on ne touche à rien —
@@ -405,7 +406,7 @@ func readManifest(root *os.Root) (manifest, error) {
 
 func writeManifest(root *os.Root, m manifest) error {
 	if err := writeAtomic(root, ManifestName, string(mustJSON(m))); err != nil {
-		return fmt.Errorf("export : manifeste : %w", err)
+		return lang.Errorf("export: manifest: %w", err)
 	}
 	return nil
 }
