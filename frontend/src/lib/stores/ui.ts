@@ -35,8 +35,11 @@ editorMode.subscribe((mode) => {
  * Ce que montre la zone principale quand aucune note n'est ouverte. Une seule
  * valeur, donc une seule destination à la fois ; seule « notes » a la liste à côté.
  */
-export type Page = 'home' | 'notes' | 'files' | 'trash';
+export type Page = 'home' | 'notes' | 'tasks' | 'files' | 'trash';
 export const page = writable<Page>('home');
+
+/** Endroit où poser le curseur dans la note qu'on ouvre. */
+export const openAt = writable<{ noteId: string; at: number } | null>(null);
 
 /** Palette de commandes (Ctrl/Cmd+K). */
 export const paletteOpen = writable(false);

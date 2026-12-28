@@ -9,7 +9,8 @@
   import Icon from './Icon.svelte';
   import MemoryRows from './MemoryRows.svelte';
   import MemoryTimeline from './MemoryTimeline.svelte';
-  import { covers, createNote, folders, folderTree, inboxCount, notes, openView, selectNote } from '../stores/workspace';
+  import { covers, createNote, folders, folderTree, goTo, inboxCount, notes, openView, selectNote } from '../stores/workspace';
+  import { openTasks } from '../stores/tasks';
   import { templateDialog } from '../stores/ui';
   import { mastery, memory, reviewStats, startReview } from '../stores/review';
   import { openGuide } from '../stores/guide';
@@ -122,7 +123,7 @@
           {/if}
         </section>
 
-        {#if hasCards || $inboxCount > 0}
+        {#if hasCards || $openTasks.tasks > 0 || $inboxCount > 0}
           <section aria-labelledby="home-todo">
             <h2 id="home-todo">À traiter</h2>
             {#if hasCards}
@@ -137,6 +138,15 @@
                   {/if}
                 </div>
                 {#if due + fresh > 0}<button class="btn primary sm" onclick={() => void startReview()}>Réviser</button>{/if}
+              </div>
+            {/if}
+            {#if $openTasks.tasks > 0}
+              <div class="task">
+                <div>
+                  <strong>{$openTasks.tasks} tâche{s($openTasks.tasks)} à faire</strong>
+                  <span>Dans {$openTasks.notes} note{s($openTasks.notes)}</span>
+                </div>
+                <button class="btn sm" onclick={() => void goTo('tasks')}>Voir</button>
               </div>
             {/if}
             {#if $inboxCount > 0}
