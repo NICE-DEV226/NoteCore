@@ -12,7 +12,7 @@
   import { api } from '../../api/client';
   import { nextClozeNumber } from '../../utils/cards';
   import { apply, backspace, deleteForward, enter, indent, leaveLastBlock, lineStyle, move, skip } from './commands';
-  import { blockAt, blocksField, contentStart, core, foreign, lineSpans, mathOn, region, settled, typingField } from './core';
+  import { blockAt, blocksField, contentStart, core, foreign, lineSpans, mathOn, region, settled, settleHeld, typingField } from './core';
   import { dress } from './dress';
   import { activeTypes, clearTypes, hide, linkTo, styleOf, toggleType, type LineStyle, type Target } from './edit';
   import type { Span, SpanType } from './inline';
@@ -150,6 +150,8 @@
       keymap.of(standardKeymap),
       EditorView.domEventHandlers({
         blur: () => onblur(),
+        // Le navigateur livre le dernier caractère juste après l'événement.
+        compositionend: (_e, v) => void setTimeout(() => !v.compositionStarted && settleHeld(v)),
         // Lu ici plutôt que dans les raccourcis : Maj et Verr. Maj changent la lettre reçue.
         keydown: (e) => {
           const key = e.key.toLowerCase();

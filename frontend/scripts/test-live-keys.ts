@@ -1,6 +1,6 @@
 // Une séance d'écriture entière, touche après touche, sans jamais voir un symbole.
 import { EditorSelection, EditorState, type StateCommand, type Transaction } from '@codemirror/state';
-import { blocksField, core, mathOn } from '../src/lib/editor/live/core.ts';
+import { blocksField, core, mathOn, settleHeld } from '../src/lib/editor/live/core.ts';
 import { apply, backspace, deleteForward, enter, hiddenIn, indent, leaveLastBlock, lineStyle } from '../src/lib/editor/live/commands.ts';
 import { isProse } from '../src/lib/editor/live/blocks.ts';
 import { hide, toggleType } from '../src/lib/editor/live/edit.ts';
@@ -38,6 +38,25 @@ const bold: StateCommand = apply((t, b, f, e, m) => toggleType(t, b, f, e, 'stro
 
 const after = (sample: string, ...steps: (StateCommand | string)[]): string =>
   show(steps.reduce((s, step) => (typeof step === 'string' ? typeIn(s, step) : run(s, step)), open(sample)));
+
+// Accent composé : le clavier pose « ^ », puis le remplace par « ê ».
+let strict = true;
+function compose(s: EditorState, ...steps: string[]): EditorState {
+  let at: { from: number; to: number } = s.selection.main;
+  for (const text of steps) {
+    s = s.update({ changes: { from: at.from, to: at.to, insert: text }, selection: { anchor: at.from + text.length }, userEvent: 'input.type.compose' }).state;
+    // Rien ne bouge sous le clavier tant que le caractère n'est pas fini.
+    if (strict) check(`en composant « ${text} »`, s.sliceDoc(at.from, at.from + text.length), text);
+    at = { from: at.from, to: at.from + text.length };
+  }
+  return run(s, settleHeld);
+}
+check('accent composé dans le gras, après un espace', show(typeIn(compose(typeIn(run(open('|'), bold), 'fête '), '^', 'ê'), 'tre')), '**fête être|**');
+check('accent composé en premier dans le gras', show(typeIn(compose(run(open('|'), bold), '^', 'ê'), 'tre')), '**être|**');
+check('accent composé après le gras retiré', show(typeIn(compose(run(typeIn(run(open('|'), bold), 'un'), bold), '^', 'ê'), 'x')), '**un**êx|');
+check('accent composé puis abandonné', show(typeIn(compose(typeIn(run(open('|'), bold), 'un '), '^', ''), 'x')), '**un x|**');
+check('accent composé sur une sélection', show(compose(open('a **‹bc** d›'), '^', 'ê')), 'a **ê|**');
+check('accent composé au milieu d’un mot', show(compose(open('a **b|c**'), '^', 'ê')), 'a **bê|c**');
 
 check('écrire une liste', after('|', '- un\ndeux\n\nfin'), '- un\n- deux\nfin|');
 check('liste numérotée, les suivants se décalent', after('1. un|\n2. deux', '\nx'), '1. un\n2. x|\n3. deux');
@@ -127,6 +146,7 @@ function visible(s: EditorState): string {
     .join('\n');
 }
 
+strict = false; // un accent posé sur un bloc entier est refusé, pas composé
 let raw = '';
 let moves = 0;
 const fixed = NOTE.split('\n').slice(NOTE.split('\n').indexOf('```'), -2).join('\n');
@@ -140,13 +160,14 @@ for (let round = 0; round < 150 && !raw; round++) {
     const b = rand(4) ? a : Math.min(limit, a + rand(60));
     if (rand(3)) s = s.update({ selection: EditorSelection.range(a, b), userEvent: 'select' }).state;
     const before = s;
-    const kind = rand(9);
+    const kind = rand(10);
     if (kind < 3) s = typeIn(s, ['mot', ' ', 'é x'][rand(3)]);
     else if (kind === 3) s = run(s, s.selection.main.empty ? backspace : (x) => (x.dispatch(x.state.update(x.state.replaceSelection(''), { userEvent: 'delete.selection' })), true));
     else if (kind === 4 && s.selection.main.empty) s = run(s, deleteForward);
     else if (kind === 5) s = typeIn(s, '\n');
     else if (kind === 6) s = run(s, apply((x, y, f, e, m) => toggleType(x, y, f, e, (['strong', 'em', 'mark'] as const)[rand(3)], m)));
     else if (kind === 7) s = run(s, apply((x, y, f, e, m) => hide(x, y, f, e, nextClozeNumber(s.doc.toString()), m)));
+    else if (kind === 8) s = compose(s, '^', ['ê', ''][rand(2)]);
     else s = run(s, lineStyle((['h2', 'bullet', 'number', 'task', 'text'] as const)[rand(5)]));
     moves++;
     past.push(`${kind} ${JSON.stringify([before.selection.main.from, before.selection.main.to])}`);

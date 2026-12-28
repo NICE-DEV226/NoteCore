@@ -3,7 +3,7 @@
  * modification avant d'être appliquée. Le document est le texte Markdown
  * lui-même : rien n'est converti, donc rien ne peut se perdre.
  */
-import { Annotation, EditorSelection, EditorState, Facet, StateEffect, StateField, Transaction, type Extension, type Line, type TransactionSpec } from '@codemirror/state';
+import { Annotation, EditorSelection, EditorState, Facet, StateEffect, StateField, Transaction, type Extension, type Line, type StateCommand, type TransactionSpec } from '@codemirror/state';
 import { isProse, readBlocks, readLine, type Block } from './blocks.ts';
 import { replaceText, spansOf, type Edited, type Typing } from './edit.ts';
 import type { Span } from './inline.ts';
@@ -31,6 +31,34 @@ export const typingField = StateField.define<Typing | null>({
   update(value, tr) {
     for (const e of tr.effects) if (e.is(setTyping)) return e.value;
     return tr.docChanged || tr.selection ? null : value;
+  }
+});
+
+/**
+ * Accent, idéogramme : le clavier compose encore. Retoucher la ligne à ce
+ * moment casserait la saisie, le texte attend donc tel quel et les règles
+ * s'appliquent une fois le caractère fini.
+ */
+interface Held {
+  /** Les lignes avant la composition, et la place du texte composé dans celles-ci. */
+  base: Region;
+  from: number;
+  to: number;
+  typing: Typing | null;
+  /** Dans le document actuel : fin des lignes, début et fin du texte composé. */
+  end: number;
+  at: number;
+  until: number;
+}
+const setHeld = StateEffect.define<Held>();
+const heldField = StateField.define<Held | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setHeld)) return e.value;
+    if (!value || tr.annotation(settled)) return null;
+    if (!tr.docChanged) return value;
+    if (!tr.isUserEvent('input.type')) return null;
+    return { ...value, end: tr.changes.mapPos(value.end, 1), at: tr.changes.mapPos(value.at, -1), until: tr.changes.mapPos(value.until, 1) };
   }
 });
 
@@ -133,6 +161,7 @@ const NEW_FENCE = /^\s{0,3}```$/;
 /** Fait suivre à une frappe, une suppression ou un collage les règles d'`edit.ts`. */
 function settle(tr: Transaction): Transaction | TransactionSpec | readonly TransactionSpec[] {
   if (!tr.docChanged || tr.annotation(settled) || !(tr.isUserEvent('input') || tr.isUserEvent('delete'))) return tr;
+  if (tr.startState.field(heldField) && tr.isUserEvent('input.type')) return tr;
   const changes: { from: number; to: number; insert: string }[] = [];
   tr.changes.iterChanges((from, to, _a, _b, text) => changes.push({ from, to, insert: text.toString() }));
   if (changes.length !== 1) return tr;
@@ -194,6 +223,13 @@ function settle(tr: Transaction): Transaction | TransactionSpec | readonly Trans
   const typing = state.field(typingField);
   const done = withoutLoneGap(replaceText(r.text, spansOf(r.text, r.blocks, state.facet(mathOn)), from - r.from, to - r.from, insert, typing), insert);
 
+  const raw = r.text.slice(0, changes[0].from - r.from) + insert + r.text.slice(changes[0].to - r.from);
+  if (tr.isUserEvent('input.type.compose') && done.text !== raw) {
+    const at = changes[0].from;
+    const held: Held = { base: r, from: from - r.from, to: to - r.from, typing, end: r.from + raw.length, at, until: at + insert.length };
+    return [tr, { effects: setHeld.of(held) }];
+  }
+
   // La liste a déjà posé sa puce : retaper « - » par habitude n'en ajoute pas une seconde.
   const twice = insert === ' ' ? /^(\s*)(?:[-*+]|\d+[.)])\s+((?:[-*+]|\d+[.)]) )$/.exec(done.text) : null;
   if (twice) {
@@ -205,10 +241,26 @@ function settle(tr: Transaction): Transaction | TransactionSpec | readonly Trans
     const tail = last.number === doc.lines ? '\n' : '';
     return commit(r, { ...done, text: `${done.text}\n\n\`\`\`${tail}`, from: done.text.length + 1, to: done.text.length + 1 }, event);
   }
-  const same = from === changes[0].from && to === changes[0].to && done.text === r.text.slice(0, from - r.from) + insert + r.text.slice(to - r.from);
+  const same = from === changes[0].from && to === changes[0].to && done.text === raw;
   if (same && !typing && !done.typing && done.from + r.from === from + insert.length) return tr;
   return commit(r, done, event);
 }
+
+/** Le caractère est composé : il prend sa place comme une frappe ordinaire. */
+export const settleHeld: StateCommand = ({ state, dispatch }) => {
+  const held = state.field(heldField, false);
+  if (!held) return false;
+  const { base, from, to, typing } = held;
+  const insert = state.sliceDoc(held.at, held.until);
+  const now = { ...base, text: state.sliceDoc(base.from, held.end) };
+  // Composition abandonnée : tout redevient comme avant.
+  const done =
+    insert || from < to
+      ? withoutLoneGap(replaceText(base.text, spansOf(base.text, base.blocks, state.facet(mathOn)), from, to, insert, typing), insert)
+      : { text: base.text, from, to, typing };
+  dispatch(state.update(commit(now, done, 'input.type')));
+  return true;
+};
 
 /** Le curseur ne se pose que là où l'on peut écrire. */
 function place(tr: Transaction): Transaction | readonly TransactionSpec[] {
@@ -242,5 +294,5 @@ function place(tr: Transaction): Transaction | readonly TransactionSpec[] {
 /** `source` : les symboles sont visibles, le texte se modifie donc sans règle. */
 export function core(math: boolean, source = false): Extension {
   const rules = [EditorState.transactionFilter.of(settle), EditorState.transactionFilter.of(place)];
-  return [mathOn.of(math), blocksField, typingField, source ? [] : rules];
+  return [mathOn.of(math), blocksField, typingField, heldField, source ? [] : rules];
 }
