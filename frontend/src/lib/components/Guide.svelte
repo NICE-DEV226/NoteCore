@@ -204,7 +204,7 @@ Cliquez sur « Réviser » dans la barre latérale pour essayer ces trois cartes
               <li><Icon name="archive" size={16} /><span><strong>Sauvegarde :</strong> Paramètres → Données. Une sauvegarde est vérifiée avant d'être restaurée.</span></li>
               <li><Icon name="download" size={16} /><span><strong>Export :</strong> toutes vos notes en Markdown, lisibles sans NoteCore.</span></li>
               <li><Icon name="share" size={16} /><span><strong>Partage :</strong> envoyez des notes à un camarade par fichier ou sur le Wi-Fi local, sans Internet.</span></li>
-              <li><Icon name="x" size={16} /><span><strong>Aucune connexion à Internet :</strong> ni compte, ni télémétrie, ni synchronisation.</span></li>
+              <li><Icon name="database" size={16} /><span><strong>Vos notes restent chez vous :</strong> ni compte, ni télémétrie, ni synchronisation.</span></li>
             </ul>
             <button class="sample" onclick={() => void createSample()}>
               <Icon name="plus-circle" size={16} />
