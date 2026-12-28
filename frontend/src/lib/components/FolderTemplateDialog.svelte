@@ -6,9 +6,10 @@
    * présents sont réutilisés — appliquer deux fois le même modèle est sans danger.
    */
   import { onMount } from 'svelte';
+  import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
   import { api } from '../api/client';
-  import { applyFolderTemplate, folders } from '../stores/workspace';
+  import { applyFolderTemplate, covers, folders } from '../stores/workspace';
   import { folderPicker, templateDialog } from '../stores/ui';
   import { folderPath, pathLabel } from '../utils/folders';
   import {
@@ -36,12 +37,13 @@
   let busy = $state(false);
   let error = $state('');
   let note = $state('');
-  let dialogEl = $state<HTMLDivElement | null>(null);
   let nameEl = $state<HTMLInputElement | null>(null);
 
   const parentDepth = $derived(parentId ? folderPath($folders, parentId).length : 0);
-  const parsed = $derived(parseStructure(text, name, 8 - parentDepth));
   const needsName = $derived(text.includes('{nom}'));
+  const nameMissing = $derived(needsName && name.trim() === '');
+  // Sans nom encore saisi, l'aperçu montre la structure au lieu d'une liste d'erreurs.
+  const parsed = $derived(parseStructure(text, nameMissing ? '(nom de la matière)' : name, 8 - parentDepth));
   const where = $derived(parentId ? pathLabel(folderPath($folders, parentId)) : 'À la racine');
 
   /** Noms (en minuscules) des enfants du dossier désigné par `path`, sous le parent choisi. */
@@ -78,7 +80,7 @@
   }
 
   async function create(): Promise<void> {
-    if (parsed.errors.length > 0 || busy) return;
+    if (parsed.errors.length > 0 || nameMissing || busy) return;
     busy = true;
     error = '';
     try {
@@ -161,294 +163,137 @@
 
   onMount(() => {
     void loadCustom();
-    const restoreTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     nameEl?.focus();
-    function onKeydown(e: KeyboardEvent): void {
-      if (e.key === 'Escape' && !document.querySelector('[aria-labelledby="picker-title"]')) {
-        e.preventDefault();
-        close();
-      } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        void create();
-      }
-    }
-    document.addEventListener('keydown', onKeydown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeydown, true);
-      restoreTo?.focus();
-    };
   });
 </script>
 
-<div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
-  <div class="dialog" bind:this={dialogEl} role="dialog" aria-modal="true" aria-labelledby="tpl-title" tabindex="-1">
-    <header>
-      <h2 id="tpl-title"><Icon name="layout" size={17} /> Nouvelle matière</h2>
-      <button class="x" aria-label="Fermer" onclick={close}><Icon name="x" size={16} /></button>
-    </header>
-
-    <div class="body">
-      <section>
-        <h3>Modèle</h3>
-        <div class="chips" role="radiogroup" aria-label="Modèle">
-          {#each [...BUILTIN_TEMPLATES, ...custom] as t (t.id)}
-            <span class="chip-wrap">
-              <button class="chip" class:on={selected.id === t.id} role="radio" aria-checked={selected.id === t.id} title={t.hint} onclick={() => choose(t)}>
-                {t.label}
-              </button>
-              {#if t.custom}
-                <button class="chip-x" aria-label={`Supprimer le modèle ${t.label}`} title="Supprimer ce modèle" onclick={() => void removeTemplate(t)}>
-                  <Icon name="x" size={10} stroke={2.4} />
-                </button>
-              {/if}
-            </span>
-          {/each}
-        </div>
-        <p class="hint">{selected.hint}.</p>
-      </section>
-
-      <div class="grid">
-        <section>
-          {#if needsName}
-            <h3><label for="tpl-name">Nom</label></h3>
-            <input id="tpl-name" bind:this={nameEl} bind:value={name} placeholder="Réseaux, Projet NoteCore, Semestre 3…" autocomplete="off" />
+<Dialog title="Nouvelle matière" onclose={close} onkey={(e) => {
+  if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  void create();
+}} width="46rem">
+  <section>
+    <h3>Modèle</h3>
+    <div class="models" role="radiogroup" aria-label="Modèle">
+      {#each [...BUILTIN_TEMPLATES, ...custom] as t (t.id)}
+        <span class="model">
+          <button class="btn sm pick" role="radio" aria-checked={selected.id === t.id} title={t.hint} onclick={() => choose(t)}>{t.label}</button>
+          {#if t.custom}
+            <button class="icon-btn sm" aria-label={`Supprimer le modèle ${t.label}`} title="Supprimer ce modèle" onclick={() => void removeTemplate(t)}>
+              <Icon name="x" size={12} />
+            </button>
           {/if}
-
-          <h3 class="spaced">Créer dans</h3>
-          <button class="where" onclick={pickParent} title="Choisir le dossier d'accueil">
-            <Icon name="folder" size={14} />
-            <span>{where}</span>
-            <small>Changer…</small>
-          </button>
-
-          <h3 class="spaced"><label for="tpl-text">Structure</label></h3>
-          <textarea id="tpl-text" bind:value={text} rows="9" spellcheck="false" aria-describedby="tpl-help"></textarea>
-          <p class="hint" id="tpl-help">Une ligne par dossier ; deux espaces de plus = un niveau plus bas. <code>{'{nom}'}</code> est remplacé par le nom saisi.</p>
-        </section>
-
-        <section>
-          <h3>Aperçu</h3>
-          <div class="preview" aria-live="polite">
-            {#if parsed.errors.length > 0}
-              <ul class="errors" role="alert">
-                {#each parsed.errors as e (e)}<li>{e}</li>{/each}
-              </ul>
-            {:else}
-              <ul class="tree">
-                {#each preview as row, i (i)}
-                  <li style:padding-left="{row.depth * 1.1}rem"><Icon name="folder" size={13} /> {row.name}</li>
-                {/each}
-              </ul>
-            {/if}
-          </div>
-          {#if parsed.errors.length === 0}
-            <p class="count">
-              <strong>{toCreate}</strong> dossier{toCreate > 1 ? 's' : ''} à créer{existing > 0 ? ` · ${existing} déjà présent${existing > 1 ? 's' : ''}, réutilisé${existing > 1 ? 's' : ''}` : ''}.
-            </p>
-          {/if}
-        </section>
-      </div>
-
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
-      {#if note}<p class="ok" role="status">{note}</p>{/if}
+        </span>
+      {/each}
     </div>
+    <p class="hint">{selected.hint}.</p>
+  </section>
 
-    <footer>
-      {#if saving}
-        <div class="save">
-          <input bind:value={saveName} placeholder="Nom du modèle" maxlength="30" aria-label="Nom du modèle à enregistrer" onkeydown={(e) => e.key === 'Enter' && void saveTemplate()} />
-          <button class="btn" onclick={() => void saveTemplate()}>Enregistrer</button>
-          <button class="btn plain" onclick={() => (saving = false)}>Annuler</button>
-        </div>
-      {:else}
-        <button class="btn plain" onclick={() => (saving = true)} title="Garder cette structure pour la réutiliser">Enregistrer comme modèle…</button>
-        <span class="grow"></span>
-        <button class="btn" onclick={close}>Annuler</button>
-        <button class="btn primary" disabled={busy || parsed.errors.length > 0 || toCreate + existing === 0} onclick={() => void create()}>
-          {toCreate === 0 && existing > 0 ? 'Ouvrir' : `Créer ${toCreate} dossier${toCreate > 1 ? 's' : ''}`}
-        </button>
+  <div class="grid">
+    <section>
+      {#if needsName}
+        <h3><label for="tpl-name">Nom de la matière</label></h3>
+        <input class="input" id="tpl-name" bind:this={nameEl} bind:value={name} placeholder="Réseaux, Algorithmique, Semestre 3…" autocomplete="off" />
       {/if}
-    </footer>
+
+      <h3 class="spaced">Créer dans</h3>
+      <button class="input where" onclick={pickParent} title="Choisir le dossier d'accueil">
+        <i class="square" data-cover={parentId ? $covers.get(parentId) : undefined}></i>
+        <span>{where}</span>
+        <Icon name="chevron-right" size={14} />
+      </button>
+
+      <h3 class="spaced"><label for="tpl-text">Structure</label></h3>
+      <textarea class="input" id="tpl-text" bind:value={text} rows="8" spellcheck="false" aria-describedby="tpl-help"></textarea>
+      <p class="hint" id="tpl-help">Une ligne par dossier ; deux espaces de plus, un niveau plus bas. <code>{'{nom}'}</code> est remplacé par le nom saisi.</p>
+    </section>
+
+    <section>
+      <h3>Ce qui sera créé</h3>
+      <div class="preview" aria-live="polite">
+        {#if parsed.errors.length > 0}
+          <ul class="errors" role="alert">
+            {#each parsed.errors as e (e)}<li>{e}</li>{/each}
+          </ul>
+        {:else}
+          <ul>
+            {#each preview as row, i (i)}
+              <li style:padding-left="{row.depth * 1.25}rem"><Icon name="folder" size={14} /> {row.name}</li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+      {#if parsed.errors.length === 0 && existing > 0}
+        <p class="hint">{existing} dossier{existing > 1 ? 's' : ''} déjà présent{existing > 1 ? 's' : ''}, réutilisé{existing > 1 ? 's' : ''}.</p>
+      {/if}
+    </section>
   </div>
-</div>
+
+  {#if error}<p class="message error" role="alert">{error}</p>{/if}
+  {#if note}<p class="message" role="status">{note}</p>{/if}
+
+  {#snippet footer()}
+    {#if saving}
+      <input class="input" bind:value={saveName} placeholder="Nom du modèle" maxlength="30" aria-label="Nom du modèle à enregistrer" onkeydown={(e) => e.key === 'Enter' && void saveTemplate()} />
+      <button class="btn" onclick={() => (saving = false)}>Annuler</button>
+      <button class="btn primary" onclick={() => void saveTemplate()}>Enregistrer</button>
+    {:else}
+      <button class="btn ghost start" onclick={() => (saving = true)} title="Garder cette structure pour la réutiliser">Enregistrer comme modèle…</button>
+      <button class="btn" onclick={close}>Annuler</button>
+      <button class="btn primary" disabled={busy || nameMissing || parsed.errors.length > 0 || toCreate + existing === 0} onclick={() => void create()}>
+        {toCreate === 0 && existing > 0 ? 'Ouvrir' : `Créer ${toCreate} dossier${toCreate > 1 ? 's' : ''}`}
+      </button>
+    {/if}
+  {/snippet}
+</Dialog>
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 125;
-    display: grid;
-    place-items: center;
-    background: var(--scrim);
-    backdrop-filter: blur(3px);
-  }
-  .dialog {
+  .models {
     display: flex;
-    flex-direction: column;
-    width: min(46rem, calc(100% - 2rem));
-    max-height: calc(100vh - 2rem);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    outline: none;
-    animation: pop 0.16s var(--ease);
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
   }
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: translateY(6px) scale(0.985);
-    }
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1rem 1.2rem 0.4rem;
-  }
-  h2 {
+  .model {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    margin: 0;
-    font-size: 1.05rem;
   }
-  .x {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-soft);
-    cursor: pointer;
-  }
-  .x:hover {
-    background: var(--hover);
-  }
-  .body {
-    overflow-y: auto;
-    padding: 0.3rem 1.2rem 0.6rem;
-  }
-  h3 {
-    margin: 0 0 0.45rem;
-    color: var(--text-faint);
-    font-size: 0.7rem;
-    font-weight: 650;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-  h3.spaced {
-    margin-top: 0.9rem;
-  }
-  h3 label {
-    cursor: inherit;
+  .pick[aria-checked='true'] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
   }
   .grid {
     display: grid;
     grid-template-columns: 1.1fr 1fr;
-    gap: 1.2rem;
-    margin-top: 0.8rem;
+    gap: 1.6rem;
+    margin-top: 1.4rem;
   }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
+  h3.spaced {
+    margin-top: 1.1rem;
   }
-  .chip-wrap {
-    display: inline-flex;
-    align-items: center;
-  }
-  .chip {
-    padding: 0.3rem 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--text-soft);
-    font: inherit;
-    font-size: 0.82rem;
-    cursor: pointer;
-  }
-  .chip:hover {
-    border-color: var(--text-faint);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    font-weight: 600;
-  }
-  .chip-wrap:has(.chip-x) .chip {
-    border-radius: 999px 0 0 999px;
-    border-right: none;
-  }
-  .chip-x {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 100%;
-    min-height: 28px;
-    border: 1px solid var(--border);
-    border-radius: 0 999px 999px 0;
-    background: transparent;
-    color: var(--text-faint);
-    cursor: pointer;
-  }
-  .chip-x:hover {
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
-  .hint {
-    margin: 0.4rem 0 0;
-    color: var(--text-faint);
-    font-size: 0.76rem;
-    line-height: 1.45;
-  }
-  input,
-  textarea {
-    width: 100%;
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--input-bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.9rem;
+  h3.spaced:first-child {
+    margin-top: 0;
   }
   textarea {
     resize: vertical;
     font-family: var(--font-mono);
-    font-size: 0.82rem;
+    font-size: var(--t-sm);
     line-height: 1.5;
     tab-size: 2;
   }
-  input:focus,
-  textarea:focus {
-    outline: none;
-    border-color: var(--accent);
-  }
-  code {
-    padding: 0.05em 0.35em;
-    border-radius: 5px;
-    background: var(--code-bg);
-    font-family: var(--font-mono);
-    font-size: 0.9em;
+  textarea + .hint {
+    margin-top: 0.4rem;
   }
   .where {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    padding: 0.45rem 0.7rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card-bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.86rem;
+    gap: 0.6rem;
     text-align: left;
     cursor: pointer;
+  }
+  .where:hover {
+    background: var(--hover);
   }
   .where span {
     flex: 1;
@@ -457,112 +302,40 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .where small {
-    color: var(--accent-text);
-  }
-  .where:hover {
-    border-color: var(--accent);
-  }
   .preview {
     min-height: 11rem;
-    max-height: 16rem;
+    max-height: 20rem;
+    margin-bottom: 0.5rem;
     overflow-y: auto;
-    padding: 0.6rem 0.7rem;
-    border: 1px dashed var(--border);
+    padding: 0.8rem 1rem;
     border-radius: var(--radius);
-    background: var(--app-bg);
+    background: var(--panel);
   }
-  .tree,
-  .errors {
+  .preview ul {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .tree li {
+  .preview li {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.15rem 0;
-    font-size: 0.86rem;
+    gap: 0.5rem;
+    padding: 0.18rem 0;
   }
-  .tree :global(svg) {
-    color: var(--accent-text);
+  .preview li :global(svg) {
+    color: var(--text-faint);
   }
   .errors li {
-    padding: 0.15rem 0;
     color: var(--danger);
-    font-size: 0.82rem;
+    font-size: var(--t-sm);
     line-height: 1.4;
   }
-  .count {
-    margin: 0.5rem 0 0;
+  .message {
+    margin-top: 1rem;
+  }
+  .start {
+    margin: 0 auto 0 -0.9rem;
     color: var(--text-soft);
-    font-size: 0.8rem;
-  }
-  .error,
-  .ok {
-    margin: 0.8rem 0 0;
-    padding: 0.5rem 0.8rem;
-    border-radius: var(--radius-sm);
-    font-size: 0.84rem;
-  }
-  .error {
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
-  .ok {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-  footer {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.8rem 1.2rem 1rem;
-    border-top: 1px solid var(--border);
-  }
-  .grow {
-    flex: 1;
-  }
-  .save {
-    display: flex;
-    flex: 1;
-    gap: 0.5rem;
-  }
-  .save input {
-    flex: 1;
-    padding: 0.35rem 0.7rem;
-  }
-  .btn {
-    height: 34px;
-    padding: 0 1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .btn.plain {
-    border-color: transparent;
-    background: transparent;
-    color: var(--text-soft);
-  }
-  .btn.plain:hover {
-    color: var(--text);
-    background: var(--hover);
-  }
-  .btn.primary {
-    border-color: transparent;
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
   @media (max-width: 700px) {
     .grid {
