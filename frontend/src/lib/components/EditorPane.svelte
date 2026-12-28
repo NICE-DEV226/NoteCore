@@ -13,9 +13,9 @@
   import NoteLinks from './NoteLinks.svelte';
   import Home from './Home.svelte';
   import Files from './Files.svelte';
+  import Tasks from './Tasks.svelte';
   import Trash from './Trash.svelte';
-  import { filesOpen, openAttachmentViewer } from '../stores/files';
-  import { trashOpen } from '../stores/workspace';
+  import { openAttachmentViewer } from '../stores/files';
   import EmptyState from './EmptyState.svelte';
   import MemorySquares from './MemorySquares.svelte';
   import Menu from './Menu.svelte';
@@ -33,12 +33,12 @@
     looksLikeImage,
     MAX_ATTACHMENT_BYTES,
     readFileAsBase64,
-    stripAttachmentRefs,
-    toggleNthTask
+    stripAttachmentRefs
   } from '../utils/editorText';
-  import { editorMode, focusMode, folderPicker, listCollapsed, shareDialog, type EditorMode } from '../stores/ui';
+  import { toggleNthTask } from '../utils/tasks';
+  import { editorMode, focusMode, folderPicker, listCollapsed, openAt, page, shareDialog, type EditorMode } from '../stores/ui';
   import { display } from '../stores/display';
-  import { acceptSuggestion, covers, createNote, currentView, homeOpen, inboxSuggestions, notes, splitNoteId, splitOpen } from '../stores/workspace';
+  import { acceptSuggestion, covers, createNote, currentView, inboxSuggestions, notes, splitNoteId, splitOpen } from '../stores/workspace';
   import { folderPath, pathLabel } from '../utils/folders';
   import { memory, startReview } from '../stores/review';
   import { recall } from '../utils/memory';
@@ -263,6 +263,15 @@
     if (next !== null) applyContent(next);
   }
 
+  // Ouverte depuis une tâche, la note se place dessus.
+  $effect(() => {
+    const target = $openAt;
+    if (!target || note?.id !== target.noteId) return;
+    const field = editor;
+    if (field) void tick().then(() => field.setCaret(target.at));
+    if (field || (mode !== 'edit' && mode !== 'split')) openAt.set(null);
+  });
+
   const wordCount = $derived(note ? countWords(note.content) : 0);
   const readingMinutes = $derived(Math.max(1, Math.round(wordCount / 220)));
 
@@ -432,11 +441,13 @@
 
 <section class="editor">
   {#if !note}
-    {#if $trashOpen}
+    {#if $page === 'trash'}
       <Trash />
-    {:else if $filesOpen}
+    {:else if $page === 'files'}
       <Files />
-    {:else if $homeOpen}
+    {:else if $page === 'tasks'}
+      <Tasks />
+    {:else if $page === 'home'}
       <Home />
     {:else}
       <div class="nothing">

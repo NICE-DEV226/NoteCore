@@ -4,7 +4,7 @@ import { renderMarkdown } from '../src/lib/editor/markdown.ts';
 import { hiddenRanges, parseInline } from '../src/lib/editor/live/inline.ts';
 import { isProse, readBlocks } from '../src/lib/editor/live/blocks.ts';
 import * as edit from '../src/lib/editor/live/edit.ts';
-import { toggleNthTask } from '../src/lib/utils/editorText.ts';
+import { toggleNthTask } from '../src/lib/utils/tasks.ts';
 import { countWords, excerpt, snippetParts } from '../src/lib/utils/format.ts';
 import { nextClozeNumber, questionBreak, questionLine } from '../src/lib/utils/cards.ts';
 

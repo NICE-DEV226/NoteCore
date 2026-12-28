@@ -26,24 +26,20 @@
     deleteFolder,
     folderError,
     folders,
-    goFiles,
-    goHome,
-    homeOpen,
     openView,
     setFolderColor,
-    goTrash,
+    goTo,
     loaded,
     notes,
     renameFolder,
     restoreBackup,
     restorePreview,
-    trashOpen,
     trashedNotes
   } from '../stores/workspace';
-  import { dragging, folderPicker, paletteOpen, setSidebarRail, settingsOpen, sidebarRail, templateDialog } from '../stores/ui';
+  import { dragging, folderPicker, page, paletteOpen, setSidebarRail, settingsOpen, sidebarRail, templateDialog } from '../stores/ui';
   import { canDropFolder, subtreeIds, visibleNodes } from '../utils/folders';
   import { reviewStats, startReview } from '../stores/review';
-  import { filesOpen } from '../stores/files';
+  import { noteTasks, openTasks } from '../stores/tasks';
   import { theme, setThemePref } from '../stores/appTheme';
   import { formatFullDate } from '../utils/format';
   import type { RestorePreview, View } from '../api/types';
@@ -70,13 +66,14 @@
     return parts.length > 0 ? ` (${parts.join(', ')})` : '';
   }
 
-  /** Ce que montre la fenêtre : une seule destination est marquée à la fois. */
-  const inList = $derived(!$homeOpen && !$filesOpen && !$trashOpen);
+  const inList = $derived($page === 'notes');
   const folderActive = (id: string): boolean => inList && $currentView.kind === 'folder' && $currentView.folderId === id;
   const tagActive = (tag: string): boolean => inList && $currentView.kind === 'tag' && $currentView.tag === tag;
   const notesActive = $derived(inList && $currentView.kind !== 'folder' && $currentView.kind !== 'tag');
 
   const toReview = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
+  /** L'entrée n'apparaît que si des notes contiennent des cases à cocher. */
+  const hasTasks = $derived($noteTasks.length > 0 || $page === 'tasks');
   const roots = $derived($folderTree.map((n) => n.folder));
 
   /** Dans le dossier ouvert, sinon sans dossier. */
@@ -218,12 +215,17 @@
     <button class="rail-btn" title="Rechercher (Ctrl+K)" aria-label="Rechercher" onclick={() => paletteOpen.set(true)}>
       <Icon name="search" size={17} />
     </button>
-    <button class="rail-btn" class:active={$homeOpen} title="Accueil" aria-label="Accueil" onclick={() => void goHome()}>
+    <button class="rail-btn" class:active={$page === 'home'} title="Accueil" aria-label="Accueil" onclick={() => void goTo('home')}>
       <Icon name="home" size={17} />
     </button>
     <button class="rail-btn" class:active={notesActive} title="Notes" aria-label="Notes" onclick={() => openView({ kind: 'all' })}>
       <Icon name="notes" size={17} />
     </button>
+    {#if hasTasks}
+      <button class="rail-btn" class:active={$page === 'tasks'} title={`Tâches — ${$openTasks.tasks} à faire`} aria-label={`Tâches, ${$openTasks.tasks} à faire`} onclick={() => void goTo('tasks')}>
+        <Icon name="check-square" size={17} />
+      </button>
+    {/if}
     <button class="rail-btn" title={`Réviser — ${toReview} à voir`} aria-label={`Réviser, ${toReview} à voir`} onclick={() => void startReview()}>
       <Icon name="layers" size={17} />
       {#if toReview > 0}<span class="pip"></span>{/if}
@@ -244,10 +246,10 @@
         >
       {/each}
     </div>
-    <button class="rail-btn" class:active={$filesOpen} title="Fichiers joints" aria-label="Fichiers joints" onclick={() => void goFiles()}>
+    <button class="rail-btn" class:active={$page === 'files'} title="Fichiers joints" aria-label="Fichiers joints" onclick={() => void goTo('files')}>
       <Icon name="paperclip" size={17} />
     </button>
-    <button class="rail-btn" class:active={$trashOpen} title="Corbeille" aria-label="Corbeille" onclick={() => void goTrash()}>
+    <button class="rail-btn" class:active={$page === 'trash'} title="Corbeille" aria-label="Corbeille" onclick={() => void goTo('trash')}>
       <Icon name="trash" size={17} />
     </button>
     <button class="rail-btn" title="Paramètres (Ctrl+,)" aria-label="Paramètres" onclick={() => settingsOpen.set(true)}>
@@ -284,7 +286,7 @@
 
     <div class="scroll">
       <nav aria-label="Navigation">
-        <button class="nav-item" class:active={$homeOpen} aria-current={$homeOpen ? 'page' : undefined} onclick={() => void goHome()}>
+        <button class="nav-item" class:active={$page === 'home'} aria-current={$page === 'home' ? 'page' : undefined} onclick={() => void goTo('home')}>
           <Icon name="home" />
           <span class="nav-label">Accueil</span>
         </button>
@@ -293,6 +295,13 @@
           <span class="nav-label">Notes</span>
           <span class="count">{$notes.length}</span>
         </button>
+        {#if hasTasks}
+          <button class="nav-item" class:active={$page === 'tasks'} aria-current={$page === 'tasks' ? 'page' : undefined} onclick={() => void goTo('tasks')}>
+            <Icon name="check-square" />
+            <span class="nav-label">Tâches</span>
+            {#if $openTasks.tasks > 0}<span class="count">{$openTasks.tasks}</span>{/if}
+          </button>
+        {/if}
         <button class="nav-item" title="Lancer une révision" onclick={() => void startReview()}>
           <Icon name="layers" />
           <span class="nav-label">Réviser</span>
@@ -448,11 +457,11 @@
     </div>
 
     <div class="footer">
-      <button class="nav-item" class:active={$filesOpen} onclick={() => void goFiles()}>
+      <button class="nav-item" class:active={$page === 'files'} aria-current={$page === 'files' ? 'page' : undefined} onclick={() => void goTo('files')}>
         <Icon name="paperclip" />
         <span class="nav-label">Fichiers joints</span>
       </button>
-      <button class="nav-item" class:active={$trashOpen} onclick={() => void goTrash()}>
+      <button class="nav-item" class:active={$page === 'trash'} aria-current={$page === 'trash' ? 'page' : undefined} onclick={() => void goTo('trash')}>
         <Icon name="trash" />
         <span class="nav-label">Corbeille</span>
         {#if $trashedNotes.length > 0}<span class="count">{$trashedNotes.length}</span>{/if}

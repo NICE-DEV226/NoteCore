@@ -8,9 +8,6 @@ import { get, writable } from 'svelte/store';
 import { api } from '../api/client';
 import type { AttachmentRef } from '../api/types';
 
-/** La vue « Fichiers » occupe la zone principale quand aucune note n'est ouverte. */
-export const filesOpen = writable(false);
-
 export const attachmentIndex = writable<AttachmentRef[]>([]);
 export const attachmentIndexError = writable<string | null>(null);
 
