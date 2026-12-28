@@ -77,7 +77,7 @@
       run: () => setThemePref($theme.theme === 'dark' ? 'light' : 'dark')
     },
     { id: 'settings', kind: 'action', icon: 'settings', label: 'Ouvrir les paramètres', hint: 'Ctrl ,', run: () => settingsOpen.set(true) },
-    { id: 'template', kind: 'action', icon: 'layout', label: 'Nouvelle matière à partir d\'un modèle…', run: () => templateDialog.set({ parentId: null }) },
+    { id: 'template', kind: 'action', icon: 'layout', label: 'Nouveau dossier à partir d\'un modèle…', run: () => templateDialog.set({ parentId: null }) },
     { id: 'files', kind: 'action', icon: 'paperclip', label: 'Parcourir les fichiers joints', run: () => void goFiles() },
     { id: 'share', kind: 'action', icon: 'share', label: 'Partager des notes sans connexion…', run: () => shareDialog.set({ scope: $selectedNote ? 'note' : 'all', id: $selectedNote?.id ?? '' }) },
     { id: 'import', kind: 'action', icon: 'upload', label: 'Importer des notes…', run: () => importOpen.set(true) },

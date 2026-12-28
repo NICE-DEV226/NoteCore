@@ -1,5 +1,5 @@
 /**
- * Modèles de matière (ADR-009) : une structure de dossiers décrite par un texte
+ * Modèles de dossiers (ADR-009) : une structure de dossiers décrite par un texte
  * indenté, que l'utilisateur peut modifier avant de la créer. Fonctions pures,
  * testables sans interface.
  *
@@ -21,12 +21,14 @@ export interface FolderTemplate {
 }
 
 export const BUILTIN_TEMPLATES: FolderTemplate[] = [
+  { id: 'seul', label: 'Vide', hint: 'Juste le dossier', text: '{nom}' },
+  { id: 'projet', label: 'Projet', hint: 'Cahier des charges à documentation', text: '{nom}\n  Cahier des charges\n  Conception\n  Développement\n  Documentation\n  Réunions' },
+  { id: 'recherche', label: 'Recherche', hint: 'De la bibliographie à la rédaction', text: '{nom}\n  Bibliographie\n  Hypothèses\n  Méthode\n  Données\n  Résultats\n  Rédaction' },
+  { id: 'equipe', label: 'Équipe', hint: 'Réunions, décisions, procédures', text: '{nom}\n  Réunions\n  Décisions\n  Procédures\n  Documentation' },
   { id: 'matiere', label: 'Matière', hint: 'Cours, TD, TP, révisions, examens', text: '{nom}\n  Cours\n  TD\n  TP\n  Révisions\n  Examens' },
   { id: 'matiere-simple', label: 'Matière simple', hint: 'Cours, exercices, révisions', text: '{nom}\n  Cours\n  Exercices\n  Révisions' },
-  { id: 'projet', label: 'Projet', hint: 'Cahier des charges à documentation', text: '{nom}\n  Cahier des charges\n  Conception\n  Développement\n  Documentation\n  Réunions' },
   { id: 'semestre', label: 'Semestre', hint: 'Plusieurs matières d\'un coup', text: '{nom}\n  Matière 1\n    Cours\n    TD\n  Matière 2\n    Cours\n    TD\n  Matière 3\n    Cours\n    TD' },
-  { id: 'annee', label: 'Année', hint: 'Semestres', text: '{nom}\n  Semestre 1\n  Semestre 2' },
-  { id: 'seul', label: 'Un dossier', hint: 'Juste le dossier', text: '{nom}' }
+  { id: 'annee', label: 'Année', hint: 'Semestres', text: '{nom}\n  Semestre 1\n  Semestre 2' }
 ];
 
 export const MAX_NODES = 200;

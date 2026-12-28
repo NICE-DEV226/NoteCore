@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * « Nouvelle matière » : créer d'un coup une structure de dossiers à partir d'un
-   * modèle (Cours, TD, TP, Révisions…), modifiable avant de valider, et
+   * « Nouveau dossier » : créer d'un coup une structure de dossiers à partir d'un
+   * modèle (projet, recherche, matière…), modifiable avant de valider, et
    * enregistrable comme modèle personnel. Tout ou rien ; les dossiers déjà
    * présents sont réutilisés — appliquer deux fois le même modèle est sans danger.
    */
@@ -43,7 +43,7 @@
   const needsName = $derived(text.includes('{nom}'));
   const nameMissing = $derived(needsName && name.trim() === '');
   // Sans nom encore saisi, l'aperçu montre la structure au lieu d'une liste d'erreurs.
-  const parsed = $derived(parseStructure(text, nameMissing ? '(nom de la matière)' : name, 8 - parentDepth));
+  const parsed = $derived(parseStructure(text, nameMissing ? '(nom du dossier)' : name, 8 - parentDepth));
   const where = $derived(parentId ? pathLabel(folderPath($folders, parentId)) : 'À la racine');
 
   /** Noms (en minuscules) des enfants du dossier désigné par `path`, sous le parent choisi. */
@@ -167,7 +167,7 @@
   });
 </script>
 
-<Dialog title="Nouvelle matière" onclose={close} onkey={(e) => {
+<Dialog title="Nouveau dossier" onclose={close} onkey={(e) => {
   if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
   e.preventDefault();
   void create();
@@ -192,8 +192,8 @@
   <div class="grid">
     <section>
       {#if needsName}
-        <h3><label for="tpl-name">Nom de la matière</label></h3>
-        <input class="input" id="tpl-name" bind:this={nameEl} bind:value={name} placeholder="Réseaux, Algorithmique, Semestre 3…" autocomplete="off" />
+        <h3><label for="tpl-name">Nom du dossier</label></h3>
+        <input class="input" id="tpl-name" bind:this={nameEl} bind:value={name} placeholder="Nom du projet, du sujet, de l'équipe…" autocomplete="off" />
       {/if}
 
       <h3 class="spaced">Créer dans</h3>

@@ -101,5 +101,5 @@ export const folderPicker = writable<{
   onpick: (folderId: string | null) => void;
 } | null>(null);
 
-/** Boîte « Nouvelle matière » (modèles de dossiers) ; parentId = dossier d'accueil proposé. */
+/** Boîte « Nouveau dossier » (modèles de dossiers) ; parentId = dossier d'accueil proposé. */
 export const templateDialog = writable<{ parentId: string | null } | null>(null);

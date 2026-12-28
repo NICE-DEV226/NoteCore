@@ -9,7 +9,7 @@ import {
 } from '../src/lib/utils/folderTemplates.ts';
 
 const names = (t: { name: string; children?: unknown[] }[]): string => t.map((n) => n.name).join('|');
-const matiere = parseStructure(BUILTIN_TEMPLATES[0].text, 'Réseaux');
+const matiere = parseStructure(BUILTIN_TEMPLATES.find((t) => t.id === 'matiere')!.text, 'Réseaux');
 const semestre = parseStructure(BUILTIN_TEMPLATES.find((t) => t.id === 'semestre')!.text, 'Semestre 3');
 const tabs = parseStructure('{nom}\n\tCours\n\t\tChap 1', 'X');
 
