@@ -12,6 +12,7 @@ import type {
   ShareStatus,
   AppInfo,
   MasteryRow,
+  MemoryMap,
   NoteCards,
   ReviewCard,
   ReviewRating,
@@ -233,6 +234,8 @@ export interface NoteCoreApi {
   /** Annule la dernière réponse ; renvoie la carte concernée (null si rien à annuler). */
   reviewUndo(): Promise<ReviewCard | null>;
   reviewMastery(): Promise<MasteryRow[]>;
+  /** État de mémoire de toutes les cartes actives, dans un ordre stable. */
+  reviewMemory(): Promise<MemoryMap>;
   noteCards(noteId: string): Promise<NoteCards>;
   reviewSettings(): Promise<ReviewSettings>;
   setReviewSettings(newPerDay: number, retention: number): Promise<void>;

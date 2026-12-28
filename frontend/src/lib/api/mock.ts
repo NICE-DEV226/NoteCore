@@ -808,6 +808,21 @@ export const mockApi: NoteCoreApi = {
     return rows;
   },
 
+  async reviewMemory() {
+    await delay(40);
+    return {
+      // Courbe FSRS par défaut, telle que le moteur la transmet.
+      decay: -0.1542,
+      factor: Math.pow(0.9, 1 / -0.1542) - 1,
+      cards: mockCards.map((c) => ({
+        noteId: c.noteId,
+        folderId: seed.notes.find((n) => n.id === c.noteId)?.folderId ?? '',
+        stability: c.last ? Math.pow(1.8, c.reps) : 0,
+        seen: c.last ? new Date(c.last).toISOString() : ''
+      }))
+    };
+  },
+
   async noteCards(noteId) {
     await delay(20);
     const cs = mockCards.filter((c) => c.noteId === noteId);

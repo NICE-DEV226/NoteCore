@@ -170,6 +170,24 @@ export interface MasteryRow {
   retention: number;
 }
 
+/** État de mémoire d'une carte, sans son texte. */
+export interface MemoryCard {
+  noteId: string;
+  /** Vide : note sans dossier. */
+  folderId: string;
+  /** Stabilité FSRS en jours ; 0 si la carte n'a jamais été apprise. */
+  stability: number;
+  /** Dernière réponse (RFC 3339) ; vide si la carte n'a jamais été apprise. */
+  seen: string;
+}
+
+/** Cartes et courbe d'oubli : R = (1 + factor × jours / stability) ^ decay. */
+export interface MemoryMap {
+  decay: number;
+  factor: number;
+  cards: MemoryCard[];
+}
+
 export interface NoteCards {
   cards: number;
   due: number;

@@ -17,6 +17,7 @@ import type {
   AttachmentData,
   Folder,
   MasteryRow,
+  MemoryMap,
   Note,
   NoteCards,
   NotePatch,
@@ -448,6 +449,10 @@ class WailsAdapter implements NoteCoreApi {
 
   async reviewMastery(): Promise<MasteryRow[]> {
     return ((await this.svc.ReviewMastery()) as MasteryRow[] | null) ?? [];
+  }
+
+  async reviewMemory(): Promise<MemoryMap> {
+    return (await this.svc.ReviewMemory()) as MemoryMap;
   }
 
   async noteCards(noteId: string): Promise<NoteCards> {
