@@ -14,11 +14,11 @@
   import { formatUntil } from '../utils/format';
   import { outlook, recall } from '../utils/memory';
   import { duration } from '../utils/motion';
+  import { tr, trn } from '../i18n.ts';
 
   const answered = $answers.length;
   const again = $answers.filter((r) => r === 1).length;
   const now = Date.now();
-  const s = (n: number): string => (n > 1 ? 's' : '');
 
   const rootOf = (folderId: string): string => ancestorIds($folders, folderId).at(-1) ?? folderId;
   /** Les dossiers racine des notes révisées, quatre au plus. */
@@ -61,28 +61,28 @@
         name: $folders.find((f) => f.id === id)?.name ?? '',
         cover: $covers.get(id),
         values,
-        text: was > 0 && was < kept ? `De ${was} à ${kept} %` : `${kept} % en mémoire`
+        text: was > 0 && was < kept ? tr('From {before} to {after}%', { before: was, after: kept }) : tr('{n}% remembered', { n: kept })
       };
     })
   );
 </script>
 
 <div class="done">
-  <h2>{answered > 0 ? 'Séance terminée' : 'Rien à réviser pour l’instant'}</h2>
+  <h2>{answered > 0 ? tr('Session complete') : tr('Nothing to review right now')}</h2>
   {#if answered > 0}
     <p>
-      {answered} carte{s(answered)} revue{s(answered)}{#if again > 0}, dont {again} à revoir{/if}.
-      {#if $reviewStats?.nextDue}Prochaine révision {formatUntil($reviewStats.nextDue)}.{/if}
+      {trn(answered, '{n} card reviewed', '{n} cards reviewed')}{#if again > 0}{tr(', {n} to see again', { n: again })}{/if}.
+      {#if $reviewStats?.nextDue}{tr('Next review {when}.', { when: formatUntil($reviewStats.nextDue) })}{/if}
     </p>
     {#if rows.length > 0}<div class="rows"><MemoryRows {rows} /></div>{/if}
   {:else if ($reviewStats?.total ?? 0) === 0}
     <p>
-      Dans une note, choisissez un mot puis « Carte » pour le cacher, ou écrivez une question et sa réponse.
+      {tr('In a note, select a word then “Card” to hide it, or write a question and its answer.')}
     </p>
   {:else if $reviewStats?.nextDue}
-    <p>Prochaine révision {formatUntil($reviewStats.nextDue)}.</p>
+    <p>{tr('Next review {when}.', { when: formatUntil($reviewStats.nextDue) })}</p>
   {/if}
-  <button class="btn primary" onclick={closeReview}>Retour aux notes</button>
+  <button class="btn primary" onclick={closeReview}>{tr('Back to notes')}</button>
 </div>
 
 <style>

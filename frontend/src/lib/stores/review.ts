@@ -7,6 +7,7 @@
 import { get, writable } from 'svelte/store';
 import { api } from '../api/client';
 import type { MasteryRow, MemoryMap, ReviewCard, ReviewRating, ReviewStats } from '../api/types';
+import { tr } from '../i18n.ts';
 
 export const reviewStats = writable<ReviewStats | null>(null);
 export const mastery = writable<MasteryRow[]>([]);
@@ -37,7 +38,7 @@ export async function refreshReview(): Promise<void> {
     mastery.set(rows);
     memory.set(map);
   } catch (err) {
-    console.warn('Statistiques de révision indisponibles :', err);
+    console.warn(tr('Review statistics unavailable:'), err);
   }
 }
 
@@ -56,7 +57,7 @@ async function loadNext(): Promise<void> {
     currentCard.set(await api.reviewNext());
     revealed.set(false);
   } catch (err) {
-    reviewError.set(err instanceof Error ? err.message : 'Impossible de charger la carte suivante.');
+    reviewError.set(err instanceof Error ? err.message : tr('The next card could not be loaded.'));
   }
 }
 
@@ -87,7 +88,7 @@ export async function answerCard(rating: ReviewRating): Promise<void> {
     await loadNext();
     void refreshReview();
   } catch (err) {
-    reviewError.set(err instanceof Error ? err.message : "La réponse n'a pas pu être enregistrée.");
+    reviewError.set(err instanceof Error ? err.message : tr('Your answer could not be saved.'));
   } finally {
     reviewBusy.set(false);
   }
@@ -106,7 +107,7 @@ export async function undoAnswer(): Promise<void> {
     undoable.set(false);
     void refreshReview();
   } catch (err) {
-    reviewError.set(err instanceof Error ? err.message : "L'annulation a échoué.");
+    reviewError.set(err instanceof Error ? err.message : tr('The answer could not be undone.'));
   } finally {
     reviewBusy.set(false);
   }
