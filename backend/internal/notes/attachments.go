@@ -11,7 +11,6 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -20,6 +19,8 @@ import (
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"notecore/backend/internal/lang"
 )
 
 // MaxAttachmentBytes borne une pièce jointe unique. Au-delà, l'ajout est
@@ -64,7 +65,7 @@ type AttachmentData struct {
 // une note existante.
 func (s *Service) AddAttachment(ctx context.Context, noteID string, up AttachmentUpload) (Attachment, error) {
 	if strings.TrimSpace(noteID) == "" {
-		return Attachment{}, fmt.Errorf("note cible non identifiée")
+		return Attachment{}, lang.Errorf("target note not specified")
 	}
 	// Borne AVANT décodage complet : on refuse tôt un contenu trop gros.
 	// Une chaîne base64 fait ~4/3 de la taille décodée.
@@ -73,10 +74,10 @@ func (s *Service) AddAttachment(ctx context.Context, noteID string, up Attachmen
 	}
 	data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(up.DataBase64))
 	if err != nil {
-		return Attachment{}, fmt.Errorf("contenu de pièce jointe illisible : %w", err)
+		return Attachment{}, lang.Errorf("unreadable attachment content: %w", err)
 	}
 	if len(data) == 0 {
-		return Attachment{}, fmt.Errorf("pièce jointe vide")
+		return Attachment{}, lang.Errorf("empty attachment")
 	}
 	if int64(len(data)) > MaxAttachmentBytes {
 		return Attachment{}, errAttachmentTooLarge()
@@ -95,7 +96,7 @@ func (s *Service) AddAttachment(ctx context.Context, noteID string, up Attachmen
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return Attachment{}, fmt.Errorf("démarrage pièce jointe : %w", err)
+		return Attachment{}, lang.Errorf("starting the attachment: %w", err)
 	}
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `
@@ -103,17 +104,17 @@ func (s *Service) AddAttachment(ctx context.Context, noteID string, up Attachmen
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		a.ID, a.NoteID, a.Filename, a.Mime, a.Size, data, a.CreatedAt); err != nil {
 		if isForeignKeyErr(err) {
-			return Attachment{}, fmt.Errorf("note %q introuvable", noteID)
+			return Attachment{}, lang.Errorf("note %q not found", noteID)
 		}
-		return Attachment{}, fmt.Errorf("enregistrement pièce jointe : %w", err)
+		return Attachment{}, lang.Errorf("saving the attachment: %w", err)
 	}
 	// Index FTS des textes (schéma 7), dans la même transaction : un
 	// index et sa donnée ne divergent jamais.
 	if err := indexAttachmentInTx(ctx, tx, a, data); err != nil {
-		return Attachment{}, fmt.Errorf("indexation pièce jointe : %w", err)
+		return Attachment{}, lang.Errorf("indexing the attachment: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return Attachment{}, fmt.Errorf("commit pièce jointe : %w", err)
+		return Attachment{}, lang.Errorf("committing the attachment: %w", err)
 	}
 	return a, nil
 }
@@ -125,7 +126,7 @@ func (s *Service) ListAttachments(ctx context.Context, noteID string) ([]Attachm
 		SELECT id, note_id, filename, mime, size, created_at
 		  FROM attachments WHERE note_id = ? ORDER BY created_at`, noteID)
 	if err != nil {
-		return nil, fmt.Errorf("lecture pièces jointes : %w", err)
+		return nil, lang.Errorf("reading attachments: %w", err)
 	}
 	defer rows.Close()
 
@@ -133,7 +134,7 @@ func (s *Service) ListAttachments(ctx context.Context, noteID string) ([]Attachm
 	for rows.Next() {
 		var a Attachment
 		if err := rows.Scan(&a.ID, &a.NoteID, &a.Filename, &a.Mime, &a.Size, &a.CreatedAt); err != nil {
-			return nil, fmt.Errorf("lecture pièce jointe : %w", err)
+			return nil, lang.Errorf("reading the attachment: %w", err)
 		}
 		list = append(list, a)
 	}
@@ -151,9 +152,9 @@ func (s *Service) GetAttachmentData(ctx context.Context, id string) (AttachmentD
 		  FROM attachments WHERE id = ?`, id)
 	if err := row.Scan(&a.ID, &a.NoteID, &a.Filename, &a.Mime, &a.Size, &a.CreatedAt, &data); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return AttachmentData{}, fmt.Errorf("pièce jointe %q introuvable", id)
+			return AttachmentData{}, lang.Errorf("attachment %q not found", id)
 		}
-		return AttachmentData{}, fmt.Errorf("lecture pièce jointe : %w", err)
+		return AttachmentData{}, lang.Errorf("reading the attachment: %w", err)
 	}
 	return AttachmentData{
 		Mime:       a.Mime,
@@ -166,21 +167,21 @@ func (s *Service) GetAttachmentData(ctx context.Context, id string) (AttachmentD
 func (s *Service) DeleteAttachment(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("démarrage suppression pièce jointe : %w", err)
+		return lang.Errorf("starting to delete the attachment: %w", err)
 	}
 	defer tx.Rollback()
 	if err := unindexAttachmentInTx(ctx, tx, id); err != nil {
-		return fmt.Errorf("nettoyage index pièce jointe : %w", err)
+		return lang.Errorf("cleaning the attachment index: %w", err)
 	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM attachments WHERE id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("suppression pièce jointe : %w", err)
+		return lang.Errorf("deleting the attachment: %w", err)
 	}
 	if rows, _ := res.RowsAffected(); rows == 0 {
-		return fmt.Errorf("pièce jointe %q introuvable", id)
+		return lang.Errorf("attachment %q not found", id)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit suppression pièce jointe : %w", err)
+		return lang.Errorf("committing the attachment deletion: %w", err)
 	}
 	return nil
 }
@@ -188,7 +189,7 @@ func (s *Service) DeleteAttachment(ctx context.Context, id string) error {
 // --- helpers ------------------------------------------------------------
 
 func errAttachmentTooLarge() error {
-	return fmt.Errorf("pièce jointe trop volumineuse (maximum %d Mio)", MaxAttachmentBytes>>20)
+	return lang.Errorf("attachment too large (%d MiB at most)", MaxAttachmentBytes>>20)
 }
 
 // safeAttachmentName ne conserve que le nom de base, retire les
@@ -307,7 +308,7 @@ func (s *Service) ListAllAttachments(ctx context.Context) ([]AttachmentRef, erro
 		 WHERE n.deleted_at IS NULL
 		 ORDER BY a.created_at DESC, a.id`)
 	if err != nil {
-		return nil, fmt.Errorf("lecture des pièces jointes : %w", err)
+		return nil, lang.Errorf("reading the attachments: %w", err)
 	}
 	defer rows.Close()
 
@@ -316,7 +317,7 @@ func (s *Service) ListAllAttachments(ctx context.Context) ([]AttachmentRef, erro
 		var r AttachmentRef
 		var folder sql.NullString
 		if err := rows.Scan(&r.ID, &r.NoteID, &r.Filename, &r.Mime, &r.Size, &r.CreatedAt, &r.NoteTitle, &folder); err != nil {
-			return nil, fmt.Errorf("lecture d'une pièce jointe : %w", err)
+			return nil, lang.Errorf("reading an attachment: %w", err)
 		}
 		if folder.Valid {
 			v := folder.String
@@ -371,14 +372,14 @@ func (s *Service) ListArchive(ctx context.Context, id string) ([]ArchiveEntry, b
 	var data []byte
 	err := s.db.QueryRowContext(ctx, `SELECT data FROM attachments WHERE id = ?`, id).Scan(&data)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, false, fmt.Errorf("pièce jointe %q introuvable", id)
+		return nil, false, lang.Errorf("attachment %q not found", id)
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("lecture pièce jointe : %w", err)
+		return nil, false, lang.Errorf("reading the attachment: %w", err)
 	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, false, fmt.Errorf("archive illisible : %w", err)
+		return nil, false, lang.Errorf("unreadable archive: %w", err)
 	}
 	truncated := len(zr.File) > maxArchiveListing
 	out := make([]ArchiveEntry, 0, min(len(zr.File), maxArchiveListing))

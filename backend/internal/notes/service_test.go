@@ -265,8 +265,8 @@ func TestTitreDefaut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if note.Title != "Sans titre" {
-		t.Errorf("titre = %q, attendu « Sans titre »", note.Title)
+	if note.Title != "Untitled" {
+		t.Errorf("titre = %q, attendu « Untitled »", note.Title)
 	}
 }
 
@@ -274,7 +274,7 @@ func TestTitrePeutEtreEffacePuisModifie(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()
 
-	note, err := svc.CreateNote(ctx, "Sans titre", "")
+	note, err := svc.CreateNote(ctx, "Untitled", "")
 	if err != nil {
 		t.Fatal(err)
 	}

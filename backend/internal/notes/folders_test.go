@@ -33,7 +33,7 @@ func TestDossiersImbriquesEtNomUniqueParParent(t *testing.T) {
 	if td3.ID == td4.ID || td3.ParentID == nil || *td3.ParentID != s3.ID {
 		t.Fatalf("parents mal enregistrés : %+v %+v", td3, td4)
 	}
-	if _, err := svc.CreateFolderIn(ctx, "Td", s3.ID); err == nil || !strings.Contains(err.Error(), "existe déjà") {
+	if _, err := svc.CreateFolderIn(ctx, "Td", s3.ID); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Errorf("doublon sous le même parent accepté : %v", err)
 	}
 	if _, err := svc.CreateFolder(ctx, "semestre 3"); err == nil {
@@ -79,7 +79,7 @@ func TestDeplacementDeDossierRefuseLesBoucles(t *testing.T) {
 		t.Fatal(err)
 	}
 	mkFolder(t, svc, "B", other.ID)
-	if err := svc.MoveFolder(ctx, b.ID, other.ID); err == nil || !strings.Contains(err.Error(), "existe déjà") {
+	if err := svc.MoveFolder(ctx, b.ID, other.ID); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Errorf("conflit de nom à destination : %v", err)
 	}
 }

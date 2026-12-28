@@ -8,7 +8,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/review"
 )
 
@@ -92,7 +92,7 @@ func (s *Service) ListNotes(ctx context.Context) ([]Note, error) {
 		SELECT `+noteColumns+`
 		FROM notes WHERE deleted_at IS NULL ORDER BY is_pinned DESC, updated_at DESC`)
 	if err != nil {
-		return nil, fmt.Errorf("lecture des notes : %w", err)
+		return nil, lang.Errorf("reading the notes: %w", err)
 	}
 	defer rows.Close()
 	return collectNotes(rows)
@@ -211,7 +211,7 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 			 LIMIT 50`, args...)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("recherche : %w", err)
+		return nil, lang.Errorf("search: %w", err)
 	}
 	defer rows.Close()
 
@@ -220,7 +220,7 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		var r SearchResult
 		var snippets [3]string
 		if err := rows.Scan(&r.NoteID, &r.Title, &snippets[0], &snippets[1], &snippets[2], &r.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan recherche : %w", err)
+			return nil, lang.Errorf("scanning the search: %w", err)
 		}
 		r.Excerpt = bestSnippet(snippets)
 		out = append(out, r)
@@ -260,7 +260,7 @@ func (s *Service) CreateNote(ctx context.Context, title, folderID string) (Note,
 			return Note{}, err
 		}
 		if !exists {
-			return Note{}, fmt.Errorf("dossier %q introuvable", folder)
+			return Note{}, lang.Errorf("folder %q not found", folder)
 		}
 		folderPtr = &folder
 	}
@@ -276,7 +276,7 @@ func (s *Service) CreateNote(ctx context.Context, title, folderID string) (Note,
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return Note{}, fmt.Errorf("démarrage création : %w", err)
+		return Note{}, lang.Errorf("starting the creation: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -285,14 +285,14 @@ func (s *Service) CreateNote(ctx context.Context, title, folderID string) (Note,
 		VALUES (?, ?, '', ?, 0, '', ?, ?)`,
 		n.ID, n.Title, folderPtr, n.CreatedAt, n.UpdatedAt)
 	if err != nil {
-		return Note{}, fmt.Errorf("création note : %w", err)
+		return Note{}, lang.Errorf("creating the note: %w", err)
 	}
 	// Index FTS : même transaction (règle d'or).
 	if err := reindexInTx(ctx, tx, n.ID); err != nil {
 		return Note{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return Note{}, fmt.Errorf("commit création : %w", err)
+		return Note{}, lang.Errorf("committing the creation: %w", err)
 	}
 	return n, nil
 }
@@ -302,7 +302,7 @@ func (s *Service) CreateNote(ctx context.Context, title, folderID string) (Note,
 func (s *Service) UpdateNote(ctx context.Context, id string, patch Patch) (Note, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return Note{}, fmt.Errorf("démarrage mise à jour : %w", err)
+		return Note{}, lang.Errorf("starting the update: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -311,7 +311,7 @@ func (s *Service) UpdateNote(ctx context.Context, id string, patch Patch) (Note,
 	n, err := scanNote(row)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return Note{}, fmt.Errorf("note %q introuvable", id)
+			return Note{}, lang.Errorf("note %q not found", id)
 		}
 		return Note{}, err
 	}
@@ -336,7 +336,7 @@ func (s *Service) UpdateNote(ctx context.Context, id string, patch Patch) (Note,
 				return Note{}, err
 			}
 			if !exists {
-				return Note{}, fmt.Errorf("dossier %q introuvable", folder)
+				return Note{}, lang.Errorf("folder %q not found", folder)
 			}
 			n.FolderID = &folder
 		}
@@ -360,7 +360,7 @@ func (s *Service) UpdateNote(ctx context.Context, id string, patch Patch) (Note,
 		 WHERE id = ?`,
 		n.Title, n.Content, n.FolderID, n.IsPinned, strings.Join(n.Tags, tagSeparator), n.UpdatedAt, id)
 	if err != nil {
-		return Note{}, fmt.Errorf("mise à jour note : %w", err)
+		return Note{}, lang.Errorf("updating the note: %w", err)
 	}
 
 	if err := syncNoteTags(ctx, tx, id, n.Tags); err != nil {
@@ -386,7 +386,7 @@ func (s *Service) UpdateNote(ctx context.Context, id string, patch Patch) (Note,
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return Note{}, fmt.Errorf("commit mise à jour : %w", err)
+		return Note{}, lang.Errorf("committing the update: %w", err)
 	}
 	return n, nil
 }
@@ -399,7 +399,7 @@ func (s *Service) UpdateNote(ctx context.Context, id string, patch Patch) (Note,
 func (s *Service) DeleteNote(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("démarrage suppression : %w", err)
+		return lang.Errorf("starting the deletion: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -410,13 +410,13 @@ func (s *Service) DeleteNote(ctx context.Context, id string) error {
 		`UPDATE notes SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL`,
 		time.Now().UTC().Format(time.RFC3339), id)
 	if err != nil {
-		return fmt.Errorf("suppression note : %w", err)
+		return lang.Errorf("deleting the note: %w", err)
 	}
 	if rows, _ := res.RowsAffected(); rows == 0 {
-		return fmt.Errorf("note %q introuvable", id)
+		return lang.Errorf("note %q not found", id)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit suppression : %w", err)
+		return lang.Errorf("committing the deletion: %w", err)
 	}
 	return nil
 }
@@ -431,7 +431,7 @@ func (s *Service) ListTrashed(ctx context.Context) ([]Note, error) {
 		  FROM notes WHERE deleted_at IS NOT NULL
 		 ORDER BY deleted_at DESC`)
 	if err != nil {
-		return nil, fmt.Errorf("lecture de la corbeille : %w", err)
+		return nil, lang.Errorf("reading the trash: %w", err)
 	}
 	defer rows.Close()
 	return collectNotes(rows)
@@ -443,23 +443,23 @@ func (s *Service) ListTrashed(ctx context.Context) ([]Note, error) {
 func (s *Service) RestoreNote(ctx context.Context, id string) (Note, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return Note{}, fmt.Errorf("démarrage restauration : %w", err)
+		return Note{}, lang.Errorf("starting the restore: %w", err)
 	}
 	defer tx.Rollback()
 
 	res, err := tx.ExecContext(ctx,
 		`UPDATE notes SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL`, id)
 	if err != nil {
-		return Note{}, fmt.Errorf("restauration note : %w", err)
+		return Note{}, lang.Errorf("restoring the note: %w", err)
 	}
 	if rows, _ := res.RowsAffected(); rows == 0 {
-		return Note{}, fmt.Errorf("note %q introuvable dans la corbeille", id)
+		return Note{}, lang.Errorf("note %q not found in the trash", id)
 	}
 	if err := reindexInTx(ctx, tx, id); err != nil {
 		return Note{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return Note{}, fmt.Errorf("commit restauration : %w", err)
+		return Note{}, lang.Errorf("committing the restore: %w", err)
 	}
 	return s.GetNote(ctx, id)
 }
@@ -471,7 +471,7 @@ func (s *Service) RestoreNote(ctx context.Context, id string) (Note, error) {
 func (s *Service) DeleteNoteForever(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("démarrage suppression définitive : %w", err)
+		return lang.Errorf("starting to delete forever: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -480,17 +480,17 @@ func (s *Service) DeleteNoteForever(ctx context.Context, id string) error {
 	}
 	if err := unindexNoteAttachmentsInTx(ctx, tx,
 		`SELECT id FROM notes WHERE id = ?`, id); err != nil {
-		return fmt.Errorf("nettoyage index pièces jointes : %w", err)
+		return lang.Errorf("cleaning the attachments index: %w", err)
 	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM notes WHERE id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("suppression définitive note : %w", err)
+		return lang.Errorf("deleting the note forever: %w", err)
 	}
 	if rows, _ := res.RowsAffected(); rows == 0 {
-		return fmt.Errorf("note %q introuvable", id)
+		return lang.Errorf("note %q not found", id)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit suppression définitive : %w", err)
+		return lang.Errorf("committing the final deletion: %w", err)
 	}
 	return nil
 }
@@ -500,25 +500,25 @@ func (s *Service) DeleteNoteForever(ctx context.Context, id string) error {
 func (s *Service) EmptyTrash(ctx context.Context) (int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("démarrage vidage corbeille : %w", err)
+		return 0, lang.Errorf("starting to empty the trash: %w", err)
 	}
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM notes_fts WHERE note_id IN (SELECT id FROM notes WHERE deleted_at IS NOT NULL)`); err != nil {
-		return 0, fmt.Errorf("nettoyage index corbeille : %w", err)
+		return 0, lang.Errorf("cleaning the trash index: %w", err)
 	}
 	if err := unindexNoteAttachmentsInTx(ctx, tx,
 		`SELECT id FROM notes WHERE deleted_at IS NOT NULL`); err != nil {
-		return 0, fmt.Errorf("nettoyage index pièces jointes : %w", err)
+		return 0, lang.Errorf("cleaning the attachments index: %w", err)
 	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM notes WHERE deleted_at IS NOT NULL`)
 	if err != nil {
-		return 0, fmt.Errorf("vidage corbeille : %w", err)
+		return 0, lang.Errorf("emptying the trash: %w", err)
 	}
 	n, _ := res.RowsAffected()
 	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit vidage corbeille : %w", err)
+		return 0, lang.Errorf("committing the emptied trash: %w", err)
 	}
 	return int(n), nil
 }
@@ -531,27 +531,27 @@ func (s *Service) PurgeTrash(ctx context.Context, olderThan time.Duration) (int,
 	cutoff := time.Now().UTC().Add(-olderThan).Format(time.RFC3339)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("démarrage purge corbeille : %w", err)
+		return 0, lang.Errorf("starting the trash purge: %w", err)
 	}
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM notes_fts WHERE note_id IN (SELECT id FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ?)`,
 		cutoff); err != nil {
-		return 0, fmt.Errorf("nettoyage index corbeille : %w", err)
+		return 0, lang.Errorf("cleaning the trash index: %w", err)
 	}
 	if err := unindexNoteAttachmentsInTx(ctx, tx,
 		`SELECT id FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ?`, cutoff); err != nil {
-		return 0, fmt.Errorf("nettoyage index pièces jointes : %w", err)
+		return 0, lang.Errorf("cleaning the attachments index: %w", err)
 	}
 	res, err := tx.ExecContext(ctx,
 		`DELETE FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ?`, cutoff)
 	if err != nil {
-		return 0, fmt.Errorf("purge corbeille : %w", err)
+		return 0, lang.Errorf("purging the trash: %w", err)
 	}
 	n, _ := res.RowsAffected()
 	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit purge corbeille : %w", err)
+		return 0, lang.Errorf("committing the trash purge: %w", err)
 	}
 	return int(n), nil
 }
@@ -565,7 +565,7 @@ func (s *Service) GetNote(ctx context.Context, id string) (Note, error) {
 	n, err := scanNote(row)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return Note{}, fmt.Errorf("note %q introuvable", id)
+			return Note{}, lang.Errorf("note %q not found", id)
 		}
 		return Note{}, err
 	}
@@ -604,7 +604,7 @@ func newID() string {
 func normalizeTitle(title string) string {
 	t := strings.TrimSpace(title)
 	if t == "" {
-		return "Sans titre"
+		return lang.T("Untitled")
 	}
 	return t
 }
@@ -642,7 +642,7 @@ func scanNote(r rowScanner) (Note, error) {
 	var pinned int
 	var tagsText string
 	if err := r.Scan(&n.ID, &n.Title, &n.Content, &folderID, &pinned, &tagsText, &n.CreatedAt, &n.UpdatedAt, &deletedAt); err != nil {
-		return n, fmt.Errorf("scan note : %w", err)
+		return n, lang.Errorf("scanning a note: %w", err)
 	}
 	if folderID.Valid {
 		v := folderID.String
@@ -700,12 +700,12 @@ func ftsExpr(query string) (string, error) {
 func reindexInTx(ctx context.Context, tx *sql.Tx, noteID string) error {
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM notes_fts WHERE note_id = ?`, noteID); err != nil {
-		return fmt.Errorf("réindexation FTS (nettoyage) : %w", err)
+		return lang.Errorf("rebuilding the search index (cleanup): %w", err)
 	}
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO notes_fts(note_id, title, content, tags_text)
 		 SELECT id, title, content, tags_text FROM notes WHERE id = ?`, noteID); err != nil {
-		return fmt.Errorf("indexation FTS : %w", err)
+		return lang.Errorf("adding to the search index: %w", err)
 	}
 	return nil
 }
@@ -714,7 +714,7 @@ func reindexInTx(ctx context.Context, tx *sql.Tx, noteID string) error {
 func unindexInTx(ctx context.Context, tx *sql.Tx, noteID string) error {
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM notes_fts WHERE note_id = ?`, noteID); err != nil {
-		return fmt.Errorf("désindexation FTS : %w", err)
+		return lang.Errorf("removing from the search index: %w", err)
 	}
 	return nil
 }
@@ -724,7 +724,7 @@ func unindexInTx(ctx context.Context, tx *sql.Tx, noteID string) error {
 func syncNoteTags(ctx context.Context, tx *sql.Tx, noteID string, tags []string) error {
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM note_tags WHERE note_id = ?`, noteID); err != nil {
-		return fmt.Errorf("nettoyage étiquettes : %w", err)
+		return lang.Errorf("cleaning the tags: %w", err)
 	}
 	for _, tag := range tags {
 		var tagID string
@@ -735,15 +735,15 @@ func syncNoteTags(ctx context.Context, tx *sql.Tx, noteID string, tags []string)
 			tagID = newID()
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO tags (id, name) VALUES (?, ?)`, tagID, tag); err != nil {
-				return fmt.Errorf("création étiquette : %w", err)
+				return lang.Errorf("creating a tag: %w", err)
 			}
 		case err != nil:
-			return fmt.Errorf("lecture étiquette : %w", err)
+			return lang.Errorf("reading a tag: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT OR IGNORE INTO note_tags (note_id, tag_id) VALUES (?, ?)`,
 			noteID, tagID); err != nil {
-			return fmt.Errorf("liaison étiquette : %w", err)
+			return lang.Errorf("linking a tag: %w", err)
 		}
 	}
 	return nil
@@ -766,7 +766,7 @@ func folderExists(ctx context.Context, q rowQueryer, id string) (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("vérification dossier : %w", err)
+		return false, lang.Errorf("checking the folder: %w", err)
 	}
 	return true, nil
 }
@@ -776,7 +776,7 @@ func listNotesByFolderInTx(ctx context.Context, tx *sql.Tx, folderID string) ([]
 		SELECT `+noteColumns+`
 		  FROM notes WHERE folder_id = ? AND deleted_at IS NULL`, folderID)
 	if err != nil {
-		return nil, fmt.Errorf("lecture notes du dossier : %w", err)
+		return nil, lang.Errorf("reading the notes of the folder: %w", err)
 	}
 	defer rows.Close()
 	return collectNotes(rows)

@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+
+	"notecore/backend/internal/lang"
 )
 
 // Conservation de l'historique. L'autosauvegarde crée une version toutes les
@@ -54,14 +55,14 @@ func recordVersionInTx(ctx context.Context, tx *sql.Tx, noteID, title, content s
 		return nil
 	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("lecture dernière version : %w", err)
+		return lang.Errorf("reading the latest version: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO note_versions(id, note_id, title, content, created_at)
 		VALUES (?, ?, ?, ?, ?)`,
 		uuid.NewString(), noteID, title, content,
 		time.Now().UTC().Format(time.RFC3339)); err != nil {
-		return fmt.Errorf("enregistrement de la version : %w", err)
+		return lang.Errorf("saving the version: %w", err)
 	}
 	return thinVersionsInTx(ctx, tx, noteID)
 }
@@ -112,7 +113,7 @@ func thinVersionsInTx(ctx context.Context, tx *sql.Tx, noteID string) error {
 		SELECT rowid, created_at FROM note_versions
 		 WHERE note_id = ? ORDER BY rowid DESC`, noteID)
 	if err != nil {
-		return fmt.Errorf("lecture de l'historique : %w", err)
+		return lang.Errorf("reading the history: %w", err)
 	}
 	defer rows.Close()
 	var versions []versionStamp
@@ -120,7 +121,7 @@ func thinVersionsInTx(ctx context.Context, tx *sql.Tx, noteID string) error {
 		var v versionStamp
 		var at string
 		if err := rows.Scan(&v.rowID, &at); err != nil {
-			return fmt.Errorf("lecture de l'historique : %w", err)
+			return lang.Errorf("reading the history: %w", err)
 		}
 		if v.at, err = time.Parse(time.RFC3339, at); err != nil {
 			// Une date illisible ne doit ni bloquer la sauvegarde de la note,
@@ -130,11 +131,11 @@ func thinVersionsInTx(ctx context.Context, tx *sql.Tx, noteID string) error {
 		versions = append(versions, v)
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("lecture de l'historique : %w", err)
+		return lang.Errorf("reading the history: %w", err)
 	}
 	for _, id := range versionsToDrop(versions, time.Now().UTC()) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM note_versions WHERE rowid = ?`, id); err != nil {
-			return fmt.Errorf("purge des anciennes versions : %w", err)
+			return lang.Errorf("purging old versions: %w", err)
 		}
 	}
 	return nil
@@ -152,7 +153,7 @@ func seedVersionInTx(ctx context.Context, tx *sql.Tx, before Note) error {
 		SELECT ?, ?, ?, ?, ?
 		 WHERE NOT EXISTS (SELECT 1 FROM note_versions WHERE note_id = ?)`,
 		uuid.NewString(), before.ID, before.Title, before.Content, before.UpdatedAt, before.ID); err != nil {
-		return fmt.Errorf("enregistrement du texte d'origine : %w", err)
+		return lang.Errorf("saving the original text: %w", err)
 	}
 	return nil
 }
@@ -164,7 +165,7 @@ func (s *Service) ListVersions(ctx context.Context, noteID string) ([]VersionInf
 		  FROM note_versions WHERE note_id = ?
 		 ORDER BY created_at DESC, rowid DESC`, noteID)
 	if err != nil {
-		return nil, fmt.Errorf("lecture des versions : %w", err)
+		return nil, lang.Errorf("reading the versions: %w", err)
 	}
 	defer rows.Close()
 	var out []VersionInfo
@@ -186,9 +187,9 @@ func (s *Service) GetVersion(ctx context.Context, versionID string) (Version, er
 		Scan(&v.ID, &v.Title, &v.Content, &v.CreatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return Version{}, fmt.Errorf("version %q introuvable", versionID)
+			return Version{}, lang.Errorf("version %q not found", versionID)
 		}
-		return Version{}, fmt.Errorf("lecture de la version : %w", err)
+		return Version{}, lang.Errorf("reading the version: %w", err)
 	}
 	return v, nil
 }
@@ -206,10 +207,10 @@ func (s *Service) RestoreVersion(ctx context.Context, noteID, versionID string) 
 	var owner string
 	if err := s.db.QueryRowContext(ctx,
 		`SELECT note_id FROM note_versions WHERE id = ?`, versionID).Scan(&owner); err != nil {
-		return Note{}, fmt.Errorf("version %q introuvable", versionID)
+		return Note{}, lang.Errorf("version %q not found", versionID)
 	}
 	if owner != noteID {
-		return Note{}, fmt.Errorf("cette version n'appartient pas à la note")
+		return Note{}, lang.Errorf("this version does not belong to the note")
 	}
 	title, content := v.Title, v.Content
 	return s.UpdateNote(ctx, noteID, Patch{Title: &title, Content: &content})
