@@ -29,7 +29,7 @@
   import { api } from '../lib/api/client';
   import { focusMode, folderPicker, importOpen, paletteOpen, settingsOpen, shareDialog, templateDialog } from '../lib/stores/ui';
   import { splitNoteId, splitOpen } from '../lib/stores/workspace';
-  import { updateApplying, updateDismissed, updateInfo, updateProgress, applyUpdate, checkForUpdate } from '../lib/stores/update';
+  import { updateApplying, updateDismissed, updateInfo, updateProgress, applyUpdate, checkAtStartup } from '../lib/stores/update';
   import { listCollapsed, sidebarCollapsed } from '../lib/stores/ui';
 
   /**
@@ -39,11 +39,11 @@
    * sans modificateur reste réservé au texte.
    */
   // Premier lancement : le guide s'ouvre une fois, puis reste rouvrable.
-  // La vérification de mise à jour est un appel unique et silencieux :
+  // La vérification de mise à jour est un appel unique, désactivable :
   // hors ligne, elle échoue sans rien afficher.
   onMount(() => {
     void initGuide();
-    void checkForUpdate();
+    void checkAtStartup();
   });
 
   // Message affiché dans la bannière après une tentative d'installation

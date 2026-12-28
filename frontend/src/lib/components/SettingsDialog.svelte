@@ -25,7 +25,7 @@
   import { refreshReview } from '../stores/review';
   import { openGuide } from '../stores/guide';
   import { importOpen, shareDialog } from '../stores/ui';
-  import { updateApplying, updateInfo, updateProgress, applyUpdate } from '../stores/update';
+  import { UPDATE_CHECK_SETTING, updateApplying, updateInfo, updateProgress, applyUpdate } from '../stores/update';
 
   let dialogEl = $state<HTMLDivElement | null>(null);
 
@@ -107,6 +107,26 @@
   // --- vérification de mise à jour (Internet requis, jamais bloquant) ---
   let updateMsg = $state('');
   let updateBusy = $state(false);
+
+  let updateAuto = $state(true);
+
+  $effect(() => {
+    if (tab !== 'data') return;
+    void api
+      .getSettings()
+      .then((all) => (updateAuto = all[UPDATE_CHECK_SETTING] !== '0'))
+      .catch(() => undefined);
+  });
+
+  async function saveUpdateAuto(on: boolean): Promise<void> {
+    updateAuto = on;
+    try {
+      await api.setSetting(UPDATE_CHECK_SETTING, on ? '1' : '0');
+    } catch {
+      updateAuto = !on;
+      updateMsg = "Le réglage n'a pas pu être enregistré.";
+    }
+  }
 
   async function runUpdateCheck(): Promise<void> {
     updateBusy = true;
@@ -576,10 +596,17 @@
           {#if exportMsg}<p class="hint err" role="alert">{exportMsg}</p>{/if}
           <h3>Mise à jour</h3>
           <p class="hint">
-            NoteCore fonctionne entièrement hors ligne. Si une connexion est disponible,
-            une vérification peut signaler une nouvelle version — le téléchargement
-            et l'installation restent à votre main, rien n'est automatique.
+            NoteCore fonctionne entièrement hors ligne. Au démarrage, il demande à GitHub
+            le numéro de la dernière version : aucune note n'est envoyée. Le téléchargement
+            et l'installation restent à votre main.
           </p>
+          <div class="row">
+            <span class="label">Vérifier au démarrage</span>
+            <div class="segmented" role="group" aria-label="Vérifier les mises à jour au démarrage">
+              <button class:active={updateAuto} aria-pressed={updateAuto} onclick={() => void saveUpdateAuto(true)}>Activé</button>
+              <button class:active={!updateAuto} aria-pressed={!updateAuto} onclick={() => void saveUpdateAuto(false)}>Désactivé</button>
+            </div>
+          </div>
           <div class="actions">
             <button class="action" disabled={updateBusy} onclick={() => void runUpdateCheck()}>
               <Icon name="download" size={16} />
