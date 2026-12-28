@@ -9,7 +9,8 @@
     actionLabel,
     onaction
   }: {
-    icon?: 'notes' | 'search' | 'edit';
+    /** Nom d'icône (Icon.svelte). */
+    icon?: string;
     title: string;
     message: string;
     actionLabel?: string;
@@ -22,7 +23,7 @@
   <h3>{title}</h3>
   <p>{message}</p>
   {#if actionLabel && onaction}
-    <button class="empty-action" onclick={onaction}>{actionLabel}</button>
+    <button class="btn" onclick={onaction}>{actionLabel}</button>
   {/if}
 </div>
 
@@ -40,42 +41,24 @@
   .empty-icon {
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
-    border-radius: var(--radius);
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    margin-bottom: 0.5rem;
+    color: var(--text-faint);
+    margin-bottom: 0.25rem;
   }
 
   h3 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     color: var(--text);
   }
 
   p {
     margin: 0;
-    font-size: 0.84rem;
+    font-size: var(--t-sm);
     color: var(--text-soft);
     max-width: 24rem;
     line-height: 1.5;
   }
-
-  .empty-action {
+  .btn {
     margin-top: 0.9rem;
-    appearance: none;
-    border: none;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.88rem;
-    padding: 0.55rem 1rem;
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--on-accent);
-    transition: background 0.15s ease;
-  }
-  .empty-action:hover {
-    background: var(--accent-strong);
   }
 </style>
