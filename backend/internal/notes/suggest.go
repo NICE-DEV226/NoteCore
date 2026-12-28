@@ -419,6 +419,14 @@ func (s *Service) SuggestFolders(ctx context.Context, noteID string, limit int) 
 // Inbox liste les notes sans dossier, avec leurs deux meilleures propositions.
 // Les notes les plus faciles à ranger (confiance haute) viennent en premier.
 func (s *Service) Inbox(ctx context.Context) ([]InboxItem, error) {
+	var waiting bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM notes WHERE folder_id IS NULL AND deleted_at IS NULL)`).Scan(&waiting); err != nil {
+		return nil, fmt.Errorf("lecture des notes à classer : %w", err)
+	}
+	if !waiting {
+		return []InboxItem{}, nil // tout est rangé : rien à comparer
+	}
 	m, err := s.buildModel(ctx)
 	if err != nil {
 		return nil, err

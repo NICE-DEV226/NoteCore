@@ -166,6 +166,16 @@ func TestBoiteACLasser(t *testing.T) {
 	if inbox, _ = svc.Inbox(ctx); len(inbox) != 2 {
 		t.Errorf("la note rangée doit sortir de la boîte : %d", len(inbox))
 	}
+	// Tout est rangé, ou à la corbeille : liste vide, et non « null » pour l'interface.
+	if err := svc.MoveNotes(ctx, []string{b.ID}, bdd.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteNote(ctx, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if inbox, err = svc.Inbox(ctx); err != nil || inbox == nil || len(inbox) != 0 {
+		t.Errorf("boîte vide attendue : %+v, err=%v", inbox, err)
+	}
 }
 
 func TestSuggestionDossierParent(t *testing.T) {
