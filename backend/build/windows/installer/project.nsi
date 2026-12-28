@@ -63,12 +63,12 @@ ManifestDPIAware true
 !define MUI_FINISHPAGE_NOAUTOCLOSE # Wait on the INSTFILES page so the user can take a look into the details of the installation steps
 !define MUI_ABORTWARNING # This will warn the user if they exit from the installer.
 
-!define MUI_WELCOMEPAGE_TITLE "Bienvenue dans NoteCore"
-!define MUI_WELCOMEPAGE_TEXT "NoteCore est une application de prise de notes Markdown, locale et hors ligne.$\r$\n$\r$\nVos notes restent sur cet ordinateur : l'installation, la mise à jour et la désinstallation ne les suppriment jamais.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
-!define MUI_FINISHPAGE_TITLE "NoteCore est installé"
+!define MUI_WELCOMEPAGE_TITLE "$(WelcomeTitle)"
+!define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
+!define MUI_FINISHPAGE_TITLE "$(FinishTitle)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXECUTABLE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Lancer NoteCore"
-!define MUI_FINISHPAGE_TEXT "Au premier lancement, un guide de prise en main vous présente l'essentiel. Vous pouvez le rouvrir à tout moment depuis les Paramètres."
+!define MUI_FINISHPAGE_RUN_TEXT "$(FinishRun)"
+!define MUI_FINISHPAGE_TEXT "$(FinishText)"
 
 !insertmacro MUI_PAGE_WELCOME # Welcome to the installer page.
 # !insertmacro MUI_PAGE_LICENSE "resources\eula.txt" # Adds a EULA page to the installer
@@ -78,7 +78,19 @@ ManifestDPIAware true
 
 !insertmacro MUI_UNPAGE_INSTFILES # Uinstalling page
 
-!insertmacro MUI_LANGUAGE "French" # Langue de l'installateur
+!insertmacro MUI_LANGUAGE "English" # First: used when Windows is in neither language
+!insertmacro MUI_LANGUAGE "French"
+
+LangString WelcomeTitle ${LANG_ENGLISH} "Welcome to NoteCore"
+LangString WelcomeTitle ${LANG_FRENCH} "Bienvenue dans NoteCore"
+LangString WelcomeText ${LANG_ENGLISH} "NoteCore is a Markdown note-taking application that works offline, on your computer.$\r$\n$\r$\nYour notes stay on this computer: installing, updating and uninstalling never delete them.$\r$\n$\r$\nClick Next to continue."
+LangString WelcomeText ${LANG_FRENCH} "NoteCore est une application de prise de notes Markdown, locale et hors ligne.$\r$\n$\r$\nVos notes restent sur cet ordinateur : l'installation, la mise à jour et la désinstallation ne les suppriment jamais.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
+LangString FinishTitle ${LANG_ENGLISH} "NoteCore is installed"
+LangString FinishTitle ${LANG_FRENCH} "NoteCore est installé"
+LangString FinishRun ${LANG_ENGLISH} "Start NoteCore"
+LangString FinishRun ${LANG_FRENCH} "Lancer NoteCore"
+LangString FinishText ${LANG_ENGLISH} "The first time it starts, a short guide shows you the essentials. You can open it again at any time from the Settings."
+LangString FinishText ${LANG_FRENCH} "Au premier lancement, un guide de prise en main vous présente l'essentiel. Vous pouvez le rouvrir à tout moment depuis les Paramètres."
 
 ## The following two statements can be used to sign the installer and the uninstaller. The path to the binaries are provided in %1
 #!uninstfinalize 'signtool --file "%1"'
