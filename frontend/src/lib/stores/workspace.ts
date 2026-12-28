@@ -260,9 +260,9 @@ function markSavedIfIdle(): void {
   if (!saveQueue.hasPending) saveState.set('saved');
 }
 
-/** Force l'écriture immédiate des modifications en attente. */
-export async function flushSave(): Promise<void> {
-  await saveQueue.flush();
+/** Force l'écriture immédiate. `false` : des modifications restent non écrites. */
+export function flushSave(): Promise<boolean> {
+  return saveQueue.flush();
 }
 
 // ---------------------------------------------------------------------------
@@ -814,7 +814,11 @@ export async function restoreBackup(): Promise<void> {
   try {
     // Aucune écriture différée ne doit subsister : elle pourrait se
     // déclencher pendant la restauration et écrire dans la base restaurée.
-    await flushSave();
+    if (!(await flushSave())) {
+      throw new Error(
+        "des modifications n'ont pas pu être enregistrées. Copiez votre texte, puis réessayez ou relancez NoteCore"
+      );
+    }
     const safetyPath = await api.restoreBackup(preview.path);
     await initWorkspace();
     selectedNoteId.set(null);
