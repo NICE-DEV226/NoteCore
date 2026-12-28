@@ -114,7 +114,7 @@
 {#if pendingEmpty}
   <ConfirmDialog
     title="Vider la corbeille ?"
-    message={`Les {$trashedNotes.length} note{$trashedNotes.length > 1 ? 's' : ''} à la corbeille seront détruites avec leurs pièces jointes et leurs cartes de révision. Cette action est irréversible.`}
+    message={`${$trashedNotes.length > 1 ? `Les ${$trashedNotes.length} notes de la corbeille seront détruites` : 'La note de la corbeille sera détruite'}, avec pièces jointes et cartes de révision. Cette action est irréversible.`}
     confirmLabel="Tout détruire"
     onconfirm={() => void empty()}
     oncancel={() => (pendingEmpty = false)}
