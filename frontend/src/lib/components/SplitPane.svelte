@@ -10,6 +10,7 @@
   import EmptyState from './EmptyState.svelte';
   import { notes, selectNote, splitNote, splitNoteId } from '../stores/workspace';
   import { formatRelative } from '../utils/format';
+  import { tr } from '../i18n.ts';
 
   const note = $derived($splitNote);
 
@@ -18,23 +19,23 @@
   }
 </script>
 
-<aside class="split-pane" aria-label="Volet secondaire">
+<aside class="split-pane" aria-label={tr('Second pane')}>
   <header>
       <select
         class="input"
         value={note?.id ?? ''}
-        aria-label="Note affichée dans le volet secondaire"
+        aria-label={tr('Note shown in the second pane')}
         onchange={(e) => splitNoteId.set((e.target as HTMLSelectElement).value || null)}
       >
-        <option value="">Choisir une note…</option>
+        <option value="">{tr('Choose a note…')}</option>
         {#each $notes as n (n.id)}
-          <option value={n.id}>{n.title || 'Sans titre'}</option>
+          <option value={n.id}>{n.title || tr('Untitled')}</option>
         {/each}
       </select>
     {#if note}
-      <span class="meta">Modifiée {formatRelative(note.updatedAt)}</span>
+      <span class="meta">{tr('Edited {when}', { when: formatRelative(note.updatedAt) })}</span>
     {/if}
-    <button class="icon-btn" title="Fermer le volet (Échap)" aria-label="Fermer le volet secondaire" onclick={close}>
+    <button class="icon-btn" title={tr('Close the pane (Esc)')} aria-label={tr('Close the second pane')} onclick={close}>
       <Icon name="x" size={16} />
     </button>
   </header>
@@ -46,8 +47,8 @@
   {:else}
     <EmptyState
       icon="notes"
-      title="Une note à côté"
-      message="Choisissez une note : elle reste affichée ici en lecture pendant que vous écrivez dans l'autre volet."
+      title={tr('A note alongside')}
+      message={tr('Choose a note: it stays here for reading while you write in the other pane.')}
     />
   {/if}
 </aside>

@@ -59,9 +59,11 @@
     updateSelected,
     folders
   } from '../stores/workspace';
+  import { tr, trn } from '../i18n.ts';
 
   /** Titre attribué par le backend à une note créée sans titre. */
-  const DEFAULT_TITLE = 'Sans titre';
+  /** The backend names a new note in the language of the interface; both are recognised after a switch. */
+  const DEFAULT_TITLES = ['Untitled', 'Sans titre'];
 
   const mode = $derived($editorMode);
   let editor = $state<LiveEditor | null>(null);
@@ -75,10 +77,10 @@
   const editing = $derived(mode !== 'preview');
 
   const SAVE_LABELS: Record<string, string> = {
-    saved: 'Enregistré',
-    dirty: 'Modifié',
-    saving: 'Enregistrement…',
-    error: "Erreur d'enregistrement"
+    saved: tr('Saved'),
+    dirty: tr('Edited'),
+    saving: tr('Saving…'),
+    error: tr('Could not save')
   };
 
   // --- annulation / rétablissement ---------------------------------------
@@ -121,14 +123,14 @@
   /** Mise en forme sous le curseur : sans symboles, c'est la barre qui la dit. */
   let look = $state.raw<Look>({ types: new Set(), style: 'text' });
   const STYLES: Array<{ value: LineStyle; label: string; class?: string; menu?: boolean }> = [
-    { value: 'text', label: 'Texte', menu: true },
-    { value: 'h1', label: 'Titre 1', class: 'h1', menu: true },
-    { value: 'h2', label: 'Titre 2', class: 'h2', menu: true },
-    { value: 'h3', label: 'Titre 3', class: 'h3', menu: true },
-    { value: 'bullet', label: 'Liste' },
-    { value: 'number', label: 'Liste numérotée' },
-    { value: 'task', label: 'Case à cocher' },
-    { value: 'quote', label: 'Citation' }
+    { value: 'text', label: tr('Text'), menu: true },
+    { value: 'h1', label: tr('Heading 1'), class: 'h1', menu: true },
+    { value: 'h2', label: tr('Heading 2'), class: 'h2', menu: true },
+    { value: 'h3', label: tr('Heading 3'), class: 'h3', menu: true },
+    { value: 'bullet', label: tr('List') },
+    { value: 'number', label: tr('Numbered list') },
+    { value: 'task', label: tr('Checkbox') },
+    { value: 'quote', label: tr('Quote') }
   ];
 
   // --- petite fenêtre sous le curseur : carte, lien ---
@@ -149,7 +151,7 @@
     const inside = editor?.spanAtCaret();
     if (inside?.type === 'cloze') return openPanel({ kind: 'span', span: inside });
     if (editor?.hasSelection()) {
-      if (!editor.hideSelection()) attachNotice = 'Ces mots font déjà partie d’une carte.';
+      if (!editor.hideSelection()) attachNotice = tr('These words are already part of a card.');
       return;
     }
     openPanel({ kind: 'card' });
@@ -178,7 +180,7 @@
     if (span.type === 'wiki') {
       const target = resolveNoteByTitle(span.data, $notes);
       if (target) void selectNote(target.id);
-      else attachNotice = `Aucune note ne s’appelle « ${span.data} ».`;
+      else attachNotice = tr('No note is called “{title}”.', { title: span.data });
     } else if (span.data.startsWith('attachment:')) void openAttachmentViewer(span.data.slice('attachment:'.length));
     else if (/^(https?:|mailto:)/i.test(span.data)) void api.openExternal(span.data);
   }
@@ -192,11 +194,11 @@
   }
 
   const MODES: Array<{ value: EditorMode; label: string; icon: string; hint: string }> = [
-    { value: 'edit', label: 'Éditer', icon: 'edit', hint: 'Écrire la note' },
-    { value: 'split', label: 'Markdown', icon: 'columns', hint: 'Le texte source à gauche, la note mise en page à droite' },
-    { value: 'preview', label: 'Aperçu', icon: 'eye', hint: 'Lire la note mise en page' },
-    { value: 'brainstorm', label: 'Brainstorm', icon: 'outline', hint: 'Organiser les idées en plan' },
-    { value: 'mindmap', label: 'Carte mentale', icon: 'mindmap', hint: 'Voir le plan en schéma' }
+    { value: 'edit', label: tr('Edit'), icon: 'edit', hint: tr('Write the note') },
+    { value: 'split', label: tr('Markdown'), icon: 'columns', hint: tr('Source text on the left, formatted note on the right') },
+    { value: 'preview', label: tr('Preview'), icon: 'eye', hint: tr('Read the formatted note') },
+    { value: 'brainstorm', label: tr('Brainstorm'), icon: 'outline', hint: tr('Arrange ideas as an outline') },
+    { value: 'mindmap', label: tr('Mind map'), icon: 'mindmap', hint: tr('See the outline as a diagram') }
   ];
 
   function setMode(next: EditorMode): void {
@@ -308,7 +310,7 @@
     // Le backend donne « Sans titre » à une note neuve : c'est ce titre par
     // défaut, et non un titre vide, qui désigne une note à peine créée.
     const title = current.title.trim();
-    if ((title !== '' && title !== DEFAULT_TITLE) || current.content.trim() !== '') return;
+    if ((title !== '' && !DEFAULT_TITLES.includes(title)) || current.content.trim() !== '') return;
     const active = document.activeElement;
     if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) return;
     void tick().then(() => {
@@ -333,7 +335,7 @@
       } catch (err) {
         if (!cancelled) {
           attachmentError =
-            err instanceof Error ? err.message : 'Les pièces jointes sont illisibles.';
+            err instanceof Error ? err.message : tr('The attachments could not be read.');
         }
       }
     })();
@@ -354,11 +356,11 @@
     try {
       for (const file of files) {
         if (kind === 'image' && !looksLikeImage(file)) {
-          attachNotice = `« ${file.name} » n'est pas une image reconnue.`;
+          attachNotice = tr('“{name}” is not a recognized image.', { name: file.name });
           continue;
         }
         if (file.size > MAX_ATTACHMENT_BYTES) {
-          attachNotice = `« ${file.name} » dépasse la taille maximale (10 Mio).`;
+          attachNotice = tr('“{name}” is over the size limit (10 MiB).', { name: file.name });
           continue;
         }
         const dataBase64 = await readFileAsBase64(file);
@@ -377,7 +379,7 @@
         }
       }
     } catch (err) {
-      attachNotice = err instanceof Error ? err.message : "L'ajout de la pièce jointe a échoué.";
+      attachNotice = err instanceof Error ? err.message : tr('The attachment could not be added.');
     } finally {
       attachBusy = false;
     }
@@ -405,7 +407,7 @@
       editContent(id, (content) => stripAttachmentRefs(content, att.id));
     } catch (err) {
       attachmentError =
-        err instanceof Error ? err.message : 'La suppression de la pièce jointe a échoué.';
+        err instanceof Error ? err.message : tr('The attachment could not be deleted.');
     } finally {
       attachBusy = false;
     }
@@ -415,10 +417,10 @@
     if (!note) return;
     const id = note.id;
     folderPicker.set({
-      title: 'Ranger cette note dans…',
+      title: tr('Move this note to…'),
       exclude: [],
       current: note.folderId,
-      rootLabel: 'Sans dossier',
+      rootLabel: tr('No folder'),
       onpick: (folderId) => updateNote(id, { folderId })
     });
   }
@@ -453,9 +455,9 @@
       <div class="nothing">
         <EmptyState
           icon="notes"
-          title="Aucune note ouverte"
-          message={$listCollapsed ? 'Affichez la liste pour en choisir une.' : 'Choisissez-en une dans la liste, ou commencez à écrire.'}
-          actionLabel={$listCollapsed ? 'Afficher la liste' : 'Nouvelle note'}
+          title={tr('No note open')}
+          message={$listCollapsed ? tr('Show the list to choose one.') : tr('Choose one from the list, or start writing.')}
+          actionLabel={$listCollapsed ? tr('Show the list') : tr('New note')}
           onaction={() =>
             $listCollapsed ? listCollapsed.set(false) : void createNote($currentView.kind === 'folder' ? $currentView.folderId : null)}
         />
@@ -464,26 +466,26 @@
   {:else}
     <div class="topbar">
       {#if $listCollapsed && !$focusMode}
-        <button class="icon-btn" title="Afficher la liste des notes" aria-label="Afficher la liste des notes" onclick={() => listCollapsed.set(false)}>
+        <button class="icon-btn" title={tr('Show the note list')} aria-label={tr('Show the note list')} onclick={() => listCollapsed.set(false)}>
           <Icon name="panel-left" />
         </button>
       {/if}
-      <button class="place" title="Ranger la note dans un autre dossier" onclick={pickFolder}>
+      <button class="place" title={tr('Move the note to another folder')} onclick={pickFolder}>
         <span class="square" data-cover={note.folderId ? $covers.get(note.folderId) : undefined}></span>
-        <span>{note.folderId ? pathLabel(folderPath($folders, note.folderId)) : 'À classer'}</span>
+        <span>{note.folderId ? pathLabel(folderPath($folders, note.folderId)) : tr('Unsorted')}</span>
       </button>
       <div class="save" role="status" aria-live="polite">
         {#if $saveState === 'error'}
-          <button class="retry" title="Réessayer maintenant" onclick={() => void retrySave()}>
+          <button class="retry" title={tr('Try again now')} onclick={() => void retrySave()}>
             <Icon name="alert" size={13} />
-            {SAVE_LABELS.error} — réessayer
+            {tr('{error} — try again', { error: SAVE_LABELS.error })}
           </button>
         {:else}
           {SAVE_LABELS[$saveState] ?? ''}
         {/if}
       </div>
 
-      <div class="segmented modes" role="group" aria-label="Mode d'affichage">
+      <div class="segmented modes" role="group" aria-label={tr('View mode')}>
         {#each MODES as m (m.value)}
           <button
             class:active={mode === m.value}
@@ -501,66 +503,66 @@
       <button
         class="icon-btn"
         aria-pressed={$focusMode}
-        title="Mode concentration (Ctrl+\)"
-        aria-label="Mode concentration"
+        title={tr('Focus mode (Ctrl+\\)')}
+        aria-label={tr('Focus mode')}
         onclick={() => focusMode.update((v) => !v)}
       >
         <Icon name="focus" />
       </button>
       <button
         class="icon-btn"
-        title="Partager cette note sans connexion (fichier ou réseau local)"
-        aria-label="Partager la note"
+        title={tr('Share this note offline (file or local network)')}
+        aria-label={tr('Share the note')}
         onclick={() => shareDialog.set({ scope: 'note', id: note?.id ?? '' })}
       >
         <Icon name="share" />
       </button>
-      <Menu label="Autres actions sur la note" align="end">
+      <Menu label={tr('More actions on the note')} align="end">
         {#snippet trigger()}<Icon name="more" size={18} />{/snippet}
-        <button role="menuitem" onclick={toggleSplit}><Icon name="columns" /> {$splitOpen ? 'Fermer la note à côté' : 'Ouvrir une note à côté'}</button>
-        <button role="menuitem" onclick={() => (linksOpen = true)}><Icon name="link" /> Liens de la note</button>
-        <button role="menuitem" onclick={() => (versionsOpen = true)}><Icon name="clock" /> Versions précédentes</button>
-        <button role="menuitem" onclick={() => void exportSelectedNote()}><Icon name="download" /> Exporter en Markdown</button>
+        <button role="menuitem" onclick={toggleSplit}><Icon name="columns" /> {$splitOpen ? tr('Close the side note') : tr('Open a note beside this one')}</button>
+        <button role="menuitem" onclick={() => (linksOpen = true)}><Icon name="link" /> {tr('Links of this note')}</button>
+        <button role="menuitem" onclick={() => (versionsOpen = true)}><Icon name="clock" /> {tr('Previous versions')}</button>
+        <button role="menuitem" onclick={() => void exportSelectedNote()}><Icon name="download" /> {tr('Export as Markdown')}</button>
         <hr />
-        <button role="menuitem" class="danger" onclick={() => (pendingDelete = true)}><Icon name="trash" /> Mettre à la corbeille</button>
+        <button role="menuitem" class="danger" onclick={() => (pendingDelete = true)}><Icon name="trash" /> {tr('Move to trash')}</button>
       </Menu>
     </div>
 
     {#if mode === 'edit' || mode === 'split'}
-      <div class="formatbar" role="toolbar" aria-label="Mise en forme">
-        <button class="icon-btn" title="Annuler (Ctrl+Z)" aria-label="Annuler" onclick={undo}><Icon name="undo" /></button>
-        <button class="icon-btn" title="Rétablir (Ctrl+Maj+Z)" aria-label="Rétablir" onclick={redo}><Icon name="redo" /></button>
+      <div class="formatbar" role="toolbar" aria-label={tr('Formatting')}>
+        <button class="icon-btn" title={tr('Undo (Ctrl+Z)')} aria-label={tr('Cancel')} onclick={undo}><Icon name="undo" /></button>
+        <button class="icon-btn" title={tr('Redo (Ctrl+Shift+Z)')} aria-label={tr('Redo')} onclick={redo}><Icon name="redo" /></button>
         <span class="sep" aria-hidden="true"></span>
-        <Menu label="Style du texte" class="tool-btn style">
+        <Menu label={tr('Text style')} class="tool-btn style">
           {#snippet trigger()}{STYLES.find((s) => s.value === look.style)?.label} <Icon name="chevron-down" size={13} />{/snippet}
           {#each STYLES.filter((s) => s.menu) as s (s.value)}
             <button role="menuitem" class={s.class} onclick={() => editor?.setStyle(s.value)}>{s.label}</button>
           {/each}
           <hr />
-          <button role="menuitem" onclick={() => editor?.clear()}><Icon name="eraser" /> Effacer la mise en forme</button>
+          <button role="menuitem" onclick={() => editor?.clear()}><Icon name="eraser" /> {tr('Clear formatting')}</button>
         </Menu>
-        <button class="icon-btn" aria-pressed={look.types.has('strong')} title="Gras (Ctrl+B)" aria-label="Gras" onclick={() => editor?.toggle('strong')}><Icon name="bold" /></button>
-        <button class="icon-btn" aria-pressed={look.types.has('em')} title="Italique (Ctrl+I)" aria-label="Italique" onclick={() => editor?.toggle('em')}><Icon name="italic" /></button>
-        <button class="icon-btn" aria-pressed={look.types.has('mark')} title="Surligner" aria-label="Surligner" onclick={() => editor?.toggle('mark')}><Icon name="highlight" /></button>
-        <button class="icon-btn" aria-pressed={look.types.has('link') || look.types.has('wiki')} title="Lien (Ctrl+L)" aria-label="Lien" onclick={startLink}><Icon name="link" /></button>
+        <button class="icon-btn" aria-pressed={look.types.has('strong')} title={tr('Bold (Ctrl+B)')} aria-label={tr('Bold')} onclick={() => editor?.toggle('strong')}><Icon name="bold" /></button>
+        <button class="icon-btn" aria-pressed={look.types.has('em')} title={tr('Italic (Ctrl+I)')} aria-label={tr('Italic')} onclick={() => editor?.toggle('em')}><Icon name="italic" /></button>
+        <button class="icon-btn" aria-pressed={look.types.has('mark')} title={tr('Highlight')} aria-label={tr('Highlight')} onclick={() => editor?.toggle('mark')}><Icon name="highlight" /></button>
+        <button class="icon-btn" aria-pressed={look.types.has('link') || look.types.has('wiki')} title={tr('Link (Ctrl+L)')} aria-label={tr('Link')} onclick={startLink}><Icon name="link" /></button>
         <span class="sep" aria-hidden="true"></span>
-        <button class="icon-btn" aria-pressed={look.style === 'bullet'} title="Liste à puces" aria-label="Liste à puces" onclick={() => editor?.setStyle('bullet')}><Icon name="list" /></button>
-        <button class="icon-btn" aria-pressed={look.style === 'number'} title="Liste numérotée" aria-label="Liste numérotée" onclick={() => editor?.setStyle('number')}><Icon name="list-ordered" /></button>
-        <button class="icon-btn" aria-pressed={look.style === 'task'} title="Case à cocher" aria-label="Case à cocher" onclick={() => editor?.setStyle('task')}><Icon name="check-square" /></button>
+        <button class="icon-btn" aria-pressed={look.style === 'bullet'} title={tr('Bulleted list')} aria-label={tr('Bulleted list')} onclick={() => editor?.setStyle('bullet')}><Icon name="list" /></button>
+        <button class="icon-btn" aria-pressed={look.style === 'number'} title={tr('Numbered list')} aria-label={tr('Numbered list')} onclick={() => editor?.setStyle('number')}><Icon name="list-ordered" /></button>
+        <button class="icon-btn" aria-pressed={look.style === 'task'} title={tr('Checkbox')} aria-label={tr('Checkbox')} onclick={() => editor?.setStyle('task')}><Icon name="check-square" /></button>
         <span class="sep" aria-hidden="true"></span>
-        <Menu label="Insérer" class="tool-btn">
-          {#snippet trigger()}Insérer <Icon name="chevron-down" size={13} />{/snippet}
-          <button role="menuitem" disabled={attachBusy} onclick={() => imageInput?.click()}><Icon name="image" /> Image de l'ordinateur</button>
-          <button role="menuitem" disabled={attachBusy} onclick={() => anyInput?.click()}><Icon name="paperclip" /> Fichier joint</button>
-          <button role="menuitem" onclick={() => editor?.insertTable()}><Icon name="layout" /> Tableau</button>
+        <Menu label={tr('Insert')} class="tool-btn">
+          {#snippet trigger()}{tr('Insert')} <Icon name="chevron-down" size={13} />{/snippet}
+          <button role="menuitem" disabled={attachBusy} onclick={() => imageInput?.click()}><Icon name="image" /> {tr('Image from this computer')}</button>
+          <button role="menuitem" disabled={attachBusy} onclick={() => anyInput?.click()}><Icon name="paperclip" /> {tr('Attachment')}</button>
+          <button role="menuitem" onclick={() => editor?.insertTable()}><Icon name="layout" /> {tr('Table')}</button>
           <hr />
-          <button role="menuitem" onclick={() => editor?.setStyle('quote')}><Icon name="quote" /> Citation</button>
-          <button role="menuitem" onclick={() => editor?.toggle('code')}><Icon name="code" /> Code dans la phrase</button>
-          <button role="menuitem" onclick={() => editor?.insertCode()}><Icon name="code-block" /> Bloc de code</button>
-          <button role="menuitem" onclick={() => editor?.insertBlock('---\n')}><Icon name="minus" /> Séparateur</button>
+          <button role="menuitem" onclick={() => editor?.setStyle('quote')}><Icon name="quote" /> {tr('Quote')}</button>
+          <button role="menuitem" onclick={() => editor?.toggle('code')}><Icon name="code" /> {tr('Inline code')}</button>
+          <button role="menuitem" onclick={() => editor?.insertCode()}><Icon name="code-block" /> {tr('Code block')}</button>
+          <button role="menuitem" onclick={() => editor?.insertBlock('---\n')}><Icon name="minus" /> {tr('Divider')}</button>
         </Menu>
-        <button class="tool-btn" aria-pressed={look.types.has('cloze')} title="Carte de révision (Ctrl+J) : cache les mots choisis, ou ajoute une question" onclick={addCard}>
-          <Icon name="cloze" size={15} /> Carte
+        <button class="tool-btn" aria-pressed={look.types.has('cloze')} title={tr('Review card (Ctrl+J): hides the selected words, or adds a question')} onclick={addCard}>
+          <Icon name="cloze" size={15} /> {tr('Card')}
         </button>
       </div>
     {/if}
@@ -593,8 +595,8 @@
             bind:this={titleEl}
             rows="1"
             value={note.title}
-            placeholder="Titre de la note"
-            aria-label="Titre de la note"
+            placeholder={tr('Note title')}
+            aria-label={tr('Note title')}
             oninput={(e) => updateSelected({ title: e.currentTarget.value.replace(/\s*\n\s*/g, ' ') })}
             onkeydown={(e) => {
               if (e.key !== 'Enter' || e.isComposing) return;
@@ -607,12 +609,12 @@
 
         <div class="meta-row">
           {#if proposal}
-            <span class="proposal" role="status" title={[proposal.tags.length ? `Étiquettes en commun : ${proposal.tags.join(', ')}` : '', proposal.terms.length ? `Mots en commun : ${proposal.terms.join(', ')}` : ''].filter(Boolean).join(' — ')}>
-              Ranger dans
+            <span class="proposal" role="status" title={[proposal.tags.length ? tr('Tags in common: {tags}', { tags: proposal.tags.join(', ') }) : '', proposal.terms.length ? tr('Words in common: {words}', { words: proposal.terms.join(', ') }) : ''].filter(Boolean).join(' — ')}>
+              {tr('Move to')}
               <span class="square" data-cover={$covers.get(proposal.folderId)}></span>
               <strong>{pathLabel(proposal.path)}</strong> ?
-              <button class="btn sm" onclick={() => note && void acceptSuggestion(note.id, proposal.folderId)}>Ranger</button>
-              <button class="icon-btn sm" title="Ignorer" aria-label="Ignorer la proposition" onclick={() => note && (dismissed = new Set(dismissed).add(note.id))}><Icon name="x" size={13} /></button>
+              <button class="btn sm" onclick={() => note && void acceptSuggestion(note.id, proposal.folderId)}>{tr('Move')}</button>
+              <button class="icon-btn sm" title={tr('Dismiss')} aria-label={tr('Dismiss the suggestion')} onclick={() => note && (dismissed = new Set(dismissed).add(note.id))}><Icon name="x" size={13} /></button>
             </span>
           {/if}
 
@@ -620,15 +622,15 @@
             {#each note.tags ?? [] as tag (tag)}
               <span class="tag">
                 <span class="tag-text">{tag}</span>
-                <button class="tag-x" title={`Retirer « ${tag} »`} aria-label={`Retirer l'étiquette ${tag}`} onclick={() => removeTag(tag)}>
+                <button class="tag-x" title={tr('Remove “{tag}”', { tag })} aria-label={tr('Remove the tag {tag}', { tag })} onclick={() => removeTag(tag)}>
                   <Icon name="x" size={10} stroke={2.4} />
                 </button>
               </span>
             {/each}
             <input
               class="tag-input"
-              placeholder="Ajouter une étiquette"
-              aria-label="Ajouter une étiquette"
+              placeholder={tr('Add a tag')}
+              aria-label={tr('Add a tag')}
               onkeydown={(e) => {
                 if (e.key === 'Enter') addTag(e.currentTarget);
               }}
@@ -640,19 +642,19 @@
           <div class="attachments">
             <span class="attachments-label">
               <Icon name="paperclip" size={12} />
-              Pièces jointes
+              {tr('Attachments')}
             </span>
             <div class="attachment-list">
               {#each attachments as att (att.id)}
                 <span class="attachment" title={`${att.filename} — ${att.mime}`}>
-                  <button class="attachment-open" title="Lire ce fichier" aria-label={`Lire ${att.filename}`} onclick={() => void openAttachmentViewer(att.id)}>
+                  <button class="attachment-open" title={tr('Read this file')} aria-label={tr('Read {name}', { name: att.filename })} onclick={() => void openAttachmentViewer(att.id)}>
                     <span class="attachment-name">{att.filename}</span>
                   </button>
                   <span class="attachment-size">{attachmentSize(att.size)}</span>
                   <button
                     class="attachment-x"
-                    title={`Supprimer « ${att.filename} »`}
-                    aria-label={`Supprimer la pièce jointe ${att.filename}`}
+                    title={tr('Delete “{name}”', { name: att.filename })}
+                    aria-label={tr('Delete the attachment {name}', { name: att.filename })}
                     disabled={attachBusy}
                     onclick={() => (attachmentPendingDelete = att)}
                   >
@@ -692,8 +694,8 @@
                   source={mode === 'split'}
                   spellcheck={$display.spellcheck}
                   latex={$display.latex}
-                  label="Contenu de la note"
-                  placeholder="Écrivez ici…"
+                  label={tr('Note content')}
+                  placeholder={tr('Write here…')}
                   onchange={(value, typing) => applyContent(value, typing)}
                   onblur={() => void flushSave()}
                   onundo={undo}
@@ -722,17 +724,17 @@
         {#if attachNotice}
           <span class="attach-notice" role="alert">{attachNotice}</span>
         {/if}
-        <span>{wordCount} mot{wordCount > 1 ? 's' : ''}</span>
-        <span>{readingMinutes} min de lecture</span>
+        <span>{trn(wordCount, '{n} word', '{n} words')}</span>
+        <span>{tr('{n} min read', { n: readingMinutes })}</span>
         {#if cardInfo && cardInfo.cards > 0}
-          <button class="cards-chip" title="Réviser maintenant" onclick={() => void startReview()}>
+          <button class="cards-chip" title={tr('Review now')} onclick={() => void startReview()}>
             {#if recalls.length > 0}<span class="recalls" style:--w="{recalls.length * 11}px"><MemorySquares values={recalls} /></span>{:else}<Icon name="layers" size={12} />{/if}
-            {cardInfo.cards} carte{cardInfo.cards > 1 ? 's' : ''}
-            {#if cardInfo.due > 0}· {cardInfo.due} à réviser{/if}
+            {trn(cardInfo.cards, '{n} card', '{n} cards')}
+            {#if cardInfo.due > 0}{tr('· {n} due', { n: cardInfo.due })}{/if}
           </button>
         {/if}
       </div>
-      <span title={`Créée le ${formatFullDate(note.createdAt)}`}>Modifiée {formatRelative(note.updatedAt)}</span>
+      <span title={tr('Created on {date}', { date: formatFullDate(note.createdAt) })}>{tr('Edited {when}', { when: formatRelative(note.updatedAt) })}</span>
     </div>
   {/if}
 </section>
@@ -758,9 +760,9 @@
 
 {#if pendingDelete && note}
   <ConfirmDialog
-    title="Mettre cette note à la corbeille ?"
-    message={`« ${note.title || 'Sans titre'} » sera déplacée à la corbeille : elle disparaît des listes et de la recherche, mais tout est conservé et la restauration est possible depuis « Corbeille ».`}
-    confirmLabel="Mettre à la corbeille"
+    title={tr('Move this note to the trash?')}
+    message={tr('“{title}” will move to the trash: it leaves your lists and the search, but everything is kept and you can restore it from “Trash”.', { title: note.title || tr('Untitled') })}
+    confirmLabel={tr('Move to trash')}
     onconfirm={() => void onDelete()}
     oncancel={() => (pendingDelete = false)}
   />
@@ -780,9 +782,9 @@
 
 {#if attachmentPendingDelete}
   <ConfirmDialog
-    title="Supprimer cette pièce jointe ?"
-    message={`« ${attachmentPendingDelete.filename} » sera retirée de la note et de ses sauvegardes. La référence correspondante sera également retirée du texte.`}
-    confirmLabel="Supprimer"
+    title={tr('Delete this attachment?')}
+    message={tr('“{name}” will be removed from the note and its backups. The matching reference will be removed from the text too.', { name: attachmentPendingDelete.filename })}
+    confirmLabel={tr('Delete')}
     onconfirm={() => void removeAttachment()}
     oncancel={() => (attachmentPendingDelete = null)}
   />

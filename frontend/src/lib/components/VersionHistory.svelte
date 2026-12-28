@@ -12,6 +12,7 @@
   import { flushSave } from '../stores/workspace';
   import { formatRelative } from '../utils/format';
   import type { Note, NoteVersion, NoteVersionInfo } from '../api/types';
+  import { locale, tr } from '../i18n.ts';
 
   let {
     noteId,
@@ -48,14 +49,14 @@
     try {
       // Une saisie encore en file serait écrite par-dessus la version rétablie.
       if (!(await flushSave())) {
-        error = "Des modifications n'ont pas pu être enregistrées : restauration annulée.";
+        error = tr('Some changes could not be saved: the version was not restored.');
         return;
       }
       const note = await api.restoreNoteVersion(noteId, selected.id);
       onrestored(note);
       onclose();
     } catch (e) {
-      error = e instanceof Error ? e.message : 'La restauration a échoué.';
+      error = e instanceof Error ? e.message : tr('The version could not be restored.');
     } finally {
       busy = false;
     }
@@ -64,16 +65,16 @@
   onMount(() => {
     void api.listNoteVersions(noteId)
       .then((v) => (versions = v))
-      .catch((e) => (error = e instanceof Error ? e.message : 'Lecture impossible.'))
+      .catch((e) => (error = e instanceof Error ? e.message : tr('This version cannot be read.')))
       .finally(() => (loading = false));
   });
 </script>
 
-<Dialog title="Historique de la note" {onclose} width="56rem">
+<Dialog title={tr('Note history')} {onclose} width="56rem">
   {#if loading}
-    <p class="hint">Chargement…</p>
+    <p class="hint">{tr('Loading…')}</p>
   {:else if versions.length === 0}
-    <p class="hint">Aucune version pour l'instant : chaque modification enregistrée de cette note sera conservée ici.</p>
+    <p class="hint">{tr('No versions yet: every saved change to this note will be kept here.')}</p>
   {:else}
     <div class="cols">
       <ul class="list">
@@ -81,8 +82,8 @@
           <li>
             <button class="item" aria-pressed={selected?.id === v.id} onclick={() => void pick(v)}>
               <strong>{formatRelative(v.createdAt)}</strong>
-              <span>{v.title || 'Sans titre'}</span>
-              <small>{v.chars.toLocaleString('fr-FR')} caractères</small>
+              <span>{v.title || tr('Untitled')}</span>
+              <small>{tr('{n} characters', { n: v.chars.toLocaleString(locale) })}</small>
             </button>
           </li>
         {/each}
@@ -91,7 +92,7 @@
         {#if selected}
           <MarkdownPreview content={selected.content} />
         {:else}
-          <p class="hint">Choisissez une version pour la relire.</p>
+          <p class="hint">{tr('Choose a version to read it again.')}</p>
         {/if}
       </div>
     </div>
@@ -99,9 +100,9 @@
   {#if error}<p class="message error" role="alert">{error}</p>{/if}
 
   {#snippet footer()}
-    <p class="hint foot">La version actuelle reste dans l'historique : vous pourrez y revenir.</p>
-    <button class="btn" onclick={onclose}>Fermer</button>
-    <button class="btn primary" disabled={busy || !selected} onclick={() => void restore()}>Restaurer cette version</button>
+    <p class="hint foot">{tr('The current version stays in the history: you can come back to it.')}</p>
+    <button class="btn" onclick={onclose}>{tr('Close')}</button>
+    <button class="btn primary" disabled={busy || !selected} onclick={() => void restore()}>{tr('Restore this version')}</button>
   {/snippet}
 </Dialog>
 
