@@ -812,3 +812,37 @@ func TestValidateBackupRefuseUneTailleMensongere(t *testing.T) {
 		t.Fatalf("la bombe zip doit être refusée pour sa taille : %v", err)
 	}
 }
+
+// Une sauvegarde interrompue laisse sa copie de travail : elle ne doit pas
+// condamner toutes les suivantes vers le même fichier.
+func TestCreateBackupApresUneInterruption(t *testing.T) {
+	db, _ := makeDB(t)
+	dest := filepath.Join(t.TempDir(), "sauvegarde.zip")
+	if err := os.WriteFile(dest+".vacuum.tmp", []byte("reste d'une copie"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CreateBackup(db, 1, dest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dest + ".vacuum.tmp"); !os.IsNotExist(err) {
+		t.Error("copie de travail laissée sur le disque")
+	}
+}
+
+func TestCreateBackupDossierAuNomParticulier(t *testing.T) {
+	db, _ := makeDB(t)
+	for _, name := range []string{"Cours C#", "100% notes", "quoi%20", "été & co"} {
+		dir := filepath.Join(t.TempDir(), name)
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		dest := filepath.Join(dir, "sauvegarde.zip")
+		if err := CreateBackup(db, 1, dest); err != nil {
+			t.Errorf("%s : %v", name, err)
+			continue
+		}
+		if err := RestoreBackup(db, 0, dest); err != nil {
+			t.Errorf("%s : %v", name, err)
+		}
+	}
+}

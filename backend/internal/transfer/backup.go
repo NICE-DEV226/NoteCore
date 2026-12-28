@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -348,11 +349,18 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 	return "", fmt.Errorf("archive incomplète : la base est absente")
 }
 
+// openReadOnly ouvre un fichier de base sans pouvoir le modifier. Le chemin est
+// lu comme une URI : « # », « ? » et « % » y ont un sens et sont échappés.
+func openReadOnly(path string) (*sql.DB, error) {
+	escaped := strings.NewReplacer("%", "%25", "#", "%23", "?", "%3F").Replace(path)
+	return sql.Open("sqlite", "file:"+escaped+"?mode=ro")
+}
+
 // checkDatabaseFile ouvre la base restaurée en lecture seule et vérifie
 // son intégrité ainsi que la présence des tables attendues pour le
 // schéma annoncé par le manifeste.
 func checkDatabaseFile(path string, schemaVersion int) error {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	db, err := openReadOnly(path)
 	if err != nil {
 		return fmt.Errorf("ouverture de la base sauvegardée : %w", err)
 	}
@@ -379,7 +387,7 @@ func checkDatabaseFile(path string, schemaVersion int) error {
 // countNotes compte les notes d'une copie de base, pour le manifeste et
 // l'aperçu de restauration. La copie existe déjà : lecture en mode seul.
 func countNotes(path string) (int, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	db, err := openReadOnly(path)
 	if err != nil {
 		return 0, fmt.Errorf("ouverture de la copie : %w", err)
 	}
@@ -420,11 +428,13 @@ func attachedTableExists(db *sql.DB, schema, name string) (bool, error) {
 func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 	tmpDB := dest + ".vacuum.tmp"
 
-	// 1. Copie cohérente par le moteur lui-même.
+	// 1. Copie cohérente par le moteur lui-même. Il refuse d'écrire sur un
+	// fichier existant : le reste d'une sauvegarde interrompue est retiré.
+	_ = os.Remove(tmpDB)
+	defer os.Remove(tmpDB)
 	if _, err := db.Exec("VACUUM INTO ?", tmpDB); err != nil {
 		return fmt.Errorf("copie de la base : %w", err)
 	}
-	defer os.Remove(tmpDB)
 	// La copie contient toutes les notes : elle ne doit être lisible que
 	// par l'utilisateur, quel que soit l'umask.
 	if err := os.Chmod(tmpDB, 0o600); err != nil {

@@ -9,6 +9,7 @@
    * Entrée = puce suivante · Tab/Shift+Tab = indenter/désindenter ·
    * flèches = naviguer · case [ ]/[x] cliquable · chevron = replier.
    */
+  import { tick } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import { checkboxState, isOutline, parseOutline, serializeOutline, taskText, type OutlineNode as Node } from './outline';
 
@@ -42,7 +43,8 @@
   let collapsed = $state<Set<number>>(new Set());
   /** Nœud racine du zoom (null = plan entier). */
   let zoomId = $state<number | null>(null);
-  let inputs = $state<HTMLInputElement[]>([]);
+  /** Champ de chaque puce, par identifiant : sa position change, lui non. */
+  let inputs = $state<Record<number, HTMLInputElement | null>>({});
 
   // Version rétablie, annulation, fichier joint… : le plan affiché doit suivre,
   // sinon la frappe suivante réécrirait l'ancien texte par-dessus.
@@ -114,29 +116,30 @@
 
   const vis = $derived(visible());
 
-  function focusNode(index: number, caret: 'start' | 'end' = 'end'): void {
-    const pos = vis.indexOf(index);
-    if (pos < 0) return;
-    const el = inputs[pos];
-    el?.focus();
-    if (el) {
-      const at = caret === 'start' ? 0 : el.value.length;
-      el.setSelectionRange(at, at);
-    }
+  async function focusNode(index: number, caret: 'start' | 'end' = 'end'): Promise<void> {
+    const id = nodes[index]?.id;
+    // Une puce tout juste créée ou déplacée n'est à l'écran qu'après la mise à
+    // jour : sans attendre, la frappe suivante irait dans une autre puce.
+    await tick();
+    const el = inputs[id];
+    if (!el) return;
+    el.focus();
+    const at = caret === 'start' ? 0 : el.value.length;
+    el.setSelectionRange(at, at);
   }
 
   function insertAfter(index: number, depth?: number): void {
     const node: Node = { id: nextId++, depth: depth ?? nodes[index].depth, text: '' };
     nodes.splice(index + 1, 0, node);
     emit();
-    focusNode(index + 1);
+    void focusNode(index + 1);
   }
 
   function removeNode(index: number): void {
     nodes.splice(index, 1);
     if (nodes.length === 0) nodes.push({ id: nextId++, depth: 0, text: '' });
     emit();
-    focusNode(Math.max(0, index - 1));
+    void focusNode(Math.max(0, index - 1));
   }
 
   function indent(index: number): void {
@@ -166,7 +169,7 @@
   function zoomIn(index: number): void {
     if (hasChildren(index)) {
       zoomId = nodes[index].id;
-      focusNode(index);
+      void focusNode(index);
     }
   }
 
@@ -176,7 +179,7 @@
     const parent = zoomTrail[zoomTrail.length - 1];
     if (parent) {
       zoomId = parent.id;
-      focusNode(nodes.indexOf(parent));
+      void focusNode(nodes.indexOf(parent));
     } else {
       zoomId = null;
     }
@@ -201,7 +204,7 @@
       // Le bloc s'insère juste avant le frère précédent — sa
       // sous-arborescence (déjà passée) reste derrière lui.
       nodes.splice(target, 0, ...block);
-      focusNode(target);
+      void focusNode(target);
     } else {
       // Suivant frère : premier nœud de même profondeur après le bloc.
       let target = index; // index décalé après splice : le bloc est retiré
@@ -213,7 +216,7 @@
       let insertAt = target + 1;
       while (insertAt < nodes.length && nodes[insertAt].depth > depth) insertAt++;
       nodes.splice(insertAt, 0, ...block);
-      focusNode(insertAt - block.length);
+      void focusNode(insertAt);
     }
     emit();
   }
@@ -254,12 +257,12 @@
       case 'ArrowUp':
         e.preventDefault();
         if (e.altKey) moveNode(index, -1);
-        else if (visIdx > 0) focusNode(vis[visIdx - 1], 'end');
+        else if (visIdx > 0) void focusNode(vis[visIdx - 1], 'end');
         break;
       case 'ArrowDown':
         e.preventDefault();
         if (e.altKey) moveNode(index, 1);
-        else if (visIdx >= 0 && visIdx < vis.length - 1) focusNode(vis[visIdx + 1], 'start');
+        else if (visIdx >= 0 && visIdx < vis.length - 1) void focusNode(vis[visIdx + 1], 'start');
         break;
       case 'ArrowRight':
         if ((e.ctrlKey || e.metaKey) && e.shiftKey) {
@@ -289,7 +292,7 @@
             nodes[prev].text = `${nodes[prev].text} ${taskText(nodes[index].text)}`.trim();
             nodes.splice(index, 1);
             emit();
-            focusNode(prev, 'end');
+            void focusNode(prev, 'end');
           }
         }
         break;
@@ -306,7 +309,7 @@
           nodes[index].text = `${nodes[index].text} ${taskText(nodes[next].text)}`.trim();
           nodes.splice(next, 1);
           emit();
-          focusNode(index, 'end');
+          void focusNode(index, 'end');
         }
         break;
       }
@@ -376,7 +379,7 @@
         <span class="bullet" aria-hidden="true"></span>
       {/if}
       <input
-        bind:this={inputs[vis.indexOf(index)]}
+        bind:this={inputs[n.id]}
         class="item"
         class:task-text={state !== 'none'}
         class:done={state === 'done'}
