@@ -6,7 +6,9 @@
   import Workbench from './routes/Workbench.svelte';
   import { initWorkspace, loaded } from './lib/stores/workspace';
   import { watchSystemThemeChanges, loadPreferences } from './lib/stores/appTheme';
+  import { loadLanguage } from './lib/stores/language';
   import { loadDisplayPrefs } from './lib/stores/display';
+  import { tr } from './lib/i18n.ts';
 
   type BootState = 'loading' | 'ready' | 'error';
   // L'ouverture de la base prend quelques millisecondes : aucun délai
@@ -33,8 +35,8 @@
       requestAnimationFrame(() => {
         void initWorkspace().catch((err) => {
           if (attempt !== bootAttempt) return;
-          console.warn('initWorkspace a échoué :', err);
-          initError = err instanceof Error ? err.message : 'Impossible de charger les données.';
+          console.warn(tr('initWorkspace failed:'), err);
+          initError = err instanceof Error ? err.message : tr('Your data could not be loaded.');
           loaded.set(true);
         });
       });
@@ -45,10 +47,11 @@
     try {
       watchSystemThemeChanges();
     } catch (err) {
-      console.warn('Impossible de suivre le thème système :', err);
+      console.warn(tr('Cannot follow the system theme:'), err);
     }
     // Les préférences persistées (table `settings`) affinent l'amorce
     // locale, sans bloquer l'ouverture de l'espace de travail.
+    void loadLanguage();
     void loadPreferences();
     void loadDisplayPrefs();
     void startWorkspace();
@@ -68,9 +71,9 @@
 
       {#if initError}
         <p class="splash-status splash-status-error" role="alert">{initError}</p>
-        <button class="retry-button" onclick={() => void startWorkspace()}>Réessayer</button>
+        <button class="retry-button" onclick={() => void startWorkspace()}>{tr('Try again')}</button>
       {:else}
-        <p class="splash-status" role="status">Ouverture de votre espace de travail…</p>
+        <p class="splash-status" role="status">{tr('Opening your workspace…')}</p>
         <span class="splash-bar" aria-hidden="true"><span></span></span>
       {/if}
     </section>
