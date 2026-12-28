@@ -1,136 +1,136 @@
-# Le design de NoteCore
+# The design of NoteCore
 
-Ce document s'adresse à qui modifie l'interface. Il dit ce qu'on a décidé, pourquoi, et comment vérifier qu'on ne l'a pas cassé.
+For anyone who changes the interface: what was decided, why, and how to check that it still holds.
 
-## Le principe
+## The principle
 
-NoteCore est un outil de travail sur la connaissance. Il doit convenir à un étudiant comme à un laboratoire, une entreprise ou une institution : l'interface reste neutre, dense et calme, et chaque domaine apporte son vocabulaire par ses modèles de dossiers, pas par l'habillage.
+NoteCore is a tool for working with knowledge. It has to suit a student as well as a lab, a company or an institution. So the interface stays neutral, dense and calm, and each field brings its own words through folder templates, not through decoration.
 
-Quatre règles en découlent.
+Four rules follow.
 
-1. **L'encre agit.** Elle habille la barre latérale, l'action principale, la sélection et le focus. Une seule action pleine par zone. Le reste est du papier.
-2. **Le surligneur marque ce qu'on veut retenir** : un passage surligné, un mot caché, un terme trouvé, le nombre de cartes à revoir. Rien d'autre n'est jaune.
-3. **Les autres couleurs sont des repères.** Un petit carré désigne un dossier ; aucune surface n'est colorée.
-4. **Un module ne se montre que s'il sert.** Sans carte de révision, rien ne parle de mémoire.
+1. **Ink acts.** It colors the sidebar, the main action, the selection and the focus. One solid action per area. The rest is paper.
+2. **The highlighter marks what you want to remember**: a highlighted passage, a hidden word, a term found, the number of cards to review. Nothing else is yellow.
+3. **Other colors are markers.** A small square stands for a folder; no surface is colored.
+4. **A module shows up only when it is useful.** With no review card, nothing mentions memory.
 
-Un premier essai représentait les dossiers par des couvertures de cahier. Il a été écarté : trop scolaire pour les domaines visés, et il mettait la révision au centre d'une application qui n'est pas faite que pour cela.
+An early version drew folders as notebook covers. It was dropped: too close to school for the fields we aim at, and it put review at the center of an app that does more than that.
 
-## L'accueil
+## Home
 
-Dans l'ordre : reprendre une note, traiter ce qui attend, ouvrir un dossier. La mémoire vient en dernier. Un futur module ajoute une ligne à « À traiter » ou un bloc en bas de page ; il ne réorganise pas l'accueil.
+In this order: go back to a note, deal with what is waiting, open a folder. Memory comes last. A future module adds a line to “To do” or a block at the bottom of the page; it does not rearrange Home.
 
-## L'encre et le surligneur
+## Ink and highlighter
 
-Jusqu'à la 0.7.2, l'accent était un indigo, à la teinte 275. Ce n'était pas une marque : c'était celle de tout le monde.
+Up to 0.7.2 the accent was an indigo, at hue 275. That was not a brand: it was everyone's.
 
-Sur les logos de 40 applications de notes, d'étude et de recherche qui ont une vraie couleur, 18 se tiennent entre le bleu et le violet. Linear est exactement à la teinte 275, Obsidian à 293. Le jaune de surligneur, vers 100, tombe dans l'un des deux intervalles les plus larges où personne n'est installé, entre Google Keep (82) et ORCID (124). Relevé fait en décembre 2026 sur les couleurs publiées par [Simple Icons](https://simpleicons.org) ; la liste des applications est un choix, pas un échantillon tiré au sort.
+Among the logos of 40 note, study and research apps that have a real color, 18 sit between blue and purple. Linear is exactly at hue 275, Obsidian at 293. Highlighter yellow, around 100, falls in one of the two widest gaps where nobody is settled, between Google Keep (82) and ORCID (124). Measured in December 2026 on the colors published by [Simple Icons](https://simpleicons.org). The list of apps is a choice, not a random sample.
 
-La couleur seule ne suffit pas à se faire reconnaître. Sur 1 162 signes de marque, les formes sont attribuées à la bonne marque bien plus souvent que les couleurs : 40 % de notoriété contre 12 %, 71 % d'unicité contre 39 % ([Phua et coll., 2026](https://doi.org/10.1080/02650487.2026.2637295), chiffres lus dans [ce compte rendu](https://bemacci.com/news/logonuzu-kaldirsak-markanizi-tanirlar-mi/)). NoteCore a donc une forme, **le carré**, et une couleur qui a un sens.
+Color alone does not make a brand recognizable. Over 1,162 brand elements, shapes are matched to the right brand far more often than colors: 40% fame against 12%, 71% uniqueness against 39% ([Phua et al., 2026](https://doi.org/10.1080/02650487.2026.2637295), figures read in [this summary](https://bemacci.com/news/logonuzu-kaldirsak-markanizi-tanirlar-mi/)). So NoteCore has a shape, **the square**, and one color that means something.
 
-- **Le carré** est le noyau du logo, le repère d'un dossier et l'unité de mémoire. C'est la même forme partout.
-- **Le jaune est celui d'un geste** que tout le monde connaît. iA Writer a fait pareil avec son curseur : un détail utile, rendu visible, [est devenu la marque](https://ia.net/topics/making-icons-fresh).
-- **L'action principale est à l'encre**, blanche dans la barre latérale et dans le thème sombre. Plus aucun bouton n'est en couleur : la couleur redevient lisible.
+- **The square** is the core of the logo, the marker of a folder and the unit of memory. The same shape everywhere.
+- **The yellow belongs to a gesture** everyone knows. iA Writer did the same with its cursor: a useful detail, made visible, [became the brand](https://ia.net/topics/making-icons-fresh).
+- **The main action is in ink**, white in the sidebar and in the dark theme. No button is colored any more, so color can be read again.
 
-On peut remplacer l'encre par une teinte dans les paramètres. Le surligneur, lui, ne change pas. Qui avait choisi une couleur la garde ; l'indigo d'origine, jamais choisi, laisse la place à l'encre.
+The ink can be replaced by a hue in the settings. The highlighter does not change. People who had chosen a color keep it; the original indigo, which nobody had chosen, gives way to ink.
 
-`frontend/scripts/test-theme.ts` vérifie les contrastes dans les deux thèmes et la barre latérale : 4,5:1 au moins pour tout texte, 7:1 pour les actions, 3:1 pour le trait sous un mot caché, qui se voit donc sans distinguer le jaune.
+`frontend/scripts/test-theme.ts` checks contrast in both themes and in the sidebar: at least 4.5:1 for all text, 7:1 for actions, and 3:1 for the line under a hidden word, which can therefore be seen without telling yellow apart.
 
-## Le symbole
+## The symbol
 
-Un N à deux montants, dont la diagonale s'ouvre sur un carré jaune. Il garde la silhouette hexagonale et le carré de l'ancien logo, sans ses traits fins : à 16 et 24 px, taille d'une barre des tâches, ils se bouchaient et on ne lisait plus de lettre.
+An N with two stems, whose diagonal opens onto a yellow square. It keeps the hexagonal outline and the square of the former logo without its thin lines: at 16 and 24 px, the size of a taskbar, they closed up and no letter could be read.
 
-- Il se dessine en une forme et un carré, sur une grille de 100 par 110, et retombe sur lui-même après un demi-tour.
-- Il prend la couleur du texte ; le carré est toujours jaune.
-- Dans `icon.ico`, les tailles 16 à 32 portent un N plus grand dans la tuile. La source est `backend/assets/notecore-icon.svg`.
+- It is drawn as one shape and one square, on a 100 by 110 grid, and is the same after a half turn.
+- It takes the color of the text; the square is always yellow.
+- In `icon.ico`, sizes 16 to 32 carry a larger N in the tile. The source is `backend/assets/notecore-icon.svg`.
 
-## La liste de notes
+## The list of notes
 
-On la parcourt du regard pour retrouver une note, on ne la lit pas. Chaque chose a donc une place fixe.
+People scan it to find a note; they do not read it. So each thing has a fixed place.
 
-- **Trois colonnes** : le repère du dossier, le titre, la date courte. Le titre commence toujours au même endroit.
-- **Une seule ligne sous le titre**, plus pâle : le dossier, puis le début du texte. Les titres internes de la note en sont retirés, ils répétaient le sien.
-- **Pas d'étiquettes dans les lignes.** Elles mélangeaient deux classements dans le même espace.
-- **Toutes les lignes ont la même hauteur** : la liste ne monte que celles qui se voient, et reste fluide avec des milliers de notes (`utils/rows.ts`).
+- **Three columns**: the folder marker, the title, the short date. Titles always start at the same spot.
+- **One line under the title**, paler: the folder, then the start of the text. Headings from the note are left out, because they repeated the title.
+- **No tags in the rows.** They mixed two ways of sorting in the same space.
+- **All rows have the same height**: the list only draws the visible ones and stays smooth with thousands of notes (`utils/rows.ts`).
 
-## Les étiquettes
+## Tags
 
-Une liste de A à Z, le même `#` devant chacune, le nombre de notes à droite. Les sept plus utilisées d'abord visibles, les autres à la demande.
+A list from A to Z, the same `#` before each, the number of notes on the right. The seven most used show first, the others on demand.
 
-L'ancien nuage grossissait les étiquettes fréquentes. Les mesures vont contre : l'ordre alphabétique fait trouver plus vite, et une taille variable n'apporte rien de sûr par rapport à une liste ([Halvey et Keane, 2007](https://archives.iw3c2.org/www2007/htmlposters/poster988/index.html), [Hearst et Rosner, 2008](https://people.ischool.berkeley.edu/~hearst/papers/tagclouds.pdf)).
+The former cloud made frequent tags bigger. Measurements go against it: alphabetical order is faster to search, and variable size brings no reliable gain over a list ([Halvey and Keane, 2007](https://archives.iw3c2.org/www2007/htmlposters/poster988/index.html), [Hearst and Rosner, 2008](https://people.ischool.berkeley.edu/~hearst/papers/tagclouds.pdf)).
 
-## Les carrés de mémoire
+## The memory squares
 
-Chaque carte de révision est un carré, celui du logo, sur la ligne de son dossier.
+Each review card is a square, the one from the logo, on the row of its folder.
 
-| Carré | Sens |
+| Square | Meaning |
 |---|---|
-| Plein | Vous vous en souvenez presque sûrement |
-| De plus en plus petit | La probabilité de s'en souvenir baisse |
-| Contour vide | Carte jamais apprise |
+| Full | You almost certainly remember it |
+| Smaller and smaller | You are less and less likely to remember it |
+| Empty outline | Card never learned |
 
-La valeur est la probabilité de rappel calculée par FSRS, le moteur de révision. Elle n'est ni un score ni une récompense : elle baisse toute seule avec le temps et remonte quand on révise.
+The value is the probability of recall computed by FSRS, the review engine. It is neither a score nor a reward: it goes down by itself over time and up again when you review.
 
-**Le curseur du temps**, sur l'accueil, évalue la même courbe à une date à venir : « le 27 janvier, 77 % en mémoire si vous ne révisez pas d'ici là ». Il ne modifie rien et ne planifie rien.
+**The time slider**, on Home, reads the same curve at a later date: “on January 27, 77% remembered if you do not review until then”. It changes nothing and schedules nothing.
 
-Choix de réalisation :
+How it is built:
 
-- **La taille, pas la transparence.** Un carré plus petit reste lisible dans les deux thèmes et quelle que soit la vision des couleurs. Un carré pâli, non.
-- **L'échelle commence à 50 %.** En dessous, la carte est à réapprendre ; l'écart utile est au-dessus. La taille n'est donc pas proportionnelle à la probabilité, et la valeur exacte est toujours écrite à côté.
-- **Chaque carte garde sa place**, de la plus ancienne à la plus récente.
-- **Une seule source pour la courbe.** Le moteur Go transmet les paramètres (`review.Memory`) ; un test compare le résultat à celui de FSRS.
-- **Deux tracés SVG par ligne**, quel que soit le nombre de cartes, pour que le curseur reste fluide. Au-delà de la place disponible, un carré représente la moyenne de plusieurs cartes.
+- **Size, not transparency.** A smaller square stays readable in both themes and with any color vision. A faded one does not.
+- **The scale starts at 50%.** Below that, the card has to be learned again; the useful difference is above. So size is not proportional to probability, and the exact value is always written beside it.
+- **Each card keeps its place**, from oldest to newest.
+- **One source for the curve.** The Go engine sends the parameters (`review.Memory`); a test compares the result with FSRS.
+- **Two SVG paths per row**, however many cards there are, so the slider stays smooth. When space runs out, one square stands for the average of several cards.
 
-On retrouve les carrés dans la barre d'état d'une note, dans l'avancement d'une séance et dans son bilan, où ils passent de leur valeur d'avant à celle d'après.
+The squares also appear in the status bar of a note, in the progress of a session and in its summary, where they move from their value before to their value after.
 
-**Limites.** La probabilité est une estimation du modèle, avec ses réglages par défaut : elle n'est pas ajustée à chaque personne.
+**Limits.** The probability is an estimate from the model with its default settings. It is not fitted to each person.
 
-## Couleur
+## Color
 
-Les couleurs sont écrites en `oklch`, dont la clarté suit la perception. Les huit couleurs de dossier ont été calculées pour rester distinctes deux à deux, y compris avec un daltonisme : leurs clartés sont étalées, pas seulement leurs teintes.
+Colors are written in `oklch`, whose lightness follows perception. The eight folder colors were computed to stay distinct from each other, color blindness included: their lightness is spread out, not only their hues.
 
-| Écart le plus faible entre deux couleurs | Première palette | Palette actuelle |
+| Smallest gap between two colors | First palette | Current palette |
 |---|---|---|
-| Vision normale | 8,6 | 14,4 |
-| Protanopie | 7,7 | 9,3 |
-| Deutéranopie | 3,5 | 9,6 |
-| Tritanopie | 2,2 | 6,6 |
+| Normal vision | 8.6 | 14.4 |
+| Protanopia | 7.7 | 9.3 |
+| Deuteranopia | 3.5 | 9.6 |
+| Tritanopia | 2.2 | 6.6 |
 
-L'écart est une distance dans l'espace OKLab, multipliée par 100. `frontend/scripts/test-covers.ts` impose un minimum de 6, et un contraste de 4,5:1 pour le texte. Il s'exécute avec `npm test`.
+The gap is a distance in OKLab, times 100. `frontend/scripts/test-covers.ts` requires at least 6, and a contrast of 4.5:1 for text. It runs with `npm test`.
 
-La couleur aide à identifier un dossier ; on ne prétend pas qu'elle aide à apprendre, les études sont partagées ([synthèse favorable au guidage visuel](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5576760/), [essai sans bénéfice de la couleur](https://link.springer.com/article/10.1007/s11423-026-10745-5)). Le nom du dossier accompagne toujours sa couleur.
+Color helps to spot a folder. We do not claim that it helps to learn, since studies disagree ([a review in favor of visual cues](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5576760/), [a trial that found no benefit from color](https://link.springer.com/article/10.1007/s11423-026-10745-5)). The name of the folder always comes with its color.
 
-## Texte
+## Type
 
-- **Interface : Atkinson Hyperlegible Next**, dessinée par le Braille Institute pour distinguer les lettres qui se ressemblent.
-- **Titres : Bricolage Grotesque.**
-- **Texte des notes : Source Serif 4**, 46 rem de large.
-- Cinq tailles d'interface, de `--t-xs` à `--t-xl`. Pas d'étiquettes en capitales.
+- **Interface: Atkinson Hyperlegible Next**, drawn by the Braille Institute to tell similar letters apart.
+- **Titles: Bricolage Grotesque.**
+- **Text of the notes: Source Serif 4**, 46 rem wide.
+- Five interface sizes, from `--t-xs` to `--t-xl`. No labels in capitals.
 
-## Mouvement
+## Motion
 
-On anime pour expliquer d'où vient ce qui apparaît, et d'autant moins que le geste est fréquent.
+Motion explains where something comes from. The more frequent the gesture, the less it moves.
 
-| Fréquence du geste | Exemple | Animation |
+| How often | Example | Motion |
 |---|---|---|
-| Cent fois par jour, ou au clavier | Palette, réponse à une carte, frappe | Aucune |
-| Quelques fois par jour | Survol, boîte de dialogue, curseur du temps | `--quick` (120 ms) ou `--move` (220 ms) |
-| Rare | Bilan de séance | 700 ms, une seule fois |
-| Le geste de la marque | Surligner un passage, cacher un mot : le trait passe de gauche à droite | 280 ms |
+| A hundred times a day, or from the keyboard | Palette, answering a card, typing | None |
+| A few times a day | Hover, dialog, time slider | `--quick` (120 ms) or `--move` (220 ms) |
+| Rarely | End of a session | 700 ms, once |
+| The gesture of the brand | Highlighting a passage, hiding a word: the stroke goes from left to right | 280 ms |
 
-- Une seule courbe, `--ease`.
-- On anime `transform` et `opacity`, pas la mise en page.
-- Avec « réduire les animations » dans le système, tout est immédiat.
+- One curve, `--ease`.
+- `transform` and `opacity` move, not the layout.
+- With “reduce motion” set in the system, everything is immediate.
 
-## Ce qu'on évite
+## What we avoid
 
-Objets imités (cahiers, étagères), grandes surfaces colorées, dégradés, flou, bandes colorées sur le côté, tuiles pastel, étiquettes en capitales, félicitations automatiques. Une icône seule a toujours une infobulle et un nom accessible.
+Imitated objects (notebooks, shelves), large colored surfaces, gradients, blur, colored stripes on the side, pastel tiles, labels in capitals, automatic congratulations. An icon alone always has a tooltip and an accessible name.
 
-## Ce qui a nourri ces choix
+## What fed these choices
 
-- [Linear, refonte de l'interface](https://linear.app/now/how-we-redesigned-the-linear-ui) : couleurs perceptuelles, moins de couleur dans le cadre, peu de variables. [Celle de 2026](https://linear.app/now/behind-the-latest-design-refresh) ajoute : « Don't compete for attention you haven't earned ».
-- [Emil Kowalski, Great animations](https://emilkowal.ski/ui/great-animations) : durées courtes, rien sur les gestes au clavier.
-- [Family Values, Benji Taylor](https://benji.org/family-values) : un élément se déplace au lieu de disparaître ; le plaisir se réserve aux moments rares.
-- [Things 3, analyse de MacStories](https://www.macstories.net/reviews/things-3-beauty-and-delight-in-a-task-manager/) : la position porte le sens.
-- [Data Mountain, Microsoft Research](https://www.microsoft.com/en-us/research/wp-content/uploads/1999/01/interact99.pdf) : on retrouve des documents à leur place même après des mois.
+- [Linear, how the interface was redesigned](https://linear.app/now/how-we-redesigned-the-linear-ui): perceptual colors, less color in the frame, few variables. [The 2026 one](https://linear.app/now/behind-the-latest-design-refresh) adds: “Don't compete for attention you haven't earned”.
+- [Emil Kowalski, Great animations](https://emilkowal.ski/ui/great-animations): short durations, nothing on keyboard gestures.
+- [Family Values, Benji Taylor](https://benji.org/family-values): an element moves instead of disappearing; delight is kept for rare moments.
+- [Things 3, reviewed by MacStories](https://www.macstories.net/reviews/things-3-beauty-and-delight-in-a-task-manager/): position carries meaning.
+- [Data Mountain, Microsoft Research](https://www.microsoft.com/en-us/research/wp-content/uploads/1999/01/interact99.pdf): people find documents by their place, even months later.
 
-Des outils de cartes comme RemNote ou Anki planifient et mesurent déjà la mémoire. Parmi les applications de notes étudiées, aucune ne la montrait dans l'interface des notes elle-même. C'est une observation sur cet échantillon, pas une preuve d'antériorité.
+Among the note apps we looked at, none showed memory inside the notes themselves. That is an observation on this sample, not proof of being first.
