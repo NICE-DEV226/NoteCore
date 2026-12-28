@@ -3,11 +3,11 @@ package bindings
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -74,11 +74,16 @@ func TestSignedChecksum(t *testing.T) {
 		t.Error("artefact absent des empreintes signées : accepté")
 	}
 	unsigned := release(map[string]string{"SHA256SUMS": "SHA256SUMS"})
-	if _, err := signedChecksum(context.Background(), unsigned, asset); err == nil || !strings.Contains(err.Error(), "SHA256SUMS.sig") {
+	if _, err := signedChecksum(context.Background(), unsigned, asset); !errors.Is(err, errUntrusted) {
 		t.Errorf("version non signée : %v", err)
 	}
 	forged := release(map[string]string{"SHA256SUMS": "SHA256SUMS", "SHA256SUMS.sig": "autre_cle.sig"})
-	if _, err := signedChecksum(context.Background(), forged, asset); err == nil {
-		t.Error("signature d'une autre clé : acceptée")
+	if _, err := signedChecksum(context.Background(), forged, asset); !errors.Is(err, errUntrusted) {
+		t.Errorf("signature d'une autre clé : %v", err)
+	}
+	// Sans clé dans l'application, la version n'est pas suspecte pour autant.
+	releaseKey = ""
+	if _, err := signedChecksum(context.Background(), signed, asset); err == nil || errors.Is(err, errUntrusted) {
+		t.Errorf("application sans clé : %v", err)
 	}
 }

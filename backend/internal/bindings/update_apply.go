@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -90,6 +91,11 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 	// La signature d'abord : rien n'est téléchargé d'une version que le
 	// mainteneur n'a pas signée.
 	expected, err := signedChecksum(ctx, rel, plan.assetName)
+	if errors.Is(err, errUntrusted) {
+		// Surtout pas de lien : si le compte GitHub est volé, il mènerait
+		// l'utilisateur droit au fichier piégé.
+		return UpdateResult{}, err
+	}
 	if err != nil {
 		return UpdateResult{}, fmt.Errorf("%w. Vous pouvez installer la version depuis %s", err, rel.HTMLURL)
 	}
@@ -349,7 +355,7 @@ func fetchSmallAsset(ctx context.Context, rel ghRelease, name string) ([]byte, e
 		}
 		return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	}
-	return nil, fmt.Errorf("la version ne publie pas %s : installation refusée", name)
+	return nil, errUnsigned
 }
 
 func checkFileSHA256(path, expected string) error {

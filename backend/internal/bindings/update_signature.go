@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -29,7 +30,12 @@ var releaseKey string
 // même clé soit acceptée ici.
 const signatureNamespace = "notecore-release"
 
-var errBadSignature = errors.New("signature de la version invalide : installation refusée")
+// errUntrusted : la version publiée n'est pas signée par le mainteneur.
+var (
+	errUntrusted    = errors.New("n'installez pas cette version, même à la main")
+	errBadSignature = fmt.Errorf("la signature de la version n'est pas valable : %w", errUntrusted)
+	errUnsigned     = fmt.Errorf("la version publiée n'est pas signée : %w", errUntrusted)
+)
 
 // verifySignature contrôle que `armored` signe `message` avec la clé
 // `publicKey` (ligne « ssh-ed25519 AAAA… »).
