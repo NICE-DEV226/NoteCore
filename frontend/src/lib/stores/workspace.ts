@@ -11,6 +11,7 @@ import { refreshReview, scheduleReviewRefresh } from './review';
 import { filesOpen } from './files';
 import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
+import { coverMap } from '../utils/covers';
 import type {
   Folder,
   FolderSpec,
@@ -45,6 +46,8 @@ export const loaded = writable<boolean>(false);
  */
 export const trashedNotes = writable<Note[]>([]);
 export const trashOpen = writable(false);
+/** Accueil affiché : la liste des notes se retire, il a déjà les siennes. */
+export const homeOpen = writable(true);
 
 export const selectedNoteId = writable<string | null>(null);
 /** Volet secondaire (split-screen) : la note affichée en lecture seule. */
@@ -201,6 +204,9 @@ export const filteredNotes = derived(
 );
 
 /** Arbre des dossiers, avec le nombre de notes de chacun (sous-dossiers compris). */
+/** Couleur de chaque dossier, héritage compris. */
+export const covers = derived(folders, coverMap);
+
 export const folderTree = derived([folders, notes], ([$folders, $notes]) => buildTree($folders, $notes));
 
 /** Notes sans dossier : la boîte « À classer ». */
@@ -338,12 +344,22 @@ export async function goHome(): Promise<void> {
   filesOpen.set(false);
   trashOpen.set(false);
   selectedNoteId.set(null);
+  homeOpen.set(true);
+}
+
+/** Montre une liste (dossier, étiquette, filtre) ; la note ouverte le reste. */
+export function openView(view: View): void {
+  filesOpen.set(false);
+  trashOpen.set(false);
+  homeOpen.set(false);
+  currentView.set(view);
 }
 
 /** Ouvre la vue « Fichiers » (toutes les pièces jointes) à la place de l'éditeur. */
 export async function goFiles(): Promise<void> {
   await flushSave();
   trashOpen.set(false);
+  homeOpen.set(false);
   selectedNoteId.set(null);
   filesOpen.set(true);
 }
@@ -352,6 +368,7 @@ export async function goFiles(): Promise<void> {
 export async function goTrash(): Promise<void> {
   await flushSave();
   filesOpen.set(false);
+  homeOpen.set(false);
   selectedNoteId.set(null);
   trashOpen.set(true);
   void refreshTrash();
@@ -363,6 +380,7 @@ export async function selectNote(id: string): Promise<void> {
   await flushSave();
   filesOpen.set(false);
   trashOpen.set(false);
+  homeOpen.set(false);
   selectedNoteId.set(id);
 }
 
@@ -382,10 +400,13 @@ export async function createNote(folderId: string | null = null): Promise<Note |
 /** Une note fraîche prend la main : liste, vue, sélection, état de sauvegarde. */
 function adoptNewNote(note: Note): void {
   notes.update((list) => [...list, note]);
-  currentView.set({ kind: 'all' });
+  // Créée depuis un dossier, la note y reste visible.
+  const view = get(currentView);
+  if (view.kind !== 'folder' || view.folderId !== note.folderId) currentView.set({ kind: 'all' });
   searchQuery.set('');
   filesOpen.set(false);
   trashOpen.set(false);
+  homeOpen.set(false);
   selectedNoteId.set(note.id);
   markSavedIfIdle();
 }
@@ -556,6 +577,17 @@ export async function renameFolder(id: string, name: string): Promise<boolean> {
   }
 }
 
+/** Change la couleur d'une matière ('' = celle du dossier parent). */
+export async function setFolderColor(id: string, color: string): Promise<void> {
+  folderError.set(null);
+  try {
+    await api.setFolderColor(id, color);
+    folders.update((list) => list.map((f) => (f.id === id ? { ...f, color } : f)));
+  } catch (err) {
+    folderError.set(folderErrorText(err));
+  }
+}
+
 /** Supprime un dossier sans rien perdre : notes et sous-dossiers montent d'un niveau. */
 export async function deleteFolder(id: string): Promise<boolean> {
   // Un rangement dans ce dossier peut encore attendre d'être écrit.
@@ -598,7 +630,7 @@ export async function applyFolderTemplate(parentId: string | null, tree: FolderS
   if (parentId) expandFolder(parentId);
   for (const f of res.created) expandFolder(f.id);
   for (const id of res.rootIds) expandFolder(id);
-  if (res.rootIds[0]) currentView.set({ kind: 'folder', folderId: res.rootIds[0] });
+  if (res.rootIds[0]) openView({ kind: 'folder', folderId: res.rootIds[0] });
   const n = res.created.length;
   announce(
     n === 0
