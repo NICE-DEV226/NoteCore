@@ -187,7 +187,7 @@
     overflow-y: auto;
   }
 
-  /* La fiche : blanche, posée sur le bureau, avec sa matière en tête. */
+  /* La fiche : blanche, posée sur le bureau, avec son dossier en tête. */
   .card {
     display: flex;
     flex-direction: column;

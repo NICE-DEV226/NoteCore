@@ -72,7 +72,7 @@ export interface NoteCoreApi {
 
   /** Crée un dossier, à la racine ou dans `parentId` (dossiers imbriqués, ADR-009). */
   createFolder(name: string, parentId?: string | null): Promise<Folder>;
-  /** Applique un modèle de matière : crée une structure de dossiers, tout ou rien (les dossiers existants sont réutilisés). */
+  /** Applique un modèle de dossiers : crée une structure de dossiers, tout ou rien (les dossiers existants sont réutilisés). */
   createFolderTree(parentId: string | null, tree: FolderSpec[]): Promise<TreeResult>;
   /** Déplace un dossier et tout son contenu sous un autre (null = racine). */
   moveFolder(id: string, parentId: string | null): Promise<void>;
@@ -83,7 +83,7 @@ export interface NoteCoreApi {
   /** Notes sans dossier, avec leurs meilleures propositions. */
   inbox(): Promise<InboxItem[]>;
   renameFolder(id: string, name: string): Promise<Folder>;
-  /** Change la couleur d'une matière ('' = celle du parent). */
+  /** Change la couleur d'un dossier ('' = celle du parent). */
   setFolderColor(id: string, color: string): Promise<void>;
   /**
    * Supprime un dossier. Conformément au cahier des charges §3.2, la suppression

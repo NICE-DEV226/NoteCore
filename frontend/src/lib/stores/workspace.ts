@@ -577,7 +577,7 @@ export async function renameFolder(id: string, name: string): Promise<boolean> {
   }
 }
 
-/** Change la couleur d'une matière ('' = celle du dossier parent). */
+/** Change la couleur d'un dossier ('' = celle du dossier parent). */
 export async function setFolderColor(id: string, color: string): Promise<void> {
   folderError.set(null);
   try {
@@ -619,7 +619,7 @@ export function announce(text: string): void {
 }
 
 /**
- * Applique un modèle de matière : crée la structure (tout ou rien), la déplie et
+ * Applique un modèle de dossiers : crée la structure (tout ou rien), la déplie et
  * ouvre son premier dossier. Les dossiers déjà présents au même endroit sont
  * réutilisés. Lève l'erreur du backend pour que la boîte la montre.
  */

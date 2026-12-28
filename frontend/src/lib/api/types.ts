@@ -62,7 +62,7 @@ export interface Folder {
   /** Dossier parent (null = racine). Dossiers imbriqués, ADR-009. */
   parentId?: string | null;
   name: string;
-  /** Couleur de la matière (utils/covers.ts) ; absente ou vide = celle du parent. */
+  /** Couleur du dossier (utils/covers.ts) ; absente ou vide = celle du parent. */
   color?: string;
   createdAt: string;
   updatedAt: string;
@@ -304,7 +304,7 @@ export interface InboxItem {
   suggestions: FolderSuggestion[];
 }
 
-// --- modèles de matière (ADR-009) -------------------------------------------
+// --- modèles de dossiers (ADR-009) ------------------------------------------
 
 /** Un dossier à créer, avec ses sous-dossiers. */
 export interface FolderSpec {

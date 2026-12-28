@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
    * Zone A — Barre latérale (cahier des charges §4.2)
-   * Création de note, recherche (palette), vues, matières et leurs couleurs
+   * Création de note, recherche (palette), vues, dossiers et leurs couleurs
    * (suppression sans perte de notes, §3.2), étiquettes. Repliée, c'est un rail :
-   * les mêmes destinations, et une pastille par matière.
+   * les mêmes destinations, et une pastille par dossier.
    */
   import Icon from './Icon.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -79,7 +79,7 @@
   const toReview = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
   const roots = $derived($folderTree.map((n) => n.folder));
 
-  /** Dans la matière ouverte, sinon sans dossier. */
+  /** Dans le dossier ouvert, sinon sans dossier. */
   function newNote(): void {
     void createNote(inList && $currentView.kind === 'folder' ? $currentView.folderId : null);
   }
@@ -300,7 +300,7 @@
         </button>
       </nav>
 
-      <section aria-label="Matières">
+      <section aria-label="Dossiers">
         <div
           class="section-head"
           class:drop={dropTarget === 'root'}
@@ -309,11 +309,11 @@
           ondragleave={() => (dropTarget = dropTarget === 'root' ? null : dropTarget)}
           ondrop={(e) => void onDrop(e, null)}
         >
-          <h2>{$dragging ? 'Déposer ici : sans dossier' : 'Matières'}</h2>
-          <Menu label="Ajouter une matière ou un dossier" class="icon-btn sm" align="end">
+          <h2>{$dragging ? 'Déposer ici : sans dossier' : 'Dossiers'}</h2>
+          <Menu label="Ajouter un dossier" class="icon-btn sm" align="end">
             {#snippet trigger()}<Icon name="plus" size={15} stroke={2} />{/snippet}
-            <button role="menuitem" onclick={() => templateDialog.set({ parentId: null })}><Icon name="layout" /> Matière complète<span class="end">Cours, TD, TP…</span></button>
-            <button role="menuitem" onclick={() => startCreateFolder(null)}><Icon name="folder" /> Dossier vide</button>
+            <button role="menuitem" onclick={() => startCreateFolder(null)}><Icon name="folder" /> Nouveau dossier</button>
+            <button role="menuitem" onclick={() => templateDialog.set({ parentId: null })}><Icon name="layout" /> À partir d'un modèle…</button>
           </Menu>
         </div>
 
@@ -321,7 +321,7 @@
           {@render folderField('Nom du dossier', 'Nom du nouveau dossier', 0)}
         {/if}
 
-        <ul role="tree" aria-label="Matières et dossiers">
+        <ul role="tree" aria-label="Arborescence des dossiers">
           {#each visible as node (node.folder.id)}
             {@const folder = node.folder}
             {@const open = $expandedFolders.has(folder.id)}
@@ -385,7 +385,7 @@
                   <span class="row-menu">
                     <Menu label={`Actions sur ${folder.name}`} class="icon-btn sm" align="end">
                       {#snippet trigger()}<Icon name="more" size={16} />{/snippet}
-                      <div class="colors" role="group" aria-label="Couleur de la matière">
+                      <div class="colors" role="group" aria-label="Couleur du dossier">
                         {#each COVERS as c (c)}
                           <button
                             role="menuitemradio"
@@ -400,7 +400,7 @@
                       </div>
                       <hr />
                       <button role="menuitem" onclick={() => startCreateFolder(folder.id)}><Icon name="folder-plus" /> Nouveau sous-dossier</button>
-                      <button role="menuitem" onclick={() => templateDialog.set({ parentId: folder.id })}><Icon name="layout" /> Ajouter Cours, TD, TP…</button>
+                      <button role="menuitem" onclick={() => templateDialog.set({ parentId: folder.id })}><Icon name="layout" /> Ajouter une structure…</button>
                       <button role="menuitem" onclick={() => startRenameFolder(folder.id, folder.name)}><Icon name="edit" /> Renommer</button>
                       <button role="menuitem" onclick={() => pickDestination(folder.id, folder.name)}><Icon name="move" /> Déplacer dans…</button>
                       <hr />
@@ -416,7 +416,7 @@
             </li>
           {/each}
           {#if $folders.length === 0 && !creatingFolder}
-            <li class="list-empty">Une matière = un cahier, avec sa couleur. Ajoutez-en une avec +.</li>
+            <li class="list-empty">Aucun dossier. Ajoutez-en un avec +.</li>
           {/if}
         </ul>
 

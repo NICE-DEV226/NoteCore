@@ -1,5 +1,5 @@
 /**
- * Couleurs de matière, comme des protège-cahiers : un dossier racine a la
+ * Couleurs des dossiers : un dossier racine a la
  * sienne, un sous-dossier prend celle de son parent. La liste est la même que
  * `notes.FolderColors` (Go) ; les teintes sont dans app.css (`[data-cover]`).
  */
