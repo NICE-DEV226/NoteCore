@@ -5,11 +5,12 @@
    * Le focus se pose sur l'action la plus sûre : « Annuler ».
    */
   import Dialog from './Dialog.svelte';
+  import { tr } from '../i18n.ts';
 
   let {
     title,
     message,
-    confirmLabel = 'Supprimer',
+    confirmLabel = tr('Delete'),
     onconfirm,
     oncancel
   }: {
@@ -26,7 +27,7 @@
 <Dialog {title} onclose={oncancel} width="27rem" describedby={descId}>
   <p id={descId}>{message}</p>
   {#snippet footer()}
-    <button class="btn" data-autofocus onclick={oncancel}>Annuler</button>
+    <button class="btn" data-autofocus onclick={oncancel}>{tr('Cancel')}</button>
     <button class="btn danger" onclick={onconfirm}>{confirmLabel}</button>
   {/snippet}
 </Dialog>

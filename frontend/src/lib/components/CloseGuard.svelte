@@ -7,6 +7,7 @@
   import { api } from '../api/client';
   import { flushSave } from '../stores/workspace';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import { tr } from '../i18n.ts';
 
   /** Plus court que closeTimeout (8 s) côté Go, qui ferme sans rien demander. */
   const ANSWER_WITHIN_MS = 6000;
@@ -33,9 +34,9 @@
 
 {#if unsaved}
   <ConfirmDialog
-    title="Quitter sans enregistrer ?"
-    message="Vos dernières modifications n'ont pas pu être enregistrées. Si vous quittez maintenant, elles seront perdues."
-    confirmLabel="Quitter quand même"
+    title={tr('Quit without saving?')}
+    message={tr('Your latest changes could not be saved. If you quit now, they will be lost.')}
+    confirmLabel={tr('Quit anyway')}
     onconfirm={() => void api.confirmClose()}
     oncancel={() => (unsaved = false)}
   />

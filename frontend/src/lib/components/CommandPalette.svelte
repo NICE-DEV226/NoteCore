@@ -25,8 +25,9 @@
   import { startReview } from '../stores/review';
   import { openGuide } from '../stores/guide';
   import { importOpen, shareDialog, templateDialog } from '../stores/ui';
+  import { tr } from '../i18n.ts';
 
-  const GROUPS = { note: 'Notes', folder: 'Dossiers', action: 'Actions' } as const;
+  const GROUPS = { note: tr('Notes'), folder: tr('Folders'), action: tr('Actions') } as const;
 
   type Item = {
     id: string;
@@ -57,14 +58,14 @@
   }
 
   const actions: Item[] = [
-    { id: 'new', kind: 'action', icon: 'plus', label: 'Nouvelle note', hint: 'Ctrl N', run: () => void createNote() },
-    { id: 'review', kind: 'action', icon: 'layers', label: 'Lancer une révision', run: () => void startReview() },
-    { id: 'home', kind: 'action', icon: 'home', label: "Aller à l'accueil", run: () => void goTo('home') },
+    { id: 'new', kind: 'action', icon: 'plus', label: tr('New note'), hint: 'Ctrl N', run: () => void createNote() },
+    { id: 'review', kind: 'action', icon: 'layers', label: tr('Start a review'), run: () => void startReview() },
+    { id: 'home', kind: 'action', icon: 'home', label: tr('Go to Home'), run: () => void goTo('home') },
     {
       id: 'focus',
       kind: 'action',
       icon: 'focus',
-      label: 'Basculer le mode concentration',
+      label: tr('Toggle focus mode'),
       hint: 'Ctrl \\',
       run: () => focusMode.update((v) => !v)
     },
@@ -72,17 +73,17 @@
       id: 'theme',
       kind: 'action',
       icon: 'moon',
-      label: 'Basculer le thème clair / sombre',
+      label: tr('Toggle light / dark theme'),
       run: () => setThemePref($theme.theme === 'dark' ? 'light' : 'dark')
     },
-    { id: 'settings', kind: 'action', icon: 'settings', label: 'Ouvrir les paramètres', hint: 'Ctrl ,', run: () => settingsOpen.set(true) },
-    { id: 'template', kind: 'action', icon: 'layout', label: 'Nouveau dossier à partir d\'un modèle…', run: () => templateDialog.set({ parentId: null }) },
-    { id: 'tasks', kind: 'action', icon: 'check-square', label: 'Voir les tâches de toutes les notes', run: () => void goTo('tasks') },
-    { id: 'files', kind: 'action', icon: 'paperclip', label: 'Parcourir les fichiers joints', run: () => void goTo('files') },
-    { id: 'share', kind: 'action', icon: 'share', label: 'Partager des notes sans connexion…', run: () => shareDialog.set({ scope: $selectedNote ? 'note' : 'all', id: $selectedNote?.id ?? '' }) },
-    { id: 'import', kind: 'action', icon: 'upload', label: 'Importer des notes…', run: () => importOpen.set(true) },
-    { id: 'guide', kind: 'action', icon: 'notes', label: 'Ouvrir le guide de prise en main', run: () => openGuide() },
-    { id: 'export', kind: 'action', icon: 'download', label: 'Exporter toutes les notes', run: () => void exportAllNotes() }
+    { id: 'settings', kind: 'action', icon: 'settings', label: tr('Open settings'), hint: 'Ctrl ,', run: () => settingsOpen.set(true) },
+    { id: 'template', kind: 'action', icon: 'layout', label: tr('New folder from a template…'), run: () => templateDialog.set({ parentId: null }) },
+    { id: 'tasks', kind: 'action', icon: 'check-square', label: tr('See the tasks of all notes'), run: () => void goTo('tasks') },
+    { id: 'files', kind: 'action', icon: 'paperclip', label: tr('Browse attachments'), run: () => void goTo('files') },
+    { id: 'share', kind: 'action', icon: 'share', label: tr('Share notes offline…'), run: () => shareDialog.set({ scope: $selectedNote ? 'note' : 'all', id: $selectedNote?.id ?? '' }) },
+    { id: 'import', kind: 'action', icon: 'upload', label: tr('Import notes…'), run: () => importOpen.set(true) },
+    { id: 'guide', kind: 'action', icon: 'notes', label: tr('Open the getting started guide'), run: () => openGuide() },
+    { id: 'export', kind: 'action', icon: 'download', label: tr('Export all notes'), run: () => void exportAllNotes() }
   ];
 
   const norm = (s: string): string =>
@@ -95,7 +96,7 @@
     if (!q) {
       const recent = [...$notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);
       for (const n of recent) {
-        out.push({ id: `n-${n.id}`, kind: 'note', icon: 'notes', label: n.title || 'Sans titre', folderId: n.folderId, run: () => void selectNote(n.id) });
+        out.push({ id: `n-${n.id}`, kind: 'note', icon: 'notes', label: n.title || tr('Untitled'), folderId: n.folderId, run: () => void selectNote(n.id) });
       }
       return [...out, ...actions];
     }
@@ -109,7 +110,7 @@
         id: `n-${h.noteId}`,
         kind: 'note',
         icon: 'notes',
-        label: n.title || 'Sans titre',
+        label: n.title || tr('Untitled'),
         folderId: n.folderId,
         hit: h,
         run: () => void selectNote(h.noteId)
@@ -188,23 +189,23 @@
 </script>
 
 <div class="overlay top" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label="Rechercher ou agir">
+  <div class="dialog" role="dialog" aria-modal="true" aria-label={tr('Search or run')}>
     <div class="field">
       <Icon name="search" size={17} />
       <input
         bind:this={inputEl}
         bind:value={query}
         onkeydown={onKeydown}
-        placeholder="Rechercher une note ou une commande…"
+        placeholder={tr('Search for a note or a command…')}
         role="combobox"
         aria-expanded="true"
         aria-controls="palette-list"
         aria-activedescendant={items[active] ? `pal-${items[active].id}` : undefined}
-        aria-label="Rechercher une note ou une commande"
+        aria-label={tr('Search for a note or a command')}
         autocomplete="off"
         spellcheck="false"
       />
-      <kbd>Échap</kbd>
+      <kbd>{tr('Esc')}</kbd>
     </div>
 
     <ul id="palette-list" role="listbox" bind:this={listEl}>
@@ -240,7 +241,7 @@
           {#if item.hint}<kbd>{item.hint}</kbd>{/if}
         </li>
       {:else}
-        <li class="none" role="presentation">Aucun résultat pour « {query.trim()} ».</li>
+        <li class="none" role="presentation">{tr('No result for “{query}”.', { query: query.trim() })}</li>
       {/each}
     </ul>
   </div>

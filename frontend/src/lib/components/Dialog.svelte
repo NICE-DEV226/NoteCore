@@ -7,6 +7,7 @@
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import { modal } from '../utils/modal';
+  import { tr } from '../i18n.ts';
 
   let {
     title,
@@ -44,7 +45,7 @@
   >
     <header>
       <h2 id={uid}>{title}</h2>
-      <button class="icon-btn" title="Fermer (Échap)" aria-label="Fermer" onclick={onclose}><Icon name="x" size={16} /></button>
+      <button class="icon-btn" title={tr('Close (Esc)')} aria-label={tr('Close')} onclick={onclose}><Icon name="x" size={16} /></button>
     </header>
     <div class="body">{@render children()}</div>
     {#if footer}<footer>{@render footer()}</footer>{/if}
