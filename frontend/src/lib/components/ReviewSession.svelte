@@ -7,7 +7,8 @@
    */
   import Icon from './Icon.svelte';
   import { renderMarkdown } from '../editor/markdown';
-  import { formatUntil } from '../utils/format';
+  import MemorySquares from './MemorySquares.svelte';
+  import SessionEnd from './SessionEnd.svelte';
   import { modal } from '../utils/modal';
   import {
     answerCard,
@@ -37,7 +38,8 @@
   const backHtml = $derived(card ? html(card.back) : '');
   const remaining = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
 
-  const again = $derived($answers.filter((r) => r === 1).length);
+  /** Un carré par carte de la séance : il se remplit à la réponse, à moitié si la carte reviendra. */
+  const track = $derived([...$answers.map((r) => (r === 1 ? 0.7 : 1)), ...Array<null>(remaining).fill(null)]);
 
   const RATINGS: Array<{ value: ReviewRating; label: string; key: string; interval: 'again' | 'hard' | 'good' | 'easy' }> = [
     { value: 1, label: 'À revoir', key: '1', interval: 'again' },
@@ -81,7 +83,7 @@
     </button>
     <div class="progress" aria-live="polite">
       {#if card}
-        <span class="bar" aria-hidden="true"><i style:width="{(100 * $answers.length) / Math.max(1, $answers.length + remaining)}%"></i></span>
+        <span class="track" style:--n={track.length}><MemorySquares values={track} /></span>
         <span>{remaining} carte{remaining > 1 ? 's' : ''} à voir</span>
       {/if}
     </div>
@@ -135,23 +137,7 @@
         </div>
       {/if}
     {:else if !$reviewBusy}
-      <div class="done">
-        <h2>{$answers.length > 0 ? 'Séance terminée' : 'Rien à réviser pour l’instant'}</h2>
-        {#if $answers.length > 0}
-          <p class="sum">
-            {$answers.length} carte{$answers.length > 1 ? 's' : ''} revue{$answers.length > 1 ? 's' : ''}{#if again > 0}, dont {again} à revoir{/if}.
-          </p>
-        {:else if ($reviewStats?.total ?? 0) === 0}
-          <p class="sum">
-            Écrivez une carte dans une note : <code>{'{{c1::mot caché}}'}</code> ou
-            <code>Question :: Réponse</code>.
-          </p>
-        {/if}
-        {#if $reviewStats?.nextDue}
-          <p class="next">Prochaine révision {formatUntil($reviewStats.nextDue)}.</p>
-        {/if}
-        <button class="btn primary" onclick={closeReview}>Retour aux notes</button>
-      </div>
+      <SessionEnd />
     {/if}
   </main>
 </div>
@@ -182,18 +168,11 @@
     font-size: var(--t-sm);
     font-variant-numeric: tabular-nums;
   }
-  .bar {
-    width: min(16rem, 30vw);
-    height: 4px;
-    overflow: hidden;
-    border-radius: 2px;
-    background: var(--border);
-  }
-  .bar i {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.2s var(--ease);
+  .track {
+    display: grid;
+    width: min(var(--n) * 15px, 24rem, 40vw);
+    height: 15px;
+    color: var(--accent-text);
   }
 
   main {
@@ -344,35 +323,6 @@
     color: var(--text-soft);
     font-size: var(--t-sm);
     font-variant-numeric: tabular-nums;
-  }
-
-  .done {
-    display: grid;
-    justify-items: center;
-    gap: 0.5rem;
-    max-width: 30rem;
-    text-align: center;
-  }
-  .done h2 {
-    margin: 0;
-    font-family: var(--font-heading);
-    font-size: 2rem;
-    letter-spacing: -0.03em;
-  }
-  .done p {
-    margin: 0;
-    color: var(--text-soft);
-    line-height: 1.5;
-  }
-  .done code {
-    padding: 0.05em 0.4em;
-    border-radius: 4px;
-    background: var(--code-bg);
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-  }
-  .done .btn {
-    margin-top: 1rem;
   }
 
   @media (max-width: 640px) {

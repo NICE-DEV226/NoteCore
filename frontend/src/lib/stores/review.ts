@@ -22,6 +22,9 @@ export const reviewError = writable<string | null>(null);
 
 /** Réponses de la séance, dans l'ordre. */
 export const answers = writable<ReviewRating[]>([]);
+/** Notes dont une carte a été revue, et mémoire au début : le bilan compare les deux. */
+export const reviewedNotes = writable<Set<string>>(new Set());
+export const memoryBefore = writable<MemoryMap | null>(null);
 /** La dernière réponse peut-elle être annulée ? */
 export const undoable = writable(false);
 
@@ -59,6 +62,8 @@ async function loadNext(): Promise<void> {
 
 export async function startReview(): Promise<void> {
   answers.set([]);
+  reviewedNotes.set(new Set());
+  memoryBefore.set(get(memory));
   undoable.set(false);
   reviewOpen.set(true);
   reviewBusy.set(true);
@@ -77,6 +82,7 @@ export async function answerCard(rating: ReviewRating): Promise<void> {
   try {
     await api.reviewAnswer(card.id, rating);
     answers.update((list) => [...list, rating]);
+    reviewedNotes.update((set) => new Set(set).add(card.noteId));
     undoable.set(true);
     await loadNext();
     void refreshReview();
