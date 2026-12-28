@@ -69,7 +69,7 @@
 </script>
 
 <div class="picker" bind:this={root}>
-  <span class="lbl" id={`${uid}-l`}>{label}</span>
+  <span id={`${uid}-l`}>{label}</span>
   <button
     class="current"
     bind:this={trigger}
@@ -140,11 +140,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.3rem 0;
-  }
-  .lbl {
-    color: var(--text);
-    font-size: 0.88rem;
+    min-height: 42px;
   }
   .current {
     display: inline-flex;
@@ -156,13 +152,13 @@
     padding: 0 0.7rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--input-bg);
+    background: var(--surface);
     color: var(--text);
     font-size: 0.95rem;
     cursor: pointer;
   }
   .current:hover {
-    border-color: var(--text-faint);
+    background: var(--hover);
   }
   .list {
     position: fixed;
@@ -175,16 +171,14 @@
     background: var(--surface-elevated);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-md);
   }
   .group {
-    padding: 0.5rem 0.55rem 0.2rem;
+    padding: 0.6rem 0.55rem 0.25rem;
     color: var(--text-faint);
     font-family: var(--font-ui);
-    font-size: 0.66rem;
-    font-weight: 650;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--t-xs);
+    font-weight: 600;
   }
   .list button {
     display: flex;
