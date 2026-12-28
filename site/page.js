@@ -50,11 +50,11 @@ const cards = $('.cards');
 function collect() {
   const n = picked.length;
   cards.hidden = n === 0;
-  $('.tally').textContent = `${n} carte${n > 1 ? 's' : ''}`;
+  $('.tally').textContent = `${n} card${n > 1 ? 's' : ''}`;
   const stack = $('.stack');
   while (stack.children.length > Math.min(n, 8)) stack.lastChild.remove();
   while (stack.children.length < Math.min(n, 8)) stack.append(make('i'));
-  $('#hint').textContent = ["Essayez : cliquez sur un mot à retenir.", "C'est une carte. On vous la redemandera plus bas."][n] ?? `${n} cartes. On vous les redemandera plus bas.`;
+  $('#hint').textContent = ['Try it: click a word you want to remember.', 'That is a card. You will be asked again further down.'][n] ?? `${n} cards. You will be asked again further down.`;
   ask(0);
 }
 
@@ -84,17 +84,17 @@ function ask(index, moved = false) {
   const [before, word, after] = sentence(deck[index]);
   const blank = make('span', 'blank', word);
   blank.setAttribute('aria-hidden', 'true');
-  const hidden = make('span', 'hidden', 'mot caché');
+  const hidden = make('span', 'hidden', 'hidden word');
   $('#question').replaceChildren(before, blank, hidden, after);
   $('#origin').textContent = picked.length
-    ? `Carte ${index + 1} sur ${deck.length}, que vous avez créée en haut de la page.`
-    : 'Une carte tirée de la note du haut de la page.';
-  const show = button('Montrer la réponse', 'button', () => {
+    ? `Card ${index + 1} of ${deck.length}, made by you at the top of the page.`
+    : 'A card from the note at the top of the page.';
+  const show = button('Show answer', 'button', () => {
     blank.classList.add('shown');
     blank.removeAttribute('aria-hidden');
     hidden.remove();
     const next = () => (index + 1 < deck.length ? ask(index + 1, true) : finish(deck.length));
-    answers.replaceChildren(button('À revoir', 'plain', next), button('Je le savais', 'button', next));
+    answers.replaceChildren(button('Again', 'plain', next), button('I knew it', 'button', next));
     answers.lastChild.focus({ preventScroll: true });
   });
   answers.hidden = false;
@@ -102,10 +102,10 @@ function ask(index, moved = false) {
   if (moved) show.focus({ preventScroll: true });
 }
 function finish(n) {
-  $('#origin').textContent = n > 1 ? `${n} cartes vues. La séance est finie.` : 'La séance est finie.';
-  $('#question').textContent = 'Dans NoteCore, votre réponse décide du jour où la carte revient.';
+  $('#origin').textContent = n > 1 ? `${n} cards seen. The session is over.` : 'The session is over.';
+  $('#question').textContent = 'In NoteCore, your answer decides the day the card comes back.';
   const get = Object.assign(make('a', 'button', $('[data-download]').textContent), { href: $('[data-download]').href });
-  answers.replaceChildren(get, button('Recommencer', 'plain', () => ask(0, true)));
+  answers.replaceChildren(get, button('Start again', 'plain', () => ask(0, true)));
   get.focus({ preventScroll: true });
 }
 ask(0);
@@ -129,9 +129,9 @@ const FACTOR = Math.pow(0.9, 1 / DECAY) - 1;
 const recall = (days, stability) => Math.pow(1 + (FACTOR * days) / stability, DECAY);
 const side = (value) => 0.25 + 0.75 * Math.pow(Math.min(1, Math.max(0, (value - 0.5) / 0.5)), 1.3);
 const DECKS = [
-  ['Histoire', [4, 9, 2, 31, 14, 6, 52, 3, 18, 7, 25, 11, 5, 40, 8, 2]],
-  ['Biologie', [22, 6, 12, 3, 45, 9, 70, 16, 5, 28, 2, 13]],
-  ['Anglais', [60, 34, 8, 21, 90, 15, 4, 48, 27, 10, 6, 75, 19, 38, 12, 55, 3, 24]]
+  ['History', [4, 9, 2, 31, 14, 6, 52, 3, 18, 7, 25, 11, 5, 40, 8, 2]],
+  ['Biology', [22, 6, 12, 3, 45, 9, 70, 16, 5, 28, 2, 13]],
+  ['French', [60, 34, 8, 21, 90, 15, 4, 48, 27, 10, 6, 75, 19, 38, 12, 55, 3, 24]]
 ];
 const day = $('#day');
 const rows = DECKS.map(([name, stabilities]) => {
@@ -143,7 +143,7 @@ const rows = DECKS.map(([name, stabilities]) => {
   $('#rows').append(row);
   return { row, squares, stabilities };
 });
-const date = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long' });
+const date = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long' });
 function travel() {
   const days = Number(day.value);
   let total = 0;
@@ -152,12 +152,12 @@ function travel() {
     const values = stabilities.map((s) => recall(days + 1, s));
     values.forEach((v, i) => squares.children[i].style.setProperty('--s', side(v).toFixed(3)));
     const sum = values.reduce((a, b) => a + b, 0);
-    row.lastChild.textContent = `${Math.round((100 * sum) / values.length)} %`;
+    row.lastChild.textContent = `${Math.round((100 * sum) / values.length)}%`;
     total += sum;
     count += values.length;
   }
   const share = Math.round((100 * total) / count);
-  $('#state').textContent = days === 0 ? `Aujourd'hui, ${share} % en mémoire` : `Le ${date.format(Date.now() + days * 86_400_000)}, ${share} % si vous ne révisez pas`;
+  $('#state').textContent = days === 0 ? `Today, ${share}% remembered` : `On ${date.format(Date.now() + days * 86_400_000)}, ${share}% if you do not review`;
   day.setAttribute('aria-valuetext', $('#state').textContent);
   day.style.setProperty('--at', `${(100 * days) / 90}%`);
 }
@@ -169,9 +169,9 @@ const agent = navigator.userAgent;
 const mobile = /Android|iPhone|iPad|Mobile/.test(agent);
 const os = mobile ? null : /Windows/.test(agent) ? 'windows' : /Mac OS X/.test(agent) ? 'macos' : /Linux/.test(agent) ? 'linux' : null;
 const main = $('[data-download]');
-if (os === null || os === 'linux') main.href = '#telecharger';
-if (mobile) main.textContent = 'Voir les téléchargements';
-else if (os) main.textContent = `Télécharger pour ${{ windows: 'Windows', macos: 'macOS', linux: 'Linux' }[os]}`;
+if (os === null || os === 'linux') main.href = '#download';
+if (mobile) main.textContent = 'See the downloads';
+else if (os) main.textContent = `Download for ${{ windows: 'Windows', macos: 'macOS', linux: 'Linux' }[os]}`;
 for (const row of document.querySelectorAll(`tr[data-os="${os}"]`)) row.classList.add('mine');
 // Sans réponse de GitHub, les liens mènent à la page des versions.
 fetch('https://api.github.com/repos/NICE-DEV226/NoteCore/releases/latest')
