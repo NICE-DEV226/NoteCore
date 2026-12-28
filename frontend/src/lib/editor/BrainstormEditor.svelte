@@ -413,7 +413,7 @@
     gap: 0.6rem;
     padding: 2rem;
     text-align: center;
-    color: var(--text-muted);
+    color: var(--text-soft);
   }
   .convert p {
     margin: 0;
