@@ -9,61 +9,88 @@
 
 [![CI](https://github.com/NICE-DEV226/NoteCore/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NICE-DEV226/NoteCore/actions/workflows/ci.yml)
 
-Une application de bureau pour écrire ses notes, les retrouver et s'en souvenir. Tout reste sur votre ordinateur : pas de compte, pas de serveur, et des notes en Markdown que vous pouvez emporter à tout moment.
+A desktop app to write notes, find them again and remember what is in them. It works offline, without an account, and your notes stay on your computer in a format you can take anywhere.
 
-**[Télécharger](https://github.com/NICE-DEV226/NoteCore/releases/latest)** pour Windows, Linux ou macOS · [Installer pas à pas](docs/installation.md) · [Utiliser NoteCore](docs/using-notecore.md)
+**[Download](https://github.com/NICE-DEV226/NoteCore/releases/latest)** for Windows, Linux or macOS · [Install step by step](docs/installation.md) · [User guide](docs/using-notecore.md)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/notes-sombre.png">
-  <img alt="NoteCore : les dossiers et les étiquettes à gauche, la liste des notes au milieu, une note ouverte à droite" src="docs/assets/notes-clair.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/note-dark.webp">
+  <img alt="A note about network layers in NoteCore. Three words are highlighted as review cards, and a question with its answer sits in the text." src="docs/assets/note-light.webp">
 </picture>
 
-**État du projet.** NoteCore est développé activement. La dernière version publiée est la 0.7.2 ; l'interface montrée ici, l'éditeur sans symboles et la page Tâches viennent après elle et arriveront avec la prochaine.
+> NoteCore is in active development. The latest release is 0.7.2. The interface shown here comes after it and will ship with the next one.
 
-## Ce qu'on y fait
+## Write and see the result
 
-- **Écrire.** La note se lit pendant qu'on l'écrit : le Markdown reste dans le fichier, ses symboles ne s'affichent pas. Tableaux, code, images, formules LaTeX (à activer dans les paramètres), PDF et autres fichiers joints jusqu'à 10 Mio.
-- **Ranger.** Des dossiers imbriqués et des étiquettes. Une note sans dossier reçoit une proposition, calculée sur votre ordinateur à partir de celles que vous avez déjà rangées ; vous décidez.
-- **Retrouver.** Recherche dans le texte de toutes les notes, extraits surlignés, liens d'une note à l'autre. `Ctrl K` ouvre une note ou lance une commande.
-- **Avancer.** Les cases à cocher de toutes les notes sont réunies sur une page Tâches.
-- **Se souvenir.** Cachez un mot, ou écrivez une question : la carte de révision reste dans la note. [FSRS](https://github.com/open-spaced-repetition/fsrs4anki/wiki/ABC-of-FSRS) choisit quand vous la remontrer.
-- **Partager sans Internet.** Un fichier, ou un envoi direct entre deux appareils du même réseau, avec mot de passe facultatif.
+You write in the formatted page itself. The file stays plain Markdown, but its symbols are not displayed. Tables, code, images, LaTeX formulas and attachments up to 10 MiB all live in the note, and PDFs open without leaving the app.
 
-## Est-ce pour vous ?
+`Ctrl K` finds a note by its title or its content, or runs any command. Notes can link to each other, and the checkboxes of all your notes are gathered on one Tasks page.
 
-NoteCore réunit les notes et la révision dans une seule application, sans abonnement ni extension à installer. En contrepartie, il ne fait pas tout :
+## Remember what you wrote
 
-| Si vous cherchez… | NoteCore | Regardez plutôt |
-| --- | --- | --- |
-| Vos notes synchronisées entre ordinateur et téléphone | Non | Obsidian, Joplin, Notion |
-| Écrire à plusieurs dans le même document | Non | Notion, Google Docs |
-| Un grand choix d'extensions | Non | Obsidian |
-| Des paquets de cartes déjà faits | Non | Anki |
-| Des notes et leurs révisions au même endroit, hors ligne | Oui | |
+Select a word and turn it into a review card, or write a question and its answer. The card stays in the note: edit the sentence and the card follows.
 
-## Installer
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/review-dark.webp">
+  <img alt="A review card: the hidden word is revealed, with four answers from Again to Easy and the delay each one gives." src="docs/assets/review-light.webp" width="620">
+</picture>
 
-| Système | Fichier de la [dernière version](https://github.com/NICE-DEV226/NoteCore/releases/latest) |
+[FSRS](https://github.com/open-spaced-repetition/fsrs4anki/wiki/ABC-of-FSRS) picks the next date from your answers. On the home page, each card is a square that shrinks as you forget it, and a slider shows what will be left on a given day.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/memory-dark.webp">
+  <img alt="The memory view set one month ahead: 77% remembered without review, with one row of squares per folder." src="docs/assets/memory-light.webp">
+</picture>
+
+## Keep things in order
+
+Write first, file later. NoteCore compares a loose note with those you have already filed and suggests a folder. The comparison runs on your computer, and nothing moves until you agree.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sort-dark.webp">
+  <img alt="Three unsorted notes, each with a suggested folder, how likely it is, and a Move button." src="docs/assets/sort-light.webp">
+</picture>
+
+To pass notes on, save them as a file or send them straight to a device on the same Wi-Fi, with a password if you like. No Internet needed.
+
+## Where NoteCore is going
+
+The aim is one place to capture, understand, learn and reuse what you know, whatever your field. Not built yet, in the order planned:
+
+1. **Research.** Import a reference from a DOI or a BibTeX file, annotate a PDF, and cite the source in a note.
+2. **Your notes on all your devices**, phone included, with sync you can choose to turn on.
+3. **Writing together** in the same notes.
+4. **Extensions and connections** to the tools you already use.
+
+One rule will not change: your notes stay on your computer, readable offline and exportable, whether or not you use the rest.
+
+Have a need or an idea? [Open an issue](https://github.com/NICE-DEV226/NoteCore/issues).
+
+## Install
+
+| System | File in the [latest release](https://github.com/NICE-DEV226/NoteCore/releases/latest) |
 | --- | --- |
-| Windows 10 et 11 | `…-windows-x64-setup.exe`, sans droits administrateur |
+| Windows 10 and 11 | `…-windows-x64-setup.exe`, no administrator rights needed |
 | Debian, Ubuntu 22.04+ | `…-linux-amd64.deb` |
 | Arch, Manjaro | `…-x86_64.pkg.tar.zst` |
-| Autres Linux | `…-linux-x64.tar.gz`, puis `./install.sh` |
-| macOS (Apple Silicon et Intel) | `…-macos-universal.zip` |
+| Other Linux | `…-linux-x64.tar.gz`, then `./install.sh` |
+| macOS (Apple Silicon and Intel) | `…-macos-universal.zip` |
 
-Les applications Windows et macOS ne sont pas signées par un certificat payant : le système vous avertit au premier lancement. Le [guide d'installation](docs/installation.md) dit quoi faire, et comment vérifier l'empreinte des fichiers.
+Windows and macOS show a warning the first time, because the app does not carry a paid certificate. The [installation guide](docs/installation.md) says what to do and how to check the files.
 
-Pour mettre à jour, installez la nouvelle version par-dessus l'ancienne. Vos notes sont dans un autre dossier.
+To update, install the new version over the old one. Your notes live in a separate folder.
 
-## Vos données
+## Your data
 
-Les notes, les fichiers joints et l'état des révisions tiennent dans une seule base SQLite, dont vous connaissez [l'emplacement](docs/installation.md#où-sont-vos-notes). Vous pouvez la sauvegarder et la restaurer depuis l'application, et exporter toutes vos notes en Markdown avec leurs fichiers.
+Notes, attachments and review progress sit in one SQLite database, and you know [where it is](docs/installation.md#where-your-notes-are). You can back it up and restore it from the app, or export everything as Markdown with its files.
 
-Il n'y a pas de télémétrie. NoteCore se connecte à Internet dans quatre cas : pour demander à GitHub s'il existe une nouvelle version (désactivable), pour la télécharger si vous l'acceptez, quand vous cliquez sur un lien ou une image distante, et pour installer WebView2 sous Windows s'il manque.
+There is no telemetry. NoteCore goes online only to ask GitHub for the latest version number (you can turn this off), to download an update you accepted, to open a link or a remote image you clicked, and to install WebView2 on Windows if it is missing.
 
-## Construire et contribuer
+The interface is in English and French, and follows the language of your computer.
 
-L'interface tourne seule, sur des données d'exemple. Il faut Node 22.6 ou plus récent :
+## Build and contribute
+
+The interface runs on its own with sample data. You need Node 22.6 or later:
 
 ```bash
 git clone https://github.com/NICE-DEV226/NoteCore
@@ -72,23 +99,23 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-L'application complète demande aussi Go 1.27, Wails et, sous Linux, WebKitGTK 4.1 : voir la [procédure de build](docs/building.md). Avant une pull request :
+The full app also needs Go 1.27, Wails and, on Linux, WebKitGTK 4.1: see [Building NoteCore](docs/building.md). Before a pull request:
 
 ```bash
 cd frontend && npm run check && npm test
 cd ../backend && gofmt -l . && go vet ./... && go test ./...
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explique comment signaler un problème ou proposer un changement.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a problem or suggest a change.
 
 ## Documentation
 
-- [Utiliser NoteCore](docs/using-notecore.md) : écrire, ranger, réviser, partager, dépanner
-- [Installer NoteCore](docs/installation.md) : chaque système, mises à jour, réseau et données
-- [Architecture](docs/architecture/ARCHITECTURE.md) et [décisions techniques](docs/architecture) : Go, Wails, Svelte et SQLite, et pourquoi
-- [Design](docs/design.md) : les règles de l'interface et les études qui les appuient
-- [Notes de version](docs/release-notes)
+- [User guide](docs/using-notecore.md): write, organize, review, share, troubleshoot
+- [Installation](docs/installation.md): each system, updates, network and data
+- [Design](docs/design.md): the rules of the interface and the studies behind them
+- [Architecture](docs/architecture/ARCHITECTURE.md) and [technical decisions](docs/architecture) (in French)
+- [Release notes](docs/release-notes)
 
-## Licence
+## License
 
 [Apache 2.0](LICENSE)
