@@ -220,7 +220,8 @@ function settle(tr: Transaction): Transaction | TransactionSpec | readonly Trans
   }
 
   const r = region(state, from, to);
-  const typing = state.field(typingField);
+  // Une mise en forme en attente l'est au curseur : supprimer ce qui le suit ne la concerne pas.
+  const typing = changes[0].to === state.selection.main.head ? state.field(typingField) : null;
   const done = withoutLoneGap(replaceText(r.text, spansOf(r.text, r.blocks, state.facet(mathOn)), from - r.from, to - r.from, insert, typing), insert);
 
   const raw = r.text.slice(0, changes[0].from - r.from) + insert + r.text.slice(changes[0].to - r.from);
