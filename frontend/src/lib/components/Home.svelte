@@ -4,13 +4,19 @@
    * Trois questions qu'on se pose en arrivant, dans cet ordre ; toutes les
    * valeurs viennent des données réelles.
    */
+  import { cubicOut } from 'svelte/easing';
+  import { Tween } from 'svelte/motion';
   import Icon from './Icon.svelte';
+  import MemoryTimeline from './MemoryTimeline.svelte';
+  import Notebook from './Notebook.svelte';
   import { covers, createNote, folders, folderTree, inboxCount, notes, openView, selectNote } from '../stores/workspace';
   import { templateDialog } from '../stores/ui';
-  import { mastery, reviewStats, startReview } from '../stores/review';
+  import { mastery, memory, reviewStats, startReview } from '../stores/review';
   import { openGuide } from '../stores/guide';
   import { excerpt, formatRelative, formatUntil } from '../utils/format';
   import { folderPath, pathLabel, subtreeIds } from '../utils/folders';
+  import { DAY, outlook, recall } from '../utils/memory';
+  import { duration } from '../utils/motion';
   import type { Note } from '../api/types';
 
   const todayRaw = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -32,6 +38,35 @@
   /** Cartes à revoir par matière, sous-dossiers compris. */
   const dueByFolder = $derived(new Map($mastery.filter((r) => r.kind === 'folder').map((r) => [r.id, r.due])));
   const dueIn = (id: string): number => [...subtreeIds($folders, id)].reduce((sum, f) => sum + (dueByFolder.get(f) ?? 0), 0);
+
+  /** Curseur du temps : la date visée, et celle que montrent les carrés en chemin. */
+  let ahead = $state(0);
+  const shown = Tween.of(() => ahead, { duration: duration(220), easing: cubicOut });
+  /** Relue à chaque arrivée de données : l'accueil peut rester ouvert longtemps. */
+  const now = $derived.by(() => {
+    void $memory;
+    return Date.now();
+  });
+
+  /** Cartes de chaque matière, sous-dossiers compris, dans un ordre stable. */
+  const cardsByRoot = $derived(
+    new Map(
+      $folderTree.map((node) => {
+        const ids = subtreeIds($folders, node.folder.id);
+        return [node.folder.id, $memory?.cards.filter((c) => ids.has(c.folderId)) ?? []];
+      })
+    )
+  );
+  const learnedAny = $derived($memory?.cards.some((c) => c.seen) ?? false);
+
+  function footer(id: string): string {
+    if (ahead > 0 && $memory) {
+      const o = outlook((cardsByRoot.get(id) ?? []).map((c) => recall($memory, c, now + ahead * DAY)));
+      return o.learned ? `${Math.round(o.average * 100)} % en mémoire` : '';
+    }
+    const n = dueIn(id);
+    return n > 0 ? `${n} à revoir` : '';
+  }
 
   const s = (n: number): string => (n > 1 ? 's' : '');
 </script>
@@ -65,6 +100,38 @@
       </div>
     {:else}
       <h1>{today}</h1>
+
+      <section class="covers" aria-labelledby="home-covers">
+        <h2 id="home-covers">Mes matières</h2>
+        {#if $memory && learnedAny}
+          <MemoryTimeline map={$memory} {now} bind:days={ahead} />
+        {/if}
+        <div class="shelf">
+          {#each $folderTree as node (node.folder.id)}
+            <Notebook
+              name={node.folder.name}
+              cover={$covers.get(node.folder.id)}
+              meta={`${node.total} note${s(node.total)}`}
+              foot={footer(node.folder.id)}
+              values={$memory
+                ? (cardsByRoot.get(node.folder.id) ?? []).map((c) => recall($memory, c, now + shown.current * DAY))
+                : []}
+              onclick={() => openView({ kind: 'folder', folderId: node.folder.id })}
+            />
+          {/each}
+          {#if $inboxCount > 0}
+            <button class="loose" onclick={() => openView({ kind: 'inbox' })}>
+              <strong>À classer</strong>
+              <span>{$inboxCount} note{s($inboxCount)}</span>
+              <span class="todo">Voir les propositions</span>
+            </button>
+          {/if}
+          <button class="add" onclick={() => templateDialog.set({ parentId: null })}>
+            <Icon name="plus" size={18} />
+            Nouvelle matière
+          </button>
+        </div>
+      </section>
 
       <div class="top">
         <section aria-labelledby="home-recent">
@@ -120,38 +187,6 @@
         </aside>
       </div>
 
-      <section aria-labelledby="home-covers">
-        <h2 id="home-covers">Mes matières</h2>
-        <div class="shelf">
-          {#each $folderTree as node (node.folder.id)}
-            {@const toSee = dueIn(node.folder.id)}
-            <button
-              class="notebook"
-              data-cover={$covers.get(node.folder.id)}
-              onclick={() => openView({ kind: 'folder', folderId: node.folder.id })}
-            >
-              <span class="label">
-                <strong>{node.folder.name}</strong>
-                <span>{node.total} note{s(node.total)}</span>
-              </span>
-              {#if toSee > 0}<span class="todo">{toSee} à revoir</span>{/if}
-            </button>
-          {/each}
-          {#if $inboxCount > 0}
-            <button class="notebook loose" onclick={() => openView({ kind: 'inbox' })}>
-              <span class="label">
-                <strong>À classer</strong>
-                <span>{$inboxCount} note{s($inboxCount)}</span>
-              </span>
-              <span class="todo">Voir les propositions</span>
-            </button>
-          {/if}
-          <button class="notebook add" onclick={() => templateDialog.set({ parentId: null })}>
-            <Icon name="plus" size={18} />
-            Nouvelle matière
-          </button>
-        </div>
-      </section>
     {/if}
   </div>
 </div>
@@ -362,84 +397,46 @@
   }
 
   /* --- les cahiers --------------------------------------------------------- */
+  .covers {
+    margin-bottom: 2.75rem;
+  }
   .shelf {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(9.75rem, 1fr));
     gap: 1rem;
-    margin-top: 0.9rem;
+    margin-top: 1rem;
   }
-  .notebook {
-    position: relative;
+  .loose,
+  .add {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    align-items: stretch;
-    aspect-ratio: 4 / 5;
-    max-height: 13rem;
-    padding: 1.1rem 0.8rem 0.8rem 1.4rem;
-    border: none;
-    border-radius: 4px 9px 9px 4px;
-    background: var(--cover);
-    box-shadow: var(--shadow-sm);
-    color: var(--on-cover);
+    border-radius: 6px;
     font: inherit;
-    text-align: left;
     cursor: pointer;
-    transition:
-      transform 0.16s var(--ease),
-      box-shadow 0.16s var(--ease);
-  }
-  /* Le dos du cahier. */
-  .notebook::before {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 0.65rem;
-    border-radius: 4px 0 0 4px;
-    background: oklch(0 0 0 / 0.17);
-  }
-  .notebook:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-md);
-  }
-  /* L'étiquette collée sur la couverture : papier blanc dans les deux thèmes. */
-  .label {
-    display: grid;
-    gap: 0.1rem;
-    padding: 0.5rem 0.6rem 0.55rem;
-    border-radius: 3px;
-    background: oklch(0.985 0.003 250);
-    color: oklch(0.44 0.022 250);
-    font-size: var(--t-xs);
-  }
-  .label strong {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: break-word;
-    hyphens: auto;
-    color: oklch(0.25 0.026 250);
-    font-family: var(--font-heading);
-    font-size: 0.9375rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-  .todo {
-    font-size: var(--t-sm);
-    font-weight: 600;
   }
   .loose {
+    align-items: flex-start;
+    gap: 0.1rem;
+    padding: 1.35rem 1.1rem 0.7rem;
+    border: none;
     background: var(--chip-bg);
     color: var(--text-soft);
+    text-align: left;
   }
-  .loose::before {
-    display: none;
+  .loose:hover {
+    background: var(--hover);
   }
-  .loose {
-    border-radius: 6px;
-    padding-left: 0.8rem;
+  .loose strong {
+    color: var(--text);
+    font-family: var(--font-heading);
+    font-size: 0.9375rem;
+  }
+  .loose span {
+    font-size: var(--t-sm);
+  }
+  .loose .todo {
+    margin-top: auto;
+    font-weight: 600;
   }
   .add {
     align-items: center;
@@ -447,20 +444,13 @@
     gap: 0.5rem;
     padding: 0.8rem;
     border: 1.5px dashed var(--border);
-    border-radius: 6px;
     background: transparent;
-    box-shadow: none;
     color: var(--text-soft);
     text-align: center;
   }
-  .add::before {
-    display: none;
-  }
   .add:hover {
     border-color: var(--text-faint);
-    box-shadow: none;
     color: var(--text);
-    transform: none;
   }
 
   @container (max-width: 46rem) {

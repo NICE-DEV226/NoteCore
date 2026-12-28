@@ -6,10 +6,12 @@
 
 import { get, writable } from 'svelte/store';
 import { api } from '../api/client';
-import type { MasteryRow, ReviewCard, ReviewRating, ReviewStats } from '../api/types';
+import type { MasteryRow, MemoryMap, ReviewCard, ReviewRating, ReviewStats } from '../api/types';
 
 export const reviewStats = writable<ReviewStats | null>(null);
 export const mastery = writable<MasteryRow[]>([]);
+/** Ce dont on se souvient, carte par carte (utils/memory.ts). */
+export const memory = writable<MemoryMap | null>(null);
 
 /** Séance en plein écran ouverte ? */
 export const reviewOpen = writable(false);
@@ -27,9 +29,10 @@ let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
 export async function refreshReview(): Promise<void> {
   try {
-    const [stats, rows] = await Promise.all([api.reviewStats(), api.reviewMastery()]);
+    const [stats, rows, map] = await Promise.all([api.reviewStats(), api.reviewMastery(), api.reviewMemory()]);
     reviewStats.set(stats);
     mastery.set(rows);
+    memory.set(map);
   } catch (err) {
     console.warn('Statistiques de révision indisponibles :', err);
   }
