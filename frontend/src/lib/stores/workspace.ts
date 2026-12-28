@@ -431,23 +431,11 @@ export function updateSelected(patch: NotePatch): void {
  * l'utilisateur a pu ouvrir une autre note entre-temps.
  */
 export function updateNote(id: string, patch: NotePatch): void {
-  let updatedNote: Note | null = null;
-  notes.update((list) =>
-    list.map((n) => {
-      if (n.id !== id) return n;
-      updatedNote = { ...n, ...patch };
-      return updatedNote;
-    })
-  );
-  const note = updatedNote as Note | null;
-  if (!note) return;
-  saveQueue.schedule(id, {
-    title: note.title,
-    content: note.content,
-    tags: note.tags ?? [],
-    folderId: note.folderId,
-    isPinned: note.isPinned
-  });
+  if (!get(notes).some((n) => n.id === id)) return;
+  notes.update((list) => list.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+  // Seuls les champs modifiés : renvoyer aussi le dossier ferait échouer sans
+  // fin une écriture en attente, si ce dossier est supprimé entre-temps.
+  saveQueue.schedule(id, patch);
 }
 
 export async function togglePin(id: string): Promise<void> {
