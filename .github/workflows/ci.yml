@@ -24,6 +24,7 @@ jobs:
   backend:
     name: Backend Go
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
@@ -75,6 +76,7 @@ jobs:
   frontend:
     name: Frontend Svelte
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -104,6 +106,7 @@ jobs:
   application:
     name: Application (Wails)
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: [backend, frontend]
     steps:
       - name: Récupérer le code
