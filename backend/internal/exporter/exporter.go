@@ -128,18 +128,25 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		}
 	}
 
+	// Suppressions confinées : le manifeste est un fichier posé dans un dossier
+	// partageable, un chemin qui sort du dossier (« .. », lien) est refusé.
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return res, fmt.Errorf("export : ouverture du dossier : %w", err)
+	}
+	defer root.Close()
 	for _, rel := range oldManifest.Files {
-		if _, keep := targets[rel]; !keep {
+		if _, keep := targets[rel]; !keep && strings.HasSuffix(rel, ".md") {
 			// Le fichier n'est plus produit : il figurait dans notre
 			// manifeste, donc il est bien à nous — on peut l'effacer.
-			_ = os.Remove(filepath.Join(dir, filepath.FromSlash(rel)))
+			_ = root.Remove(filepath.FromSlash(rel))
 		}
 	}
 	for _, d := range oldManifest.Dirs {
 		if _, keep := dirs[d]; !keep {
 			// Suppression des dossiers vides les plus profonds d'abord ;
-			// os.Remove échoue sur un dossier non vide — jamais destructif.
-			_ = os.Remove(filepath.Join(dir, filepath.FromSlash(d)))
+			// Remove échoue sur un dossier non vide — jamais destructif.
+			_ = root.Remove(filepath.FromSlash(d))
 		}
 	}
 

@@ -346,3 +346,44 @@ func TestSyncCasseDifferenteDUnFichierEtranger(t *testing.T) {
 		t.Fatalf("fichier de l'utilisateur touché : %v", files)
 	}
 }
+
+// Le dossier exporté peut venir d'ailleurs (clé USB, archive) avec un
+// manifeste piégé : rien ne doit être supprimé hors de ce dossier, ni autre
+// chose que des notes.
+func TestSyncManifestePiege(t *testing.T) {
+	svc := newSvc(t)
+	mustNote(t, svc, "Cours", "x")
+	root := t.TempDir()
+	dir, outside := filepath.Join(root, "export"), filepath.Join(root, "dehors")
+	for _, d := range []string{dir, outside, filepath.Join(root, "vide")} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep := []string{
+		filepath.Join(outside, "precieux.md"),
+		filepath.Join(outside, "lien.md"),
+		filepath.Join(dir, "config.json"),
+	}
+	for _, p := range keep {
+		if err := os.WriteFile(p, []byte("à garder"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []string{"../dehors/precieux.md", keep[0], "config.json"}
+	if err := os.Symlink(outside, filepath.Join(dir, "raccourci")); err == nil {
+		files = append(files, "raccourci/lien.md")
+	}
+	m := manifest{Version: manifestVer, Files: files, Dirs: []string{"../vide"}}
+	if err := os.WriteFile(filepath.Join(dir, ManifestName), mustJSON(m), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(svc).Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range append(keep, filepath.Join(root, "vide")) {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("supprimé à tort : %v", err)
+		}
+	}
+}
