@@ -32,6 +32,15 @@ export function formatRelative(iso: string): string {
   return "à l'instant";
 }
 
+/** Date sur une largeur presque fixe, pour une colonne : « 14:32 », « lun. », « 19 déc. », « nov. 2025 ». */
+export function formatShort(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (now.getTime() - date.getTime() < 6 * 86_400_000) return date.toLocaleDateString('fr-FR', { weekday: 'short' });
+  if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+}
+
 export function formatFullDate(iso: string): string {
   return new Date(iso).toLocaleDateString('fr-FR', {
     day: 'numeric',
