@@ -65,7 +65,7 @@ Les propositions d'évolution sont encouragées ! Pour toute modification majeur
 ### Prérequis
 
 - **Go** : v1.27 ou plus récent (aligné sur `backend/go.mod`).
-- **Node.js et npm** : Node v20 ou plus récent.
+- **Node.js et npm** : Node v22.6 ou plus récent (`npm test` exécute du TypeScript directement).
 - **Wails CLI** : v2 (ex. `v2.16.0`).
 - **Linux (dépendances système)** : `gcc`, `pkg-config`, GTK 3, WebKitGTK 4.1 (`webkit2gtk-4.1`).
 
