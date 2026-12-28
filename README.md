@@ -47,7 +47,9 @@ Notes, dossiers, tags, recherche plein texte, mise en forme complète avec aper�
 
 - Cartes écrites **dans la note** : `{{c1::mot caché}}`, `{{c1::mot::indice}}` ou une ligne `Question :: Réponse`. Pas de seconde copie à synchroniser.
 - Séance au clavier (`Espace`, `1`–`4`, `Z` pour annuler), planifiée par l'algorithme **FSRS**, entièrement local.
-- Accueil : cartes à voir, série de jours, activité sur 14 jours, maîtrise par dossier et par étiquette.
+- **Carrés de mémoire** : chaque carte est un carré sur la couverture de sa matière. Il rapetisse à mesure que vous l'oubliez et se remplit quand vous la révisez.
+- **Curseur du temps** : sur l'accueil, avancez jusqu'à la date de l'examen pour voir ce qu'il vous en restera si vous ne révisez pas d'ici là. Le calcul se fait sur votre ordinateur, à partir de vos réponses.
+- Accueil : cartes à voir, série de jours, activité sur 14 jours, matières et étiquettes à renforcer.
 
 **Ranger sans effort**
 
@@ -64,7 +66,7 @@ Notes, dossiers, tags, recherche plein texte, mise en forme complète avec aper�
 **Confort**
 
 - Thème clair ou sombre, aligné sur le système par défaut.
-- Personnalisation : 22 polices embarquées (interface, texte, titres, code), taille, interligne, graisse, largeur, couleur d'accent, densité, préréglages. Ces réglages sont **locaux et sans effet sur la note** — le Markdown reste portable.
+- Personnalisation : 27 polices embarquées (interface, texte, titres, code), taille, interligne, graisse, largeur, couleur d'accent, densité, préréglages. Ces réglages sont **locaux et sans effet sur la note** — le Markdown reste portable.
 - Palette de commandes (`Ctrl/Cmd+K`), modes Éditer / Scinder / Aperçu, mode concentration (`Ctrl/Cmd+\`), paramètres (`Ctrl/Cmd+,`).
 - Accessibilité : navigation clavier, focus piégé dans les boîtes de confirmation, annonces `aria-live`, contrastes texte/fond tenus au-dessus de 4,5:1.
 
@@ -91,7 +93,7 @@ Notes, dossiers, tags, recherche plein texte, mise en forme complète avec aper�
 
 ### Importer
 
-*Paramètres → Données → Importer des notes* (ou `Ctrl/Cmd+K` → « Importer des notes… »), ou le bouton *Importer* de la vue Fichiers. NoteCore lit les paquets `.notecore`, les archives d'export (`.zip`) et les fichiers Markdown (`.md`) d'autres outils, en reconnaissant leur en-tête de titre et d'étiquettes.
+*Paramètres → Données → Importer des notes* (ou `Ctrl/Cmd+K` → « Importer des notes… »). NoteCore lit les paquets `.notecore`, les archives d'export (`.zip`) et les fichiers Markdown (`.md`) d'autres outils, en reconnaissant leur en-tête de titre et d'étiquettes.
 
 **Importer n'écrase jamais rien** : une note identique à l'une des vôtres est ignorée (réimporter le même paquet n'ajoute donc rien), une note de même titre mais différente est ajoutée à côté avec « (importée) » dans son titre. Un rapport indique ce qui a été importé, ignoré ou ajouté.
 
