@@ -387,3 +387,41 @@ func TestSyncManifestePiege(t *testing.T) {
 		}
 	}
 }
+
+// Un lien posé dans le dossier exporté ne doit pas faire écrire ailleurs.
+func TestSyncNEcritPasAuTraversDUnLien(t *testing.T) {
+	svc := newSvc(t)
+	ctx := context.Background()
+	mustNote(t, svc, "Alpha", "à la racine")
+	folder, err := svc.CreateFolder(ctx, "Maths")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := mustNote(t, svc, "Lisezmoi", "dans Maths")
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{FolderID: &folder.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dir, outside := t.TempDir(), t.TempDir()
+	victim := filepath.Join(outside, "bashrc")
+	if err := os.WriteFile(victim, []byte("à moi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(dir, ".notecore-export.tmp")); err != nil {
+		t.Skip("liens symboliques indisponibles")
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "Maths")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(svc).Sync(ctx, dir); err == nil {
+		t.Error("le fichier refusé doit être signalé")
+	}
+	if got, err := os.ReadFile(victim); err != nil || string(got) != "à moi" {
+		t.Errorf("fichier extérieur écrasé : %q %v", got, err)
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 1 {
+		t.Errorf("écriture hors du dossier : %v %v", entries, err)
+	}
+	if files := exportedBodies(t, dir); !strings.Contains(files["Alpha.md"], "à la racine") {
+		t.Errorf("les autres notes doivent être exportées : %v", files)
+	}
+}

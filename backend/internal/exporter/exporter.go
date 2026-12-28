@@ -80,7 +80,18 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		return res, fmt.Errorf("export : lecture des dossiers : %w", err)
 	}
 
-	oldManifest, err := readManifest(dir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return res, fmt.Errorf("export : création du dossier : %w", err)
+	}
+	// Tout passe par `root` : un chemin du manifeste ou un lien posé dans le
+	// dossier, qui peut venir d'un tiers, ne mène jamais au-dehors.
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return res, fmt.Errorf("export : ouverture du dossier : %w", err)
+	}
+	defer root.Close()
+
+	oldManifest, err := readManifest(root)
 	if err != nil {
 		return res, err
 	}
@@ -88,9 +99,8 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 	// la note prend un autre nom. Un contenu identique vient d'un export dont
 	// le manifeste s'est perdu, il est repris tel quel.
 	foreign := func(rel, body string) bool {
-		path := filepath.Join(dir, filepath.FromSlash(rel))
-		info, err := os.Lstat(path)
-		if err != nil || sameFile(path, body) {
+		info, err := root.Lstat(filepath.FromSlash(rel))
+		if err != nil || sameFile(root, rel, body) {
 			return false
 		}
 		return !slices.ContainsFunc(oldManifest.Files, func(old string) bool {
@@ -102,7 +112,7 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 			}
 			// Seule la casse change : un même fichier sous Windows et macOS,
 			// deux fichiers distincts sous Linux.
-			oldInfo, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(old)))
+			oldInfo, err := root.Lstat(filepath.FromSlash(old))
 			return err == nil && os.SameFile(oldInfo, info)
 		})
 	}
@@ -112,9 +122,6 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		return res, err
 	}
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return res, fmt.Errorf("export : création du dossier : %w", err)
-	}
 	// Les fichiers à venir sont déclarés avant d'être écrits : après une
 	// interruption, la passe suivante les reconnaît au lieu de les prendre
 	// pour des fichiers de l'utilisateur et d'en créer d'autres à côté.
@@ -123,18 +130,11 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		during := next
 		during.Files = append(slices.Clone(next.Files), oldManifest.Files...)
 		during.Dirs = append(slices.Clone(next.Dirs), oldManifest.Dirs...)
-		if err := writeManifest(dir, during); err != nil {
+		if err := writeManifest(root, during); err != nil {
 			return res, err
 		}
 	}
 
-	// Suppressions confinées : le manifeste est un fichier posé dans un dossier
-	// partageable, un chemin qui sort du dossier (« .. », lien) est refusé.
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return res, fmt.Errorf("export : ouverture du dossier : %w", err)
-	}
-	defer root.Close()
 	for _, rel := range oldManifest.Files {
 		if _, keep := targets[rel]; !keep && strings.HasSuffix(rel, ".md") {
 			// Le fichier n'est plus produit : il figurait dans notre
@@ -151,19 +151,18 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 	}
 
 	for d := range dirs {
-		if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(d)), 0o755); err != nil {
-			return res, fmt.Errorf("export : création de %s : %w", d, err)
-		}
+		// Un échec se verra à l'écriture des fichiers de ce dossier.
+		_ = root.MkdirAll(filepath.FromSlash(d), 0o755)
 	}
 
 	// Un fichier bloqué (verrou, droits) n'empêche pas les autres d'être à jour.
 	failed, firstErr := 0, error(nil)
 	for _, rel := range next.Files {
-		path, body := filepath.Join(dir, filepath.FromSlash(rel)), targets[rel]
-		if sameFile(path, body) {
+		body := targets[rel]
+		if sameFile(root, rel, body) {
 			continue
 		}
-		if err := writeAtomic(path, body); err != nil {
+		if err := writeAtomic(root, rel, body); err != nil {
 			failed++
 			if firstErr == nil {
 				firstErr = fmt.Errorf("%s : %w", rel, err)
@@ -172,7 +171,7 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 	}
 
 	// Le manifeste oublie les fichiers retirés.
-	if err := writeManifest(dir, next); err != nil {
+	if err := writeManifest(root, next); err != nil {
 		return res, err
 	}
 
@@ -347,8 +346,8 @@ func strPtr(s *string) string {
 
 // --- fichiers ----------------------------------------------------------------
 
-func sameFile(path string, body string) bool {
-	existing, err := os.ReadFile(path)
+func sameFile(root *os.Root, rel, body string) bool {
+	existing, err := root.ReadFile(filepath.FromSlash(rel))
 	if err != nil {
 		return false
 	}
@@ -357,17 +356,27 @@ func sameFile(path string, body string) bool {
 
 // writeAtomic écrit via un temporaire dans le même dossier puis renomme :
 // un lecteur ne voit jamais un fichier à moitié écrit.
-func writeAtomic(path string, body string) error {
-	// Nom fixe : ajouté au nom final, un suffixe dépasserait la limite.
+func writeAtomic(root *os.Root, rel, body string) error {
+	path := filepath.FromSlash(rel)
+	// Nom fixe : ajouté au nom final, un suffixe dépasserait la limite. Le
+	// reste d'une passe interrompue, ou un lien posé là, est d'abord retiré.
 	tmp := filepath.Join(filepath.Dir(path), ".notecore-export.tmp")
-	if err := os.WriteFile(tmp, []byte(body), 0o644); err != nil {
+	_ = root.Remove(tmp)
+	out, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return err
+	_, err = out.WriteString(body)
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
 	}
-	return nil
+	if err == nil {
+		err = root.Rename(tmp, path)
+	}
+	if err != nil {
+		_ = root.Remove(tmp)
+	}
+	return err
 }
 
 type manifest struct {
@@ -376,9 +385,9 @@ type manifest struct {
 	Dirs    []string `json:"dirs"`
 }
 
-func readManifest(dir string) (manifest, error) {
+func readManifest(root *os.Root) (manifest, error) {
 	var m manifest
-	raw, err := os.ReadFile(filepath.Join(dir, ManifestName))
+	raw, err := root.ReadFile(ManifestName)
 	if os.IsNotExist(err) {
 		return m, nil
 	}
@@ -393,8 +402,8 @@ func readManifest(dir string) (manifest, error) {
 	return m, nil
 }
 
-func writeManifest(dir string, m manifest) error {
-	if err := writeAtomic(filepath.Join(dir, ManifestName), string(mustJSON(m))); err != nil {
+func writeManifest(root *os.Root, m manifest) error {
+	if err := writeAtomic(root, ManifestName, string(mustJSON(m))); err != nil {
 		return fmt.Errorf("export : manifeste : %w", err)
 	}
 	return nil
