@@ -142,9 +142,10 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 			_ = root.Remove(filepath.FromSlash(rel))
 		}
 	}
-	for _, d := range oldManifest.Dirs {
+	// Ordre inverse : « A/B » avant « A », qui n'est vide qu'ensuite.
+	slices.Sort(oldManifest.Dirs)
+	for _, d := range slices.Backward(oldManifest.Dirs) {
 		if _, keep := dirs[d]; !keep {
-			// Suppression des dossiers vides les plus profonds d'abord ;
 			// Remove échoue sur un dossier non vide — jamais destructif.
 			_ = root.Remove(filepath.FromSlash(d))
 		}

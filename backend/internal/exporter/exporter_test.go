@@ -425,3 +425,35 @@ func TestSyncNEcritPasAuTraversDUnLien(t *testing.T) {
 		t.Errorf("les autres notes doivent être exportées : %v", files)
 	}
 }
+
+func TestSyncRetireLesDossiersVidesImbriques(t *testing.T) {
+	svc := newSvc(t)
+	ctx := context.Background()
+	a, err := svc.CreateFolder(ctx, "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := svc.CreateFolderIn(ctx, "B", a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := mustNote(t, svc, "note", "x")
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{FolderID: &b.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	s := New(svc)
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	root := ""
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{FolderID: &root}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "A")); !os.IsNotExist(err) {
+		t.Error("dossier vide laissé en place")
+	}
+}
