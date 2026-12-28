@@ -2,6 +2,12 @@ package lang
 
 var fr = map[string]string{
 	"reading the versions: %w":                 "lecture des versions : %w",
+	"empty setting key":                        "clé de réglage vide",
+	"setting key too long (%d at most)":        "clé de réglage trop longue (max %d)",
+	"setting value too long (%d at most)":      "valeur de réglage trop longue (max %d)",
+	"reading the setting %q: %w":               "lecture du réglage %q : %w",
+	"reading the settings: %w":                 "lecture des réglages : %w",
+	"writing the setting %q: %w":               "écriture du réglage %q : %w",
 	"no note to share":                         "aucune note à partager",
 	"empty database path":                      "chemin de base vide",
 	"database folder: %w":                      "répertoire de la base : %w",
