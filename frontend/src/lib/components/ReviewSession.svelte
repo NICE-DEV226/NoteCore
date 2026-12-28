@@ -11,6 +11,7 @@
   import { modal } from '../utils/modal';
   import {
     answerCard,
+    answers,
     closeReview,
     currentCard,
     reveal,
@@ -18,7 +19,6 @@
     reviewBusy,
     reviewError,
     reviewStats,
-    tally,
     undoAnswer,
     undoable
   } from '../stores/review';
@@ -36,6 +36,8 @@
   const frontHtml = $derived(card ? html(card.front) : '');
   const backHtml = $derived(card ? html(card.back) : '');
   const remaining = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
+
+  const again = $derived($answers.filter((r) => r === 1).length);
 
   const RATINGS: Array<{ value: ReviewRating; label: string; key: string; interval: 'again' | 'hard' | 'good' | 'easy' }> = [
     { value: 1, label: 'À revoir', key: '1', interval: 'again' },
@@ -79,7 +81,7 @@
     </button>
     <div class="progress" aria-live="polite">
       {#if card}
-        <span class="bar" aria-hidden="true"><i style:width="{(100 * $tally.answered) / Math.max(1, $tally.answered + remaining)}%"></i></span>
+        <span class="bar" aria-hidden="true"><i style:width="{(100 * $answers.length) / Math.max(1, $answers.length + remaining)}%"></i></span>
         <span>{remaining} carte{remaining > 1 ? 's' : ''} à voir</span>
       {/if}
     </div>
@@ -134,10 +136,10 @@
       {/if}
     {:else if !$reviewBusy}
       <div class="done">
-        <h2>{$tally.answered > 0 ? 'Séance terminée' : 'Rien à réviser pour l’instant'}</h2>
-        {#if $tally.answered > 0}
+        <h2>{$answers.length > 0 ? 'Séance terminée' : 'Rien à réviser pour l’instant'}</h2>
+        {#if $answers.length > 0}
           <p class="sum">
-            {$tally.answered} carte{$tally.answered > 1 ? 's' : ''} revue{$tally.answered > 1 ? 's' : ''}{#if $tally.again > 0}, dont {$tally.again} à revoir{/if}.
+            {$answers.length} carte{$answers.length > 1 ? 's' : ''} revue{$answers.length > 1 ? 's' : ''}{#if again > 0}, dont {again} à revoir{/if}.
           </p>
         {:else if ($reviewStats?.total ?? 0) === 0}
           <p class="sum">

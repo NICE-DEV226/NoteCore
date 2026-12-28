@@ -18,16 +18,9 @@ export const revealed = writable(false);
 export const reviewBusy = writable(false);
 export const reviewError = writable<string | null>(null);
 
-export interface SessionTally {
-  answered: number;
-  again: number;
-  hard: number;
-  good: number;
-  easy: number;
-}
-const EMPTY: SessionTally = { answered: 0, again: 0, hard: 0, good: 0, easy: 0 };
-export const tally = writable<SessionTally>({ ...EMPTY });
-/** Réponses données dans la séance, pour pouvoir annuler la dernière. */
+/** Réponses de la séance, dans l'ordre. */
+export const answers = writable<ReviewRating[]>([]);
+/** La dernière réponse peut-elle être annulée ? */
 export const undoable = writable(false);
 
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -62,7 +55,7 @@ async function loadNext(): Promise<void> {
 }
 
 export async function startReview(): Promise<void> {
-  tally.set({ ...EMPTY });
+  answers.set([]);
   undoable.set(false);
   reviewOpen.set(true);
   reviewBusy.set(true);
@@ -80,13 +73,7 @@ export async function answerCard(rating: ReviewRating): Promise<void> {
   reviewBusy.set(true);
   try {
     await api.reviewAnswer(card.id, rating);
-    tally.update((t) => ({
-      answered: t.answered + 1,
-      again: t.again + (rating === 1 ? 1 : 0),
-      hard: t.hard + (rating === 2 ? 1 : 0),
-      good: t.good + (rating === 3 ? 1 : 0),
-      easy: t.easy + (rating === 4 ? 1 : 0)
-    }));
+    answers.update((list) => [...list, rating]);
     undoable.set(true);
     await loadNext();
     void refreshReview();
@@ -105,7 +92,7 @@ export async function undoAnswer(): Promise<void> {
     if (card) {
       currentCard.set(card);
       revealed.set(false);
-      tally.update((t) => ({ ...t, answered: Math.max(0, t.answered - 1) }));
+      answers.update((list) => list.slice(0, -1));
     }
     undoable.set(false);
     void refreshReview();
