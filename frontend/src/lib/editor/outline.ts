@@ -29,6 +29,31 @@ export function serializeOutline(nodes: OutlineNode[]): string {
   return nodes.map((n) => `${'  '.repeat(n.depth)}- ${n.text}`).join('\n');
 }
 
+/** Écritures équivalentes d'un même plan : puces « * »/« + », tabulations, espaces finaux. */
+function normalizeOutline(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/^\s+/, (indent) => indent.replace(/\t/g, '  '))
+        .replace(/^( *)[-*+](?:\s+|$)/, '$1- ')
+        .trimEnd()
+    )
+    .join('\n')
+    .trimEnd();
+}
+
+/**
+ * Le mode Brainstorm réécrit toute la note en puces. Vrai si ce texte y survit
+ * sans changer : faux pour un titre, un tableau, un bloc de code, une ligne vide
+ * entre deux puces…
+ */
+export function isOutline(text: string): boolean {
+  if (!text.trim()) return true;
+  let id = 0;
+  return normalizeOutline(serializeOutline(parseOutline(text, () => ++id))) === normalizeOutline(text);
+}
+
 /** Case à cocher en tête de puce : « [ ] » / « [x] ». */
 export function checkboxState(text: string): 'none' | 'todo' | 'done' {
   if (/^\[ \]\s*/.test(text)) return 'todo';
