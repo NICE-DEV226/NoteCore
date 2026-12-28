@@ -147,11 +147,6 @@ export const filteredNotes = derived(
       case 'favorites':
         list = list.filter((n) => n.isPinned);
         break;
-      case 'recent':
-        list = [...list]
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-          .slice(0, 10);
-        break;
       case 'folder': {
         // Un dossier montre ses notes ET celles de ses sous-dossiers.
         const ids = subtreeIds($folders, $view.folderId);
