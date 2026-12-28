@@ -266,3 +266,39 @@ func TestSyncRetrouveSesFichiersSansManifeste(t *testing.T) {
 		t.Fatalf("doublons après perte du manifeste : %v", files)
 	}
 }
+
+// Un export qui échoue en route ne doit pas oublier ce qu'il a déjà écrit :
+// à la passe suivante, ces fichiers passeraient pour ceux de l'utilisateur.
+func TestSyncEchecPartielSansDoublon(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignore les permissions")
+	}
+	svc := newSvc(t)
+	ctx := context.Background()
+	alpha := mustNote(t, svc, "Alpha", "v0")
+	folder, err := svc.CreateFolder(ctx, "Verrou")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked := mustNote(t, svc, "Bloquée", "x")
+	if _, err := svc.UpdateNote(ctx, blocked.ID, notes.Patch{FolderID: &folder.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "Verrou")
+	if err := os.Mkdir(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	s := New(svc)
+	for _, content := range []string{"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"} {
+		if _, err := svc.UpdateNote(ctx, alpha.ID, notes.Patch{Content: &content}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Sync(ctx, dir); err == nil {
+			t.Fatal("l'échec d'un fichier doit être signalé")
+		}
+	}
+	if files := exportedBodies(t, dir); len(files) > 1 {
+		t.Fatalf("doublons après des exports incomplets : %v", files)
+	}
+}

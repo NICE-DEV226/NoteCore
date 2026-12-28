@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -102,6 +103,22 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		return res, err
 	}
 
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return res, fmt.Errorf("export : création du dossier : %w", err)
+	}
+	// Les fichiers à venir sont déclarés avant d'être écrits : après une
+	// interruption, la passe suivante les reconnaît au lieu de les prendre
+	// pour des fichiers de l'utilisateur et d'en créer d'autres à côté.
+	next := manifest{Version: manifestVer, Files: sortedKeys(targets), Dirs: sortedDirKeys(dirs)}
+	if !containsAll(oldManifest.Files, next.Files) {
+		during := next
+		during.Files = append(slices.Clone(next.Files), oldManifest.Files...)
+		during.Dirs = append(slices.Clone(next.Dirs), oldManifest.Dirs...)
+		if err := writeManifest(dir, during); err != nil {
+			return res, err
+		}
+	}
+
 	for _, rel := range oldManifest.Files {
 		if _, keep := targets[rel]; !keep {
 			// Le fichier n'est plus produit : il figurait dans notre
@@ -117,9 +134,6 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		}
 	}
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return res, fmt.Errorf("export : création du dossier : %w", err)
-	}
 	for d := range dirs {
 		if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(d)), 0o755); err != nil {
 			return res, fmt.Errorf("export : création de %s : %w", d, err)
@@ -138,11 +152,9 @@ func (s *Service) Sync(ctx context.Context, dir string) (Result, error) {
 		written++
 	}
 
-	// Le manifeste est réécrit en dernier : s'il est à jour, la passe
-	// suivante saura exactement ce qui lui appartient.
-	m := manifest{Version: manifestVer, Files: sortedKeys(targets), Dirs: sortedDirKeys(dirs)}
-	if err := writeAtomic(filepath.Join(dir, ManifestName), string(mustJSON(m))); err != nil {
-		return res, fmt.Errorf("export : manifeste : %w", err)
+	// Tout est en place : le manifeste oublie les fichiers retirés.
+	if err := writeManifest(dir, next); err != nil {
+		return res, err
 	}
 
 	res.Files = len(targets)
@@ -351,6 +363,21 @@ func readManifest(dir string) (manifest, error) {
 		return manifest{}, nil
 	}
 	return m, nil
+}
+
+func writeManifest(dir string, m manifest) error {
+	if err := writeAtomic(filepath.Join(dir, ManifestName), string(mustJSON(m))); err != nil {
+		return fmt.Errorf("export : manifeste : %w", err)
+	}
+	return nil
+}
+
+// containsAll : `sorted` (triée) contient-elle tous ces chemins ?
+func containsAll(sorted, wanted []string) bool {
+	return !slices.ContainsFunc(wanted, func(rel string) bool {
+		_, found := slices.BinarySearch(sorted, rel)
+		return !found
+	})
 }
 
 func mustJSON(v any) []byte {
