@@ -12,6 +12,7 @@
   import { importOpen } from '../stores/ui';
   import { reloadData } from '../stores/workspace';
   import { refreshAttachmentIndex } from '../stores/files';
+  import { tr } from '../i18n.ts';
 
   let tab = $state<'file' | 'device'>('file');
   let url = $state('');
@@ -45,7 +46,7 @@
       await reloadData();
       void refreshAttachmentIndex();
     } catch (err) {
-      error = err instanceof Error ? err.message : "L'import a échoué.";
+      error = err instanceof Error ? err.message : tr('The import failed.');
     } finally {
       busy = false;
     }
@@ -59,61 +60,61 @@
   const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
 </script>
 
-<Dialog title="Importer des notes" onclose={close} width="33rem">
+<Dialog title={tr('Import notes')} onclose={close} width="33rem">
   {#if report}
     <div class="stack" role="status">
-      <h3 class="big">{report.imported > 0 ? plural(report.imported, 'note importée', 'notes importées') : 'Rien de nouveau à importer'}</h3>
+      <h3 class="big">{report.imported > 0 ? plural(report.imported, tr('note imported'), tr('notes imported')) : tr('Nothing new to import')}</h3>
       <ul class="facts">
-        {#if report.skipped > 0}<li>{plural(report.skipped, 'note déjà présente, ignorée', 'notes déjà présentes, ignorées')}</li>{/if}
-        {#if report.renamed > 0}<li>{plural(report.renamed, 'note ajoutée à côté', 'notes ajoutées à côté')} d'une note de même titre (« (importée) »)</li>{/if}
-        {#if report.foldersCreated > 0}<li>{plural(report.foldersCreated, 'dossier créé', 'dossiers créés')}</li>{/if}
-        {#if report.attachments > 0}<li>{plural(report.attachments, 'fichier joint', 'fichiers joints')}</li>{/if}
-        {#if report.attachmentsSkipped > 0}<li class="warn">{plural(report.attachmentsSkipped, 'fichier joint ignoré', 'fichiers joints ignorés')} (trop volumineux ou absents du paquet)</li>{/if}
+        {#if report.skipped > 0}<li>{plural(report.skipped, tr('note already there, skipped'), tr('notes already there, skipped'))}</li>{/if}
+        {#if report.renamed > 0}<li>{plural(report.renamed, tr('note added next to one with the same title'), tr('notes added next to ones with the same title'))}</li>{/if}
+        {#if report.foldersCreated > 0}<li>{plural(report.foldersCreated, tr('folder created'), tr('folders created'))}</li>{/if}
+        {#if report.attachments > 0}<li>{plural(report.attachments, tr('attachment'), tr('attachments'))}</li>{/if}
+        {#if report.attachmentsSkipped > 0}<li class="warn">{plural(report.attachmentsSkipped, tr('attachment skipped'), tr('attachments skipped'))} {tr('(too large, or missing from the package)')}</li>{/if}
       </ul>
       {#if report.titles.length}
         <p class="hint">{report.titles.join(' · ')}{report.imported > report.titles.length ? ' …' : ''}</p>
       {/if}
-      <p class="hint">Vos notes existantes n'ont pas été modifiées.</p>
-      <div class="end"><button class="btn primary" onclick={close}>Terminer</button></div>
+      <p class="hint">{tr('Your existing notes were not changed.')}</p>
+      <div class="end"><button class="btn primary" onclick={close}>{tr('Done')}</button></div>
     </div>
   {:else if pendingId}
     <form class="stack" onsubmit={(e) => { e.preventDefault(); void unlock(); }}>
-      <p class="lead">Ce paquet est protégé. Saisissez son mot de passe.</p>
-      <input class="input" type="password" bind:value={passphrase} placeholder="Mot de passe" autocomplete="off" aria-label="Mot de passe du paquet" />
-      {#if wrong}<p class="message error" role="alert">Mot de passe incorrect, ou fichier altéré.</p>{/if}
+      <p class="lead">{tr('This package is protected. Enter its password.')}</p>
+      <input class="input" type="password" bind:value={passphrase} placeholder={tr('Password')} autocomplete="off" aria-label={tr('Package password')} />
+      {#if wrong}<p class="message error" role="alert">{tr('Wrong password, or damaged file.')}</p>{/if}
       {#if error}<p class="message error" role="alert">{error}</p>{/if}
       <div class="end">
-        <button type="button" class="btn" onclick={() => { void api.cancelPending(); pendingId = ''; }}>Annuler</button>
-        <button type="submit" class="btn primary" disabled={busy || !passphrase}>Ouvrir</button>
+        <button type="button" class="btn" onclick={() => { void api.cancelPending(); pendingId = ''; }}>{tr('Cancel')}</button>
+        <button type="submit" class="btn primary" disabled={busy || !passphrase}>{tr('Open')}</button>
       </div>
     </form>
   {:else}
-    <div class="segmented" role="tablist" aria-label="Provenance">
-      <button role="tab" aria-selected={tab === 'file'} class:active={tab === 'file'} onclick={() => (tab = 'file')}>Depuis un fichier</button>
-      <button role="tab" aria-selected={tab === 'device'} class:active={tab === 'device'} onclick={() => (tab = 'device')}>Depuis un autre appareil</button>
+    <div class="segmented" role="tablist" aria-label={tr('Source')}>
+      <button role="tab" aria-selected={tab === 'file'} class:active={tab === 'file'} onclick={() => (tab = 'file')}>{tr('From a file')}</button>
+      <button role="tab" aria-selected={tab === 'device'} class:active={tab === 'device'} onclick={() => (tab = 'device')}>{tr('From another device')}</button>
     </div>
     <div class="stack">
       {#if tab === 'file'}
         <div class="actions">
           <button class="action" disabled={busy} onclick={() => void pickFile()}>
             <Icon name="upload" size={17} />
-            <span><strong>Choisir un fichier…</strong><small>Paquet NoteCore (<code>.notecore</code>), archive d'export (<code>.zip</code>) ou Markdown (<code>.md</code>). Les en-têtes YAML sont reconnus.</small></span>
+            <span><strong>{tr('Choose a file…')}</strong><small>{tr('NoteCore package (')}<code>.notecore</code>{tr('), export archive (')}<code>.zip</code>{tr(') or Markdown (')}<code>.md</code>{tr('). YAML headers are recognized.')}</small></span>
           </button>
           <button class="action" disabled={busy} onclick={() => void pickFolder()}>
             <Icon name="folder" size={17} />
-            <span><strong>Choisir un dossier…</strong><small>Chaque <code>.md</code> devient une note, les sous-dossiers deviennent vos dossiers (coffre Obsidian, export Joplin…).</small></span>
+            <span><strong>{tr('Choose a folder…')}</strong><small>{tr('Each')} <code>.md</code> {tr('becomes a note, and subfolders become your folders (Obsidian vault, Joplin export…).')}</small></span>
           </button>
         </div>
       {:else}
-        <p class="lead">Sur l'appareil qui envoie, lancez <strong>Partager, puis Envoyer sur le réseau local</strong>, et recopiez ici l'adresse affichée. Les deux appareils doivent être sur le même réseau ; Internet n'est pas nécessaire.</p>
+        <p class="lead">{tr('On the sending device, choose')} <strong>{tr('Share, then Send over the local network')}</strong>{tr(', and copy the address it shows here. Both devices must be on the same network; the Internet is not needed.')}</p>
         <form class="line" onsubmit={(e) => { e.preventDefault(); void receive(); }}>
-          <input class="input" bind:value={url} placeholder="http://192.168.1.24:41823/s/…" aria-label="Adresse de l'envoi" spellcheck="false" autocomplete="off" />
-          <button type="submit" class="btn primary" disabled={busy || !url.trim()}>{busy ? 'Réception…' : 'Recevoir'}</button>
+          <input class="input" bind:value={url} placeholder="http://192.168.1.24:41823/s/…" aria-label={tr('Address of the transfer')} spellcheck="false" autocomplete="off" />
+          <button type="submit" class="btn primary" disabled={busy || !url.trim()}>{busy ? tr('Receiving…') : tr('Receive')}</button>
         </form>
-        <p class="hint">Seules les adresses de votre réseau local sont acceptées, jamais une adresse sur Internet.</p>
+        <p class="hint">{tr('Only addresses on your local network are accepted, never an Internet address.')}</p>
       {/if}
       {#if error}<p class="message error" role="alert">{error}</p>{/if}
-      <p class="hint">Importer n'écrase rien : une note déjà présente est ignorée, une note différente de même titre est ajoutée à côté.</p>
+      <p class="hint">{tr('Importing overwrites nothing: a note you already have is skipped, and a different note with the same title is added next to it.')}</p>
     </div>
   {/if}
 </Dialog>
