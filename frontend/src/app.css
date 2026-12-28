@@ -2,15 +2,21 @@
  * NoteCore — système visuel (cahier des charges §3.6, §4.1). Voir docs/design.md.
  *
  * Trois règles :
- *  1. L'encre du logo habille la barre latérale ; le reste est du papier.
- *  2. La couleur désigne un dossier (`data-cover`), jamais une décoration.
- *  3. L'accent, le petit carré du logo, marque l'action principale, la
- *     sélection et le focus. Une seule action pleine par zone.
+ *  1. L'encre agit : barre latérale, action principale, sélection, focus.
+ *     Une seule action pleine par zone. Le reste est du papier.
+ *  2. Le surligneur (`--signal`) marque ce qu'on veut retenir : mot caché,
+ *     passage surligné, terme trouvé, cartes à revoir. Rien d'autre.
+ *  3. Les autres couleurs désignent un dossier (`data-cover`).
+ * L'encre peut être remplacée par une teinte dans les paramètres
+ * (`data-accent='hue'`) ; le surligneur ne change pas.
  * Deux thèmes via <html data-theme="…">, appliqués avant le premier rendu.
  */
 
 :root {
   --accent-hue: 275;
+  /* Le surligneur, le carré du logo. Toujours sous du texte à l'encre. */
+  --signal: oklch(0.9 0.175 100);
+  --on-signal: oklch(0.25 0.03 250);
   --nav-h: 32px;
   --item-pad: 0.6rem;
   /* Les polices sont choisies dans Paramètres (lib/stores/display.ts). */
@@ -102,11 +108,11 @@
   --text-soft: oklch(0.44 0.022 250);
   --text-faint: oklch(0.515 0.018 250);
 
-  --accent: oklch(0.51 0.21 var(--accent-hue));
-  --accent-strong: oklch(0.45 0.21 var(--accent-hue));
-  --accent-text: oklch(0.47 0.2 var(--accent-hue));
+  --accent: oklch(0.27 0.03 250);
+  --accent-strong: oklch(0.36 0.035 250);
+  --accent-text: oklch(0.27 0.03 250);
   --on-accent: oklch(0.99 0 0);
-  --accent-soft: oklch(0.945 0.03 var(--accent-hue));
+  --accent-soft: oklch(0.915 0.012 250);
 
   --danger: oklch(0.53 0.19 25);
   --danger-strong: oklch(0.47 0.19 25);
@@ -116,7 +122,9 @@
   --success: oklch(0.52 0.13 150);
 
   --code-bg: oklch(0.955 0.006 250);
-  --mark-bg: oklch(0.91 0.13 95);
+  --mark-bg: oklch(0.94 0.11 100);
+  --signal-line: oklch(0.6 0.12 88);
+  --selection: oklch(0.86 0.035 250);
 
   --shadow-sm: 0 1px 2px oklch(0.25 0.03 250 / 0.08);
   --shadow-md: 0 6px 20px oklch(0.25 0.03 250 / 0.12);
@@ -142,11 +150,11 @@
   --text-soft: oklch(0.785 0.012 250);
   --text-faint: oklch(0.69 0.015 250);
 
-  --accent: oklch(0.57 0.2 var(--accent-hue));
-  --accent-strong: oklch(0.51 0.2 var(--accent-hue));
-  --accent-text: oklch(0.81 0.11 var(--accent-hue));
-  --on-accent: oklch(0.99 0 0);
-  --accent-soft: oklch(0.33 0.065 var(--accent-hue));
+  --accent: oklch(0.945 0.006 250);
+  --accent-strong: oklch(1 0 0);
+  --accent-text: oklch(0.945 0.006 250);
+  --on-accent: oklch(0.25 0.03 250);
+  --accent-soft: oklch(0.36 0.02 250);
 
   --danger: oklch(0.74 0.16 25);
   --danger-strong: oklch(0.68 0.17 25);
@@ -156,7 +164,9 @@
   --success: oklch(0.74 0.14 150);
 
   --code-bg: oklch(0.19 0.015 250);
-  --mark-bg: oklch(0.5 0.1 95);
+  --mark-bg: oklch(0.44 0.085 98);
+  --signal-line: var(--signal);
+  --selection: oklch(0.43 0.045 250);
 
   --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-md: 0 8px 24px oklch(0 0 0 / 0.4);
@@ -181,6 +191,23 @@
   --surface: oklch(0.262 0.018 250);
   --input-bg: oklch(0.24 0.018 250);
   --border: oklch(0.29 0.018 250);
+}
+
+/* Une teinte choisie dans les paramètres remplace l'encre. */
+[data-accent='hue'][data-theme='light'] {
+  --accent: oklch(0.51 0.21 var(--accent-hue));
+  --accent-strong: oklch(0.45 0.21 var(--accent-hue));
+  --accent-text: oklch(0.47 0.2 var(--accent-hue));
+  --on-accent: oklch(0.99 0 0);
+  --accent-soft: oklch(0.945 0.03 var(--accent-hue));
+}
+[data-accent='hue'][data-theme='dark'],
+[data-accent='hue'] .ink {
+  --accent: oklch(0.57 0.2 var(--accent-hue));
+  --accent-strong: oklch(0.51 0.2 var(--accent-hue));
+  --accent-text: oklch(0.81 0.11 var(--accent-hue));
+  --on-accent: oklch(0.99 0 0);
+  --accent-soft: oklch(0.33 0.065 var(--accent-hue));
 }
 
 * {
@@ -595,9 +622,9 @@ textarea.input {
   }
 }
 
-/* Le curseur de texte sélectionne comme on surligne au marqueur. */
+/* Une sélection n'est pas un surlignage : elle garde l'encre, diluée. */
 ::selection {
-  background: var(--mark-bg);
+  background: var(--selection);
   color: inherit;
 }
 
