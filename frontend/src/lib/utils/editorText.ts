@@ -46,5 +46,5 @@ export function stripAttachmentRefs(content: string, attachmentId: string): stri
 export function attachmentSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return tr('{n} MiB', { n: (bytes / (1024 * 1024)).toFixed(1) });
   if (bytes >= 1024) return tr('{n} KiB', { n: Math.round(bytes / 1024) });
-  return `${bytes} o`;
+  return tr('{n} B', { n: bytes });
 }

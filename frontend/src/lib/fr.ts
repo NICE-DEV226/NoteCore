@@ -787,6 +787,7 @@ export const FR: Record<string, string> = {
   'Other': 'Autre',
   '{n} MiB': '{n} Mio',
   '{n} KiB': '{n} Kio',
+  '{n} B': '{n} o',
   'Could not save the guide state:': 'Enregistrement du guide impossible :',
   'Review statistics unavailable:': 'Statistiques de révision indisponibles :',
   'The next card could not be loaded.': 'Impossible de charger la carte suivante.',
