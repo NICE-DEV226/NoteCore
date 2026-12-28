@@ -2,13 +2,12 @@ package share
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 )
 
@@ -28,10 +27,10 @@ const (
 func ImportMarkdownDir(ctx context.Context, svc *notes.Service, dir string) (Report, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
-		return Report{}, fmt.Errorf("dossier illisible : %w", err)
+		return Report{}, lang.Errorf("unreadable folder: %w", err)
 	}
 	if !info.IsDir() {
-		return Report{}, errors.New("ce n'est pas un dossier")
+		return Report{}, lang.New("this is not a folder")
 	}
 
 	var drafts []draft
@@ -93,7 +92,7 @@ func ImportMarkdownDir(ctx context.Context, svc *notes.Service, dir string) (Rep
 		return nil
 	})
 	if err != nil {
-		return Report{}, fmt.Errorf("lecture du dossier : %w", err)
+		return Report{}, lang.Errorf("reading the folder: %w", err)
 	}
 	if len(drafts) == 0 {
 		return Report{}, ErrNothing

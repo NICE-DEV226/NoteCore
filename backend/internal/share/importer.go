@@ -6,13 +6,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"path"
 	"regexp"
 	"strings"
 
+	"notecore/backend/internal/lang"
 	"notecore/backend/internal/notes"
 )
 
@@ -25,7 +24,7 @@ const (
 )
 
 // ErrNothing : le fichier ne contient aucune note exploitable.
-var ErrNothing = errors.New("aucune note trouvée dans ce fichier")
+var ErrNothing = lang.New("no note found in this file")
 
 // Report résume un import, pour l'afficher sans ambiguïté.
 type Report struct {
@@ -63,7 +62,7 @@ func Import(ctx context.Context, svc *notes.Service, data []byte, passphrase str
 		data = plain
 	}
 	if len(data) > MaxPackageBytes {
-		return Report{}, fmt.Errorf("fichier trop volumineux (maximum %d Mio)", MaxPackageBytes>>20)
+		return Report{}, lang.Errorf("file too large (%d MiB at most)", MaxPackageBytes>>20)
 	}
 
 	var drafts []draft
@@ -90,7 +89,7 @@ type budget struct{ left int64 }
 
 func (b *budget) read(f *zip.File, limit int64) ([]byte, error) {
 	if int64(f.UncompressedSize64) > limit {
-		return nil, fmt.Errorf("%q dépasse la taille autorisée", f.Name)
+		return nil, lang.Errorf("%q is over the allowed size", f.Name)
 	}
 	rc, err := f.Open()
 	if err != nil {
@@ -102,10 +101,10 @@ func (b *budget) read(f *zip.File, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(raw)) > limit {
-		return nil, fmt.Errorf("%q dépasse la taille autorisée", f.Name)
+		return nil, lang.Errorf("%q is over the allowed size", f.Name)
 	}
 	if b.left -= int64(len(raw)); b.left < 0 {
-		return nil, errors.New("archive trop volumineuse une fois décompressée")
+		return nil, lang.New("archive too large once decompressed")
 	}
 	return raw, nil
 }
@@ -113,10 +112,10 @@ func (b *budget) read(f *zip.File, limit int64) ([]byte, error) {
 func readZip(data []byte) ([]draft, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, fmt.Errorf("archive illisible : %w", err)
+		return nil, lang.Errorf("unreadable archive: %w", err)
 	}
 	if len(zr.File) > maxEntries {
-		return nil, fmt.Errorf("archive suspecte : %d entrées", len(zr.File))
+		return nil, lang.Errorf("suspicious archive: %d entries", len(zr.File))
 	}
 	byName := make(map[string]*zip.File, len(zr.File))
 	for _, f := range zr.File {
@@ -127,7 +126,7 @@ func readZip(data []byte) ([]draft, error) {
 	if mf, ok := byName["manifest.json"]; ok {
 		raw, err := b.read(mf, maxManifestBytes)
 		if err != nil {
-			return nil, fmt.Errorf("manifeste illisible : %w", err)
+			return nil, lang.Errorf("unreadable manifest: %w", err)
 		}
 		var head struct {
 			Format string `json:"format"`
@@ -144,16 +143,16 @@ func readZip(data []byte) ([]draft, error) {
 func readShare(raw []byte, byName map[string]*zip.File, b *budget) ([]draft, error) {
 	var m Manifest
 	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, fmt.Errorf("manifeste invalide : %w", err)
+		return nil, lang.Errorf("invalid manifest: %w", err)
 	}
 	if m.Version != 1 {
-		return nil, fmt.Errorf("version de paquet non prise en charge : %d (mettez NoteCore à jour)", m.Version)
+		return nil, lang.Errorf("unsupported package version: %d (update NoteCore)", m.Version)
 	}
 	out := make([]draft, 0, len(m.Notes))
 	for _, it := range m.Notes {
 		f, ok := byName[it.File]
 		if !ok {
-			return nil, fmt.Errorf("paquet incomplet : %q est absent", it.File)
+			return nil, lang.Errorf("incomplete package: %q is missing", it.File)
 		}
 		content, err := b.read(f, maxNoteBytes)
 		if err != nil {
@@ -239,8 +238,9 @@ func readMarkdownZip(zr *zip.Reader, b *budget, folders map[string][]string) ([]
 	return out, nil
 }
 
-// importedSuffix complète le titre d'une note importée dont le titre existait déjà.
-const importedSuffix = " (importée)"
+// importedSuffixes complète le titre d'une note importée dont le titre existait déjà.
+// Les deux langues sont reconnues : la note a pu être importée avant un changement.
+var importedSuffixes = []string{" (imported)", " (importée)"}
 
 var attachmentRefRe = regexp.MustCompile(`attachment:[A-Za-z0-9-]+`)
 
@@ -266,8 +266,10 @@ func apply(ctx context.Context, svc *notes.Service, drafts []draft) (Report, err
 	for _, n := range existing {
 		seenExact[dupKey(n.Title, n.Content)] = true
 		// Une note déjà importée sous un titre complété reste reconnue.
-		if base, ok := strings.CutSuffix(n.Title, importedSuffix); ok {
-			seenExact[dupKey(base, n.Content)] = true
+		for _, suffix := range importedSuffixes {
+			if base, ok := strings.CutSuffix(n.Title, suffix); ok {
+				seenExact[dupKey(base, n.Content)] = true
+			}
 		}
 		titles[strings.ToLower(n.Title)] = true
 	}
@@ -290,7 +292,7 @@ func apply(ctx context.Context, svc *notes.Service, drafts []draft) (Report, err
 	for _, d := range drafts {
 		title := d.title
 		if title == "" {
-			title = "Note importée"
+			title = lang.T("Imported note")
 		}
 		if seenExact[dupKey(title, d.content)] {
 			rep.Skipped++
@@ -298,7 +300,7 @@ func apply(ctx context.Context, svc *notes.Service, drafts []draft) (Report, err
 		}
 		original := title
 		if titles[strings.ToLower(title)] {
-			title += importedSuffix
+			title += lang.T(importedSuffixes[0])
 			rep.Renamed++
 		}
 
@@ -309,7 +311,7 @@ func apply(ctx context.Context, svc *notes.Service, drafts []draft) (Report, err
 			if !ok {
 				f, err := svc.CreateFolderIn(ctx, name, fid)
 				if err != nil {
-					return rep, fmt.Errorf("dossier « %s » : %w", name, err)
+					return rep, lang.Errorf("folder “%s”: %w", name, err)
 				}
 				id = f.ID
 				folderID[key] = id

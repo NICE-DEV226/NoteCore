@@ -15,9 +15,10 @@ import (
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"io"
+
+	"notecore/backend/internal/lang"
 )
 
 // magic ouvre tout paquet protégé par un mot de passe. Il sert aussi de
@@ -33,8 +34,8 @@ const (
 // Erreurs stables : l'interface s'appuie sur leur texte pour demander le mot
 // de passe ou signaler une erreur de saisie.
 var (
-	ErrPassphraseRequired = errors.New("mot de passe requis : ce fichier est protégé")
-	ErrBadPassphrase      = errors.New("mot de passe incorrect, ou fichier altéré")
+	ErrPassphraseRequired = lang.New("password required: this file is protected")
+	ErrBadPassphrase      = lang.New("wrong password, or damaged file")
 )
 
 // IsEncrypted dit si les données sont un paquet protégé.
@@ -48,15 +49,15 @@ func deriveKey(passphrase string, salt []byte) ([]byte, error) {
 // PBKDF2-SHA256. Format : magic | sel (16) | nonce (12) | chiffré.
 func Encrypt(plain []byte, passphrase string) ([]byte, error) {
 	if passphrase == "" {
-		return nil, errors.New("mot de passe vide")
+		return nil, lang.New("empty password")
 	}
 	salt := make([]byte, saltLen)
 	if _, err := io.ReadFull(rand.Reader, salt); err != nil {
-		return nil, fmt.Errorf("sel : %w", err)
+		return nil, lang.Errorf("salt: %w", err)
 	}
 	key, err := deriveKey(passphrase, salt)
 	if err != nil {
-		return nil, fmt.Errorf("dérivation de la clé : %w", err)
+		return nil, lang.Errorf("deriving the key: %w", err)
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -68,7 +69,7 @@ func Encrypt(plain []byte, passphrase string) ([]byte, error) {
 	}
 	nonce := make([]byte, gcm.NonceSize())
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return nil, fmt.Errorf("nonce : %w", err)
+		return nil, fmt.Errorf("nonce: %w", err)
 	}
 	out := make([]byte, 0, len(magic)+saltLen+len(nonce)+len(plain)+gcm.Overhead())
 	out = append(out, magic...)
@@ -81,7 +82,7 @@ func Encrypt(plain []byte, passphrase string) ([]byte, error) {
 // altéré donnent la même erreur : GCM ne permet pas de les distinguer.
 func Decrypt(data []byte, passphrase string) ([]byte, error) {
 	if !IsEncrypted(data) {
-		return nil, errors.New("ce fichier n'est pas protégé")
+		return nil, lang.New("this file is not protected")
 	}
 	if passphrase == "" {
 		return nil, ErrPassphraseRequired
@@ -93,7 +94,7 @@ func Decrypt(data []byte, passphrase string) ([]byte, error) {
 	salt := data[len(magic):header]
 	key, err := deriveKey(passphrase, salt)
 	if err != nil {
-		return nil, fmt.Errorf("dérivation de la clé : %w", err)
+		return nil, lang.Errorf("deriving the key: %w", err)
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
