@@ -209,6 +209,10 @@ class WailsAdapter implements NoteCoreApi {
     return { id, name, createdAt: '', updatedAt: '' };
   }
 
+  async setFolderColor(id: string, color: string): Promise<void> {
+    await this.svc.SetFolderColor(id, color);
+  }
+
   async deleteFolder(id: string): Promise<Note[]> {
     const raw = (await this.svc.DeleteFolder(id)) as unknown[] | null;
     // Les notes rapatriées à la racine sont normalisées comme listNotes.

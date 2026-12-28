@@ -594,6 +594,13 @@ export const mockApi: NoteCoreApi = {
     return { ...seed.folders[idx] };
   },
 
+  async setFolderColor(id, color) {
+    await delay();
+    const f = seed.folders.find((x) => x.id === id);
+    if (!f) throw new Error('dossier introuvable');
+    f.color = color;
+  },
+
   async deleteFolder(id) {
     await delay();
     const idx = seed.folders.findIndex((f) => f.id === id);

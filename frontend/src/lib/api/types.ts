@@ -62,6 +62,8 @@ export interface Folder {
   /** Dossier parent (null = racine). Dossiers imbriqués, ADR-009. */
   parentId?: string | null;
   name: string;
+  /** Couleur de la matière (utils/covers.ts) ; absente ou vide = celle du parent. */
+  color?: string;
   createdAt: string;
   updatedAt: string;
 }

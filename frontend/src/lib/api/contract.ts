@@ -82,6 +82,8 @@ export interface NoteCoreApi {
   /** Notes sans dossier, avec leurs meilleures propositions. */
   inbox(): Promise<InboxItem[]>;
   renameFolder(id: string, name: string): Promise<Folder>;
+  /** Change la couleur d'une matière ('' = celle du parent). */
+  setFolderColor(id: string, color: string): Promise<void>;
   /**
    * Supprime un dossier. Conformément au cahier des charges §3.2, la suppression
    * ne doit jamais entraîner la perte silencieuse des notes : elles
