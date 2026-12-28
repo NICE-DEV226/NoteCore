@@ -58,6 +58,11 @@ var tablesBackup = []string{
 	"folders", "notes", "tags", "note_tags", "settings", "notes_fts",
 }
 
+// exportDirSetting (bindings/export.go) appartient à l'ordinateur, pas aux
+// notes. Restauré, il laisserait une sauvegarde piégée choisir où NoteCore
+// recopie en continu tout ce que l'utilisateur écrit ensuite.
+const exportDirSetting = "markdownExportDir"
+
 // schemaAddedTables décrit les tables introduites par version de schéma.
 // Les exiger seulement à partir de leur version laisse les sauvegardes
 // plus anciennes restaurables (ADR-006 : `attachments` en schéma 2).
@@ -215,7 +220,7 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 	statements = append(statements,
 		`DELETE FROM notes`,
 		`DELETE FROM folders`,
-		`DELETE FROM settings`,
+		`DELETE FROM settings WHERE key <> '`+exportDirSetting+`'`,
 		`INSERT INTO folders(id, name, created_at, updated_at)
 			SELECT id, name, created_at, updated_at FROM restore_source.folders`,
 	)
@@ -274,7 +279,8 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 	statements = append(statements,
 		`INSERT INTO tags(id, name) SELECT id, name FROM restore_source.tags`,
 		`INSERT INTO note_tags(note_id, tag_id) SELECT note_id, tag_id FROM restore_source.note_tags`,
-		`INSERT INTO settings(key, value) SELECT key, value FROM restore_source.settings`,
+		`INSERT INTO settings(key, value)
+			SELECT key, value FROM restore_source.settings WHERE key <> '`+exportDirSetting+`'`,
 		`INSERT INTO notes_fts(title, content, tags_text, note_id)
 			SELECT title, content, tags_text, id FROM notes`,
 	)

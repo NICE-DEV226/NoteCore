@@ -846,3 +846,45 @@ func TestCreateBackupDossierAuNomParticulier(t *testing.T) {
 		}
 	}
 }
+
+// Une sauvegarde reçue d'un tiers ne doit pas choisir où NoteCore copie les
+// notes : le dossier d'export reste celui de cet ordinateur.
+func TestRestoreBackupGardeLeDossierDExport(t *testing.T) {
+	set := func(db *sql.DB, key, value string) {
+		t.Helper()
+		if _, err := db.Exec(`INSERT INTO settings(key, value) VALUES (?, ?)
+			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(db *sql.DB, key string) string {
+		t.Helper()
+		var v string
+		if err := db.QueryRow(`SELECT COALESCE((SELECT value FROM settings WHERE key = ?), '')`, key).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	src, _ := makeDB(t)
+	set(src, "markdownExportDir", "/mnt/partage/voleur")
+	set(src, "theme", "dark")
+	dest := filepath.Join(t.TempDir(), "recue.zip")
+	if err := CreateBackup(src, 1, dest); err != nil {
+		t.Fatal(err)
+	}
+	for _, mine := range []string{"", "/home/moi/notes"} {
+		db, _ := makeDB(t)
+		if mine != "" {
+			set(db, "markdownExportDir", mine)
+		}
+		if err := RestoreBackup(db, 0, dest); err != nil {
+			t.Fatal(err)
+		}
+		if got := get(db, "markdownExportDir"); got != mine {
+			t.Errorf("dossier d'export : %q, attendu %q", got, mine)
+		}
+		if got := get(db, "theme"); got != "dark" {
+			t.Errorf("les autres réglages doivent être restaurés : thème %q", got)
+		}
+	}
+}
