@@ -161,3 +161,49 @@ func TestMigrationConserveLaBasePrecedente(t *testing.T) {
 		t.Errorf("table attachments absente après upgrade (%d, %v)", tables, err)
 	}
 }
+
+// Deux connexions indépendantes, comme deux fenêtres de l'application : une
+// transaction qui lit avant d'écrire doit attendre son tour, pas échouer avec
+// « database is locked ».
+func TestDeuxInstancesEcriventSansEchec(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notecore.db")
+	const writers, rounds = 2, 40
+	errs := make(chan error, writers)
+	for w := range writers {
+		db, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		key := string(rune('a' + w))
+		go func() {
+			errs <- func() error {
+				for range rounds {
+					tx, err := db.Begin()
+					if err != nil {
+						return err
+					}
+					var n int
+					if err := tx.QueryRow(`SELECT COUNT(*) FROM settings`).Scan(&n); err != nil {
+						tx.Rollback()
+						return err
+					}
+					if _, err := tx.Exec(`INSERT INTO settings(key, value) VALUES (?, ?)
+						ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, n); err != nil {
+						tx.Rollback()
+						return err
+					}
+					if err := tx.Commit(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}()
+		}()
+	}
+	for range writers {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+}
