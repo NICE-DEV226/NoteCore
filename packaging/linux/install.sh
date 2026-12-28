@@ -1,12 +1,12 @@
 #!/bin/sh
-# Installation de NoteCore sans droits administrateur (ou pour tout le système).
+# Installs NoteCore without administrator rights (or for the whole system).
 #
-#   ./install.sh              installe pour l'utilisateur courant (~/.local)
-#   ./install.sh --system     installe pour tous (/usr/local, demande sudo)
-#   ./install.sh --uninstall  désinstalle (ajouter --system si installé ainsi)
+#   ./install.sh              install for the current user (~/.local)
+#   ./install.sh --system     install for everyone (/usr/local, asks for sudo)
+#   ./install.sh --uninstall  uninstall (add --system if installed that way)
 #
-# Les notes (~/.config/NoteCore) ne sont jamais touchées, ni à l'installation,
-# ni à la mise à jour, ni à la désinstallation.
+# Your notes (~/.config/NoteCore) are never touched: not when installing, not
+# when updating, not when uninstalling.
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -17,8 +17,8 @@ for arg in "$@"; do
   case "$arg" in
     --system) SCOPE=system ;;
     --uninstall) MODE=uninstall ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "Option inconnue : $arg (voir --help)" >&2; exit 2 ;;
+    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
 
@@ -39,7 +39,7 @@ META="$PREFIX/share/metainfo"
 if [ "$MODE" = uninstall ]; then
   $SUDO rm -f "$BIN/notecore" "$APPS/notecore.desktop" "$ICONS/notecore.png" \
     "$META/notecore.metainfo.xml"
-  echo "NoteCore est désinstallé. Vos notes sont conservées dans ~/.config/NoteCore."
+  echo "NoteCore is uninstalled. Your notes are kept in ~/.config/NoteCore."
   exit 0
 fi
 
@@ -48,21 +48,21 @@ fi
 # erreur de bibliothèque au premier lancement.
 have_lib() { ldconfig -p 2>/dev/null | grep -q "$1"; }
 if ! have_lib libwebkit2gtk-4.1 || ! have_lib libgtk-3; then
-  echo "Bibliothèques manquantes : WebKitGTK 4.1 et GTK 3 sont requis." >&2
+  echo "Missing libraries: WebKitGTK 4.1 and GTK 3 are required." >&2
   if [ -r /etc/os-release ]; then . /etc/os-release; fi
   case "${ID:-} ${ID_LIKE:-}" in
     *arch*)            echo "  sudo pacman -S webkit2gtk-4.1 gtk3" >&2 ;;
     *debian*|*ubuntu*) echo "  sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0" >&2 ;;
     *fedora*|*rhel*)   echo "  sudo dnf install webkit2gtk4.1 gtk3" >&2 ;;
     *suse*)            echo "  sudo zypper install libwebkit2gtk-4_1-0 gtk3" >&2 ;;
-    *)                 echo "  Installez les paquets WebKitGTK 4.1 et GTK 3 de votre distribution." >&2 ;;
+    *)                 echo "  Install the WebKitGTK 4.1 and GTK 3 packages of your distribution." >&2 ;;
   esac
-  echo "Puis relancez ./install.sh." >&2
+  echo "Then run ./install.sh again." >&2
   exit 1
 fi
 
 for f in notecore notecore.png notecore.desktop; do
-  [ -f "$HERE/$f" ] || { echo "Fichier manquant dans l'archive : $f" >&2; exit 1; }
+  [ -f "$HERE/$f" ] || { echo "File missing from the archive: $f" >&2; exit 1; }
 done
 
 $SUDO install -Dm755 "$HERE/notecore" "$BIN/notecore"
@@ -79,9 +79,9 @@ rm -f "$TMP"
 command -v update-desktop-database >/dev/null 2>&1 && $SUDO update-desktop-database "$APPS" >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && $SUDO gtk-update-icon-cache -q -t "$PREFIX/share/icons/hicolor" >/dev/null 2>&1 || true
 
-echo "NoteCore est installé : $BIN/notecore"
+echo "NoteCore is installed: $BIN/notecore"
 case ":$PATH:" in
   *":$BIN:"*) ;;
-  *) echo "Astuce : $BIN n'est pas dans votre PATH ; le lanceur du menu fonctionne quand même." ;;
+  *) echo "Note: $BIN is not in your PATH; the menu launcher works anyway." ;;
 esac
-echo "Vos notes sont dans ~/.config/NoteCore (jamais modifiées par ce script)."
+echo "Your notes are in ~/.config/NoteCore (this script never changes them)."
