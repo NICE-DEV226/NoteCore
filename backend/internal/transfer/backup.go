@@ -454,6 +454,12 @@ func CreateBackup(db *sql.DB, schemaVersion int, dest string) error {
 		os.Remove(tmpZip)
 		return err
 	}
+	// 3. Relecture par le chemin exact de la restauration, avant de remplacer
+	// une sauvegarde précédente : « créée » doit vouloir dire « restaurable ».
+	if _, err := ValidateBackup(tmpZip); err != nil {
+		os.Remove(tmpZip)
+		return fmt.Errorf("la sauvegarde relue est inutilisable : %w", err)
+	}
 	if err := os.Rename(tmpZip, dest); err != nil {
 		os.Remove(tmpZip)
 		return fmt.Errorf("installation de la sauvegarde : %w", err)
