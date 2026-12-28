@@ -163,7 +163,7 @@
     flex-direction: column;
     background: var(--panel);
     outline: none;
-    animation: fade-in 0.16s var(--ease);
+    animation: fade-in var(--quick) var(--ease);
   }
   header {
     display: grid;

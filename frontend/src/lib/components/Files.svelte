@@ -220,7 +220,7 @@
     border-radius: var(--radius);
     background: var(--panel);
     color: var(--text-faint);
-    transition: background 0.12s var(--ease);
+    transition: background var(--quick) var(--ease);
   }
   .card:hover .thumb {
     background: var(--hover);

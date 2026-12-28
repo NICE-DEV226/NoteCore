@@ -45,7 +45,21 @@
   --radius: 8px;
   --radius-lg: 12px;
 
+  /*
+   * Mouvement : trois durées, une courbe, un ressort. `quick` répond au
+   * pointeur, `move` déplace un élément, `scene` relie deux vues.
+   */
+  --quick: 120ms;
+  --move: 220ms;
+  --scene: 280ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --spring: var(--ease);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* Ressort amorti à 82 % : dépasse d'un centième, puis se pose. */
+    --spring: linear(0, 0.087, 0.267, 0.463, 0.635, 0.77, 0.868, 0.933, 0.973, 0.996, 1.007, 1.011, 1.011, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1.001, 1);
+  }
 }
 
 /* --- couleurs de matière (utils/covers.ts, notes.FolderColors) ------------
@@ -253,8 +267,8 @@ h3 {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.12s var(--ease),
-    border-color 0.12s var(--ease);
+    background var(--quick) var(--ease),
+    border-color var(--quick) var(--ease);
 }
 .btn:hover {
   background: var(--hover);
@@ -308,8 +322,8 @@ h3 {
   color: var(--text-soft);
   cursor: pointer;
   transition:
-    background 0.1s var(--ease),
-    color 0.1s var(--ease);
+    background var(--quick) var(--ease),
+    color var(--quick) var(--ease);
 }
 .icon-btn:hover {
   background: var(--hover);
@@ -352,8 +366,8 @@ h3 {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.12s var(--ease),
-    color 0.12s var(--ease);
+    background var(--quick) var(--ease),
+    color var(--quick) var(--ease);
 }
 .segmented button:hover {
   color: var(--text);
@@ -393,7 +407,7 @@ kbd {
   display: grid;
   place-items: center;
   background: var(--scrim);
-  animation: fade-in 0.14s var(--ease);
+  animation: fade-in var(--quick) var(--ease);
 }
 .dialog {
   display: flex;
@@ -405,7 +419,7 @@ kbd {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg);
-  animation: rise 0.18s var(--ease);
+  animation: rise var(--move) var(--ease);
 }
 .dialog:focus {
   outline: none;
@@ -560,7 +574,7 @@ textarea.input {
   border-radius: 999px;
   background: var(--text-faint);
   cursor: pointer;
-  transition: background 0.14s var(--ease);
+  transition: background var(--quick) var(--ease);
 }
 .switch::after {
   content: '';
@@ -571,7 +585,7 @@ textarea.input {
   height: 16px;
   border-radius: 50%;
   background: oklch(1 0 0);
-  transition: transform 0.14s var(--ease);
+  transition: transform var(--quick) var(--ease);
 }
 .switch[aria-checked='true'] {
   background: var(--accent);

@@ -245,7 +245,7 @@
     font-size: 0.76rem;
     cursor: pointer;
     opacity: 0.55;
-    transition: opacity 0.15s var(--ease);
+    transition: opacity var(--quick) var(--ease);
   }
   .leave-focus:hover,
   .leave-focus:focus-visible {
