@@ -126,7 +126,9 @@ Section "uninstall"
     # $AppData\NoteCore : ce dossier n'est PAS supprimé.
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}"
 
-    RMDir /r $INSTDIR
+    # Seulement ce que l'installateur a posé, jamais « /r » : le dossier est
+    # choisi par l'utilisateur et peut contenir ses fichiers, notes comprises.
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
 
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
@@ -135,4 +137,7 @@ Section "uninstall"
     !insertmacro wails.unassociateCustomProtocols
 
     !insertmacro wails.deleteUninstaller
+
+    # Sans effet si le dossier contient encore quelque chose.
+    RMDir $INSTDIR
 SectionEnd
