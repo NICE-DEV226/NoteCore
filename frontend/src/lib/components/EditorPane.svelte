@@ -434,6 +434,7 @@
    *  est ajoutée en fin de note et l'image apparaît aussitôt. */
   async function importFiles(files: File[], kind: 'image' | 'any'): Promise<void> {
     if (!note || files.length === 0) return;
+    const id = note.id;
 
     attachNotice = '';
     attachBusy = true;
@@ -450,12 +451,17 @@
         const dataBase64 = await readFileAsBase64(file);
         // Le type retenu vient du backend (empreinte binaire) : une image
         // importée est insérée comme image, jamais comme un simple lien.
-        const att = await api.addAttachment(note.id, file.name, file.type, dataBase64);
-        attachments = [...attachments, att];
+        const att = await api.addAttachment(id, file.name, file.type, dataBase64);
         const snippet = att.mime.startsWith('image/')
           ? `![${altText(att.filename)}](attachment:${att.id})`
           : `[${altText(att.filename)}](attachment:${att.id})`;
-        insertText(snippet);
+        if (note?.id === id) {
+          attachments = [...attachments, att];
+          insertText(snippet);
+        } else {
+          // Une autre note a été ouverte : la référence rejoint la fin de la bonne.
+          editContent(id, (content) => content + snippet);
+        }
       }
     } catch (err) {
       attachNotice = err instanceof Error ? err.message : "L'ajout de la pièce jointe a échoué.";
