@@ -216,7 +216,7 @@
       let insertAt = target + 1;
       while (insertAt < nodes.length && nodes[insertAt].depth > depth) insertAt++;
       nodes.splice(insertAt, 0, ...block);
-      void focusNode(insertAt - block.length);
+      void focusNode(insertAt);
     }
     emit();
   }
