@@ -446,6 +446,16 @@ function eachLine(text: string, blocks: Block[], from: number, to: number, math:
   return { text: out.join('\n'), from: selFrom < 0 ? from : selFrom, to: selFrom < 0 ? to : selTo, typing: null };
 }
 
+/** Le curseur après une remise en forme : derrière la même lettre qu'avant. */
+function sameSpot(before: string, after: string, blocks: Block[], at: number, math: boolean): number {
+  const lines = linesOf(before, blocks);
+  const n = lines.findIndex((l) => at <= l.at + l.text.length);
+  const seen = lettersOf(lines[n], math).filter((l) => l.at < at - lines[n].at).length;
+  const line = linesOf(after, blocks)[n];
+  const last = lettersOf(line, math)[seen - 1];
+  return line.at + (last ? last.at + last.ch.length : line.block.prefix);
+}
+
 /** Lettres comprises entre deux positions, sans les blancs du bord. */
 function chosen(letters: Letter[], from: number, to: number): [number, number] {
   let f = letters.findIndex((l) => l.at + l.ch.length > from);
@@ -494,11 +504,19 @@ export function toggleType(text: string, blocks: Block[], from: number, to: numb
   let f = from;
   let t = to;
   if (caret && active) {
-    const s = spansOf(text, blocks, math).find((x) => x.type === type && x.openTo <= from && x.closeFrom >= from);
+    const spans = spansOf(text, blocks, math);
+    const s = spans.find((x) => x.type === type && x.openTo <= from && x.closeFrom >= from);
     if (!s) return { text, from, to, typing: null };
-    // Au bord du passage, l'enlever veut dire : la suite sera normale.
-    if (from === s.closeFrom) return { text, from: s.to, to: s.to, typing: null };
-    if (from === s.openTo) return { text, from: s.from, to: s.from, typing: null };
+    // Au bord du passage, l'enlever veut dire : la suite sera normale. Les
+    // passages plus étroits finissent là aussi, mais eux doivent continuer.
+    const inner = spans.filter((x) => x.from >= s.openTo && x.to <= s.closeFrom && !isAtom(x));
+    const bare = (a: number, b: number): boolean => hiddenRanges(inner).reduce((at, [x, y]) => (x <= at ? Math.max(at, y) : at), a) >= b;
+    const leave = (at: number, side: Span[]): Edited => {
+      const next = side.filter((x) => isStrict(x.type)).map((x) => x.type);
+      return { text, from: at, to: at, typing: next.length ? { next } : null };
+    };
+    if (bare(from, s.closeFrom)) return leave(s.to, inner.filter((x) => x.closeFrom >= from));
+    if (bare(s.openTo, from)) return leave(s.from, inner.filter((x) => x.openTo <= from));
     [f, t] = [s.openTo, s.closeFrom];
   } else if (caret) {
     [f, t] = wordAt(text, from);
@@ -523,7 +541,7 @@ export function toggleType(text: string, blocks: Block[], from: number, to: numb
     () => ['`', '`']
   );
   if (!caret) return done;
-  const at = done.from + (from - f);
+  const at = sameSpot(text, done.text, blocks, from, math);
   return { ...done, from: at, to: at };
 }
 

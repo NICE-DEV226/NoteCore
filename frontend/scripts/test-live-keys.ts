@@ -80,6 +80,8 @@ check('gras demandé deux fois : rien', after('|', bold, bold, 'x'), 'x|');
 check('gras et italique ensemble', after('|', bold, italic, 'x'), '***x|***');
 check('italique ajouté après l’espace d’un gras', after('|', bold, 'un ', italic, 'x'), '**un** ***x|***');
 check('gras retiré, italique gardé', after('|', bold, italic, 'un ', bold, 'x'), '***un*** *x|*');
+check('italique retiré au bout, gras gardé', after('*a **b|***', italic, 'x'), '*a **b*****x|**');
+check('gras retiré autour d’un mot, le curseur reste', after('**a *b*c|d**', bold), 'a *b*c|d');
 check('supprimer après un espace en fin de gras', after('|', bold, 'un ', bold, deleteForward), '**un** |');
 check('supprimer le mot suivant sans toucher au gras', after('|*mot*', bold, italic, 'a ', deleteForward), '***a** |ot*');
 check('taper le Markdown marche toujours', after('|', '**un** et *deux*'), '**un** et *deux*|');
