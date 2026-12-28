@@ -11,6 +11,7 @@
   import Icon from './Icon.svelte';
   import { api } from '../api/client';
   import { createNote, selectedNote, updateNote } from '../stores/workspace';
+  import { lang, tr } from '../i18n.ts';
 
   interface Template {
     id: string;
@@ -22,27 +23,35 @@
   const BUILTINS: Template[] = [
     {
       id: 'builtin-cours',
-      name: 'Note de cours',
+      name: tr('Lecture notes'),
       builtin: true,
-      content: `# <Sujet du cours>\n\n**Date :** \n**Intervenant :** \n\n## Idées principales\n\n- \n\n## Exemples\n\n\`\`\`\n\n\`\`\`\n\n## À retenir\n\n- \n`
+      content: lang === 'fr'
+        ? `# <Sujet du cours>\n\n**Date :** \n**Intervenant :** \n\n## Idées principales\n\n- \n\n## Exemples\n\n\`\`\`\n\n\`\`\`\n\n## À retenir\n\n- \n`
+        : `# <Course topic>\n\n**Date:** \n**Lecturer:** \n\n## Main ideas\n\n- \n\n## Examples\n\n\`\`\`\n\n\`\`\`\n\n## To remember\n\n- \n`
     },
     {
       id: 'builtin-compte-rendu',
-      name: 'Compte rendu de séance',
+      name: tr('Meeting notes'),
       builtin: true,
-      content: `# Compte rendu — <date>\n\n## Présents\n\n## Ordre du jour\n\n1. \n\n## Décisions\n\n- \n\n## Actions à mener\n\n- [ ] \n\n## Prochaines étapes\n\n`
+      content: lang === 'fr'
+        ? `# Compte rendu — <date>\n\n## Présents\n\n## Ordre du jour\n\n1. \n\n## Décisions\n\n- \n\n## Actions à mener\n\n- [ ] \n\n## Prochaines étapes\n\n`
+        : `# Meeting — <date>\n\n## Attendees\n\n## Agenda\n\n1. \n\n## Decisions\n\n- \n\n## Actions\n\n- [ ] \n\n## Next steps\n\n`
     },
     {
       id: 'builtin-tp',
-      name: 'Compte-rendu de TP',
+      name: tr('Lab report'),
       builtin: true,
-      content: `# TP <numéro> — <sujet>\n\n**Date :** \n**Binôme :** \n\n## Objectif\n\n## Protocole\n\n## Résultats\n\n| Mesure | Valeur |\n| --- | --- |\n|  |  |\n\n## Analyse\n\n## Conclusion\n\n`
+      content: lang === 'fr'
+        ? `# TP <numéro> — <sujet>\n\n**Date :** \n**Binôme :** \n\n## Objectif\n\n## Protocole\n\n## Résultats\n\n| Mesure | Valeur |\n| --- | --- |\n|  |  |\n\n## Analyse\n\n## Conclusion\n\n`
+        : `# Lab <number> — <topic>\n\n**Date:** \n**Partner:** \n\n## Goal\n\n## Protocol\n\n## Results\n\n| Measure | Value |\n| --- | --- |\n|  |  |\n\n## Analysis\n\n## Conclusion\n\n`
     },
     {
       id: 'builtin-projet',
-      name: 'Idée de projet',
+      name: tr('Project idea'),
       builtin: true,
-      content: `# <Nom du projet>\n\n## Problème\n\n## Solution envisagée\n\n## Étapes\n\n- [ ] Cadrage\n- [ ] Prototype\n- [ ] Tests\n\n## Ressources\n\n`
+      content: lang === 'fr'
+        ? `# <Nom du projet>\n\n## Problème\n\n## Solution envisagée\n\n## Étapes\n\n- [ ] Cadrage\n- [ ] Prototype\n- [ ] Tests\n\n## Ressources\n\n`
+        : `# <Project name>\n\n## Problem\n\n## Proposed solution\n\n## Steps\n\n- [ ] Scope\n- [ ] Prototype\n- [ ] Tests\n\n## Resources\n\n`
     }
   ];
 
@@ -87,13 +96,13 @@
     try {
       const created = await createNote(null);
       if (!created) {
-        error = 'Création impossible.';
+        error = tr('The note could not be created.');
         return;
       }
       updateNote(created.id, { content: t.content });
       onclose();
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Création impossible.';
+      error = e instanceof Error ? e.message : tr('The note could not be created.');
     } finally {
       busy = false;
     }
@@ -110,7 +119,7 @@
       await persist();
       newName = '';
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Enregistrement impossible.';
+      error = e instanceof Error ? e.message : tr('The template could not be saved.');
     } finally {
       saving = false;
     }
@@ -128,7 +137,7 @@
   onMount(() => void load());
 </script>
 
-<Dialog title="Nouvelle note à partir d'un modèle" {onclose} width="32rem">
+<Dialog title={tr('New note from a template')} {onclose} width="32rem">
   <div class="actions">
     {#each BUILTINS as t (t.id)}
       <button class="action" disabled={busy} onclick={() => void apply(t)}>
@@ -140,9 +149,9 @@
       <div class="custom">
         <button class="action" disabled={busy} onclick={() => void apply(t)}>
           <Icon name="star" size={16} />
-          <span><strong>{t.name}</strong><small>Votre modèle</small></span>
+          <span><strong>{t.name}</strong><small>{tr('Your template')}</small></span>
         </button>
-        <button class="icon-btn" aria-label="Supprimer le modèle {t.name}" title="Supprimer ce modèle" onclick={() => void removeCustom(t.id)}>
+        <button class="icon-btn" aria-label={tr('Delete the template {name}', { name: t.name })} title={tr('Delete this template')} onclick={() => void removeCustom(t.id)}>
           <Icon name="trash" size={15} />
         </button>
       </div>
@@ -151,14 +160,14 @@
 
   {#if openNote}
     <form onsubmit={(e) => { e.preventDefault(); void saveCurrent(); }}>
-      <h3><label for="{uid}-name">Garder la note ouverte comme modèle</label></h3>
+      <h3><label for="{uid}-name">{tr('Keep the open note as a template')}</label></h3>
       <div class="row">
-        <input class="input" id="{uid}-name" bind:value={newName} placeholder="Nom du modèle" maxlength="60" />
+        <input class="input" id="{uid}-name" bind:value={newName} placeholder={tr('Template name')} maxlength="60" />
         <button type="submit" class="btn" disabled={saving || !newName.trim()}>
-          {saving ? 'Enregistrement…' : 'Enregistrer'}
+          {saving ? tr('Saving…') : tr('Save')}
         </button>
       </div>
-      <p class="hint">Le contenu actuel de « {openNote.title || 'Sans titre'} » servira de modèle.</p>
+      <p class="hint">{tr('The current content of “{title}” will be the template.', { title: openNote.title || tr('Untitled') })}</p>
     </form>
   {/if}
 
