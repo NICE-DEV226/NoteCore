@@ -18,6 +18,7 @@
   } from '../stores/workspace';
   import { formatRelative } from '../utils/format';
   import type { Note } from '../api/types';
+  import { tr, trn } from '../i18n.ts';
 
   let pendingForever = $state<Note | null>(null);
   let pendingEmpty = $state(false);
@@ -57,32 +58,32 @@
   <div class="inner">
     <header>
       <div>
-        <h1>Corbeille</h1>
+        <h1>{tr('Trash')}</h1>
         <p class="sub">
-          Une note supprimée reste ici 30 jours, avec ses fichiers et ses cartes, puis elle est détruite.
+          {tr('A deleted note stays here for 30 days, with its files and cards, then it is destroyed.')}
         </p>
       </div>
       {#if $trashedNotes.length > 0}
-        <button class="btn" disabled={busy} onclick={() => (pendingEmpty = true)}>Vider la corbeille</button>
+        <button class="btn" disabled={busy} onclick={() => (pendingEmpty = true)}>{tr('Empty the trash')}</button>
       {/if}
     </header>
 
     {#if $trashedNotes.length === 0}
-      <EmptyState icon="trash" title="La corbeille est vide" message="Les notes que vous supprimez arrivent ici : vous avez 30 jours pour les reprendre." />
+      <EmptyState icon="trash" title={tr('The trash is empty')} message={tr('The notes you delete arrive here: you have 30 days to take them back.')} />
     {:else}
       <ul class="list">
         {#each $trashedNotes as n (n.id)}
           <li>
             <div class="row-main">
-              <span class="title">{n.title || 'Sans titre'}</span>
+              <span class="title">{n.title || tr('Untitled')}</span>
               <span class="meta">
-                Supprimée {n.deletedAt ? formatRelative(n.deletedAt) : ''}
+                {tr('Deleted {when}', { when: n.deletedAt ? formatRelative(n.deletedAt) : '' })}
                 {#each n.tags ?? [] as t (t)}<span class="tag-text">{t}</span>{/each}
               </span>
             </div>
             <div class="row-actions">
-              <button class="btn sm" disabled={busy} onclick={() => void restore(n)} title="Restaurer cette note avec tout ce qu'elle contient">Restaurer</button>
-              <button class="icon-btn" disabled={busy} onclick={() => (pendingForever = n)} title="Détruire définitivement" aria-label={`Détruire définitivement ${n.title || 'Sans titre'}`}>
+              <button class="btn sm" disabled={busy} onclick={() => void restore(n)} title={tr('Restore this note with everything in it')}>{tr('Restore')}</button>
+              <button class="icon-btn" disabled={busy} onclick={() => (pendingForever = n)} title={tr('Delete forever')} aria-label={tr('Delete {title} forever', { title: n.title || tr('Untitled') })}>
                 <Icon name="trash" size={15} />
               </button>
             </div>
@@ -95,9 +96,9 @@
 
 {#if pendingForever}
   <ConfirmDialog
-    title="Détruire définitivement cette note ?"
-    message={`« ${pendingForever.title || 'Sans titre'} » et tout ce qu'elle contient (pièces jointes, cartes de révision) seront détruits. Cette action est irréversible.`}
-    confirmLabel="Détruire"
+    title={tr('Delete this note forever?')}
+    message={tr('“{title}” and everything in it (attachments, review cards) will be destroyed. This cannot be undone.', { title: pendingForever.title || tr('Untitled') })}
+    confirmLabel={tr('Delete forever')}
     onconfirm={() => void destroy(pendingForever as Note)}
     oncancel={() => (pendingForever = null)}
   />
@@ -105,9 +106,9 @@
 
 {#if pendingEmpty}
   <ConfirmDialog
-    title="Vider la corbeille ?"
-    message={`${$trashedNotes.length > 1 ? `Les ${$trashedNotes.length} notes de la corbeille seront détruites` : 'La note de la corbeille sera détruite'}, avec pièces jointes et cartes de révision. Cette action est irréversible.`}
-    confirmLabel="Tout détruire"
+    title={tr('Empty the trash?')}
+    message={trn($trashedNotes.length, 'The note in the trash will be destroyed, with its attachments and review cards. This cannot be undone.', 'The {n} notes in the trash will be destroyed, with their attachments and review cards. This cannot be undone.')}
+    confirmLabel={tr('Delete everything')}
     onconfirm={() => void empty()}
     oncancel={() => (pendingEmpty = false)}
   />
