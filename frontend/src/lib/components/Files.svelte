@@ -21,6 +21,7 @@
   import { covers, folders, selectNote } from '../stores/workspace';
   import { formatRelative } from '../utils/format';
   import type { AttachmentRef } from '../api/types';
+  import { tr, trn } from '../i18n.ts';
 
   let query = $state('');
   let kindFilter = $state<FileKind | 'all'>('all');
@@ -85,9 +86,9 @@
   <div class="inner">
     <header>
       <div>
-        <h1>Fichiers joints</h1>
+        <h1>{tr('Attachments')}</h1>
         <p class="sub">
-          {items.length} fichier{items.length > 1 ? 's' : ''}, {formatBytes(totalSize)}, enregistrés avec vos notes.
+          {trn(items.length, '{n} file, {size}, stored with your notes.', '{n} files, {size}, stored with your notes.', { size: formatBytes(totalSize) })}
         </p>
       </div>
 
@@ -95,9 +96,9 @@
 
     {#if items.length > 0}
       <div class="tools">
-        <input class="input" type="search" bind:value={query} placeholder="Filtrer par nom de fichier ou de note" aria-label="Filtrer les fichiers" />
-        <div class="segmented" role="group" aria-label="Type de fichier">
-          <button class:active={kindFilter === 'all'} aria-pressed={kindFilter === 'all'} onclick={() => (kindFilter = 'all')}>Tous</button>
+        <input class="input" type="search" bind:value={query} placeholder={tr('Filter by file or note name')} aria-label={tr('Filter files')} />
+        <div class="segmented" role="group" aria-label={tr('File type')}>
+          <button class:active={kindFilter === 'all'} aria-pressed={kindFilter === 'all'} onclick={() => (kindFilter = 'all')}>{tr('All types')}</button>
           {#each kinds as [k, n] (k)}
             <button class:active={kindFilter === k} aria-pressed={kindFilter === k} onclick={() => (kindFilter = k)}>{KIND_LABELS[k]} {n}</button>
           {/each}
@@ -108,16 +109,16 @@
     {#if $attachmentIndexError}
       <p class="message error" role="alert">{$attachmentIndexError}</p>
     {:else if !loaded}
-      <p class="empty">Chargement…</p>
+      <p class="empty">{tr('Loading…')}</p>
     {:else if items.length === 0}
-      <EmptyState icon="paperclip" title="Aucun fichier joint" message="Dans une note, le menu Insérer ajoute une image ou un fichier. Il apparaîtra ici, lisible sans quitter NoteCore." />
+      <EmptyState icon="paperclip" title={tr('No attachments')} message={tr('In a note, the Insert menu adds an image or a file. It will appear here, readable without leaving NoteCore.')} />
     {:else if shown.length === 0}
-      <p class="empty">Aucun fichier ne correspond à ce filtre.</p>
+      <p class="empty">{tr('No file matches this filter.')}</p>
     {:else}
       <ul class="grid">
         {#each shown as f (f.id)}
           <li>
-            <button class="card" onclick={() => void openAttachmentViewer(f.id, shown)} title={`Lire ${f.filename}`}>
+            <button class="card" onclick={() => void openAttachmentViewer(f.id, shown)} title={tr('Read {name}', { name: f.filename })}>
               <span class="thumb" use:thumbnail={f}>
                 {#if thumbs[f.id]}
                   <img src={thumbs[f.id]} alt="" />
@@ -129,9 +130,9 @@
               <span class="name" title={f.filename}>{f.filename}</span>
               <span class="meta">{KIND_LABELS[f.kind]}, {formatBytes(f.size)}</span>
             </button>
-            <button class="note" onclick={() => void selectNote(f.noteId)} title={`Aller à la note${folderName(f.folderId) ? ` (${folderName(f.folderId)})` : ''}, fichier joint ${formatRelative(f.createdAt)}`}>
+            <button class="note" onclick={() => void selectNote(f.noteId)} title={tr('Go to the note, file added {when}', { when: formatRelative(f.createdAt) })}>
               <i class="square" data-cover={f.folderId ? $covers.get(f.folderId) : undefined}></i>
-              <span>{f.noteTitle || 'Sans titre'}</span>
+              <span>{f.noteTitle || tr('Untitled')}</span>
             </button>
           </li>
         {/each}
