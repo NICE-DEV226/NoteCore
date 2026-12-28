@@ -256,8 +256,8 @@
     display: inline-block;
     min-width: 4.5em;
     margin: 0 0.1em;
-    border-bottom: 2px solid var(--accent-text);
-    background: var(--accent-soft);
+    border-bottom: 2px solid var(--signal-line);
+    background: var(--mark-bg);
     vertical-align: baseline;
   }
   .text :global(mark) {

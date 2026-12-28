@@ -11,6 +11,7 @@
   import type katex from 'katex';
   import { api } from '../../api/client';
   import { nextClozeNumber } from '../../utils/cards';
+  import { duration } from '../../utils/motion';
   import { apply, backspace, deleteForward, enter, format, indent, leaveLastBlock, lineStyle, move, pending, skip } from './commands';
   import { blockAt, blocksField, contentStart, core, foreign, lineSpans, mathOn, region, settled, settleHeld } from './core';
   import { dress } from './dress';
@@ -241,7 +242,26 @@
     return done;
   }
 
-  export const toggle = (type: SpanType): void => void run(format(type));
+  /** Le passage qu'on vient de marquer se surligne de gauche à droite. */
+  function stroke(from: number, to: number): void {
+    if (!view) return;
+    for (const el of view.contentDOM.querySelectorAll('.cm-mark, .cm-cloze')) {
+      const at = view.posAtDOM(el);
+      if (at < from || at > to) continue;
+      el.animate([{ backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%' }], {
+        duration: duration(280),
+        easing: 'cubic-bezier(0.2, 0, 0, 1)'
+      });
+    }
+  }
+
+  export function toggle(type: SpanType): void {
+    const picked = view?.state.selection.main;
+    const before = view?.state.doc.length ?? 0;
+    const done = run(format(type));
+    // Des symboles en plus : on vient de marquer, pas d'effacer.
+    if (done && type === 'mark' && picked && !picked.empty && view!.state.doc.length > before) stroke(picked.from, picked.to + 4);
+  }
   export const setStyle = (style: LineStyle): void => void run(lineStyle(style));
   export const clear = (): void => void run(apply(clearTypes));
   export const focus = (): void => view?.focus();
@@ -264,10 +284,14 @@
   /** Cache les mots choisis dans une carte ; `false` s'il n'y avait rien à cacher. */
   export function hideSelection(): boolean {
     if (!view) return false;
+    const { from } = view.state.selection.main;
     const n = nextClozeNumber(view.state.doc.toString());
     const done = apply((text, blocks, from, to, math) => hide(text, blocks, from, to, n, math))(view);
     // La suite de la phrase s'écrit après la carte, pas dedans.
-    if (done) view.dispatch({ selection: { anchor: skip(view.state, view.state.selection.main.to, true) } });
+    if (done) {
+      view.dispatch({ selection: { anchor: skip(view.state, view.state.selection.main.to, true) } });
+      stroke(from, view.state.selection.main.head);
+    }
     view.focus();
     return done;
   }
@@ -386,7 +410,7 @@
     }
     .cm-selectionBackground,
     .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
-      background: color-mix(in oklab, var(--accent) 24%, transparent);
+      background: var(--selection);
     }
 
     /* Une ligne vide sépare deux paragraphes : elle n'en prend pas la place. */
@@ -502,7 +526,7 @@
     .cm-mark {
       padding: 0.05em 0;
       border-radius: 3px;
-      background: var(--mark-bg);
+      background: linear-gradient(var(--mark-bg), var(--mark-bg)) 0 0 / 100% 100% no-repeat;
     }
     .cm-code {
       padding: 0.08em 0.3em;
@@ -531,9 +555,9 @@
     /* --- cartes de révision --- */
     .cm-cloze {
       padding: 0.05em 0.15em;
-      border-bottom: 2px solid var(--accent);
+      border-bottom: 2px solid var(--signal-line);
       border-radius: 3px 3px 0 0;
-      background: var(--accent-soft);
+      background: linear-gradient(var(--mark-bg), var(--mark-bg)) 0 0 / 100% 100% no-repeat;
     }
     .cm-card {
       margin: 0 0.9rem;

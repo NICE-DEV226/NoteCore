@@ -265,6 +265,7 @@
               <button
                 class="swatch"
                 class:active={$display.accentHue === sw.hue}
+                class:ink={sw.hue === null}
                 style:--h={sw.hue}
                 title={sw.label}
                 aria-label={sw.label}
@@ -283,10 +284,10 @@
               min={LIMITS.accentHue.min}
               max={LIMITS.accentHue.max}
               step={LIMITS.accentHue.step}
-              value={$display.accentHue}
+              value={$display.accentHue ?? 0}
               oninput={(e) => setDisplayPref('accentHue', Number(e.currentTarget.value))}
             />
-            <output>{$display.accentHue}°</output>
+            <output>{$display.accentHue === null ? 'Encre' : `${$display.accentHue}°`}</output>
           </div>
         </section>
 
@@ -664,6 +665,9 @@
     background: oklch(0.51 0.2 var(--h));
     color: white;
     cursor: pointer;
+  }
+  .swatch.ink {
+    background: oklch(0.27 0.03 250);
   }
   .swatch.active {
     border-color: var(--surface);

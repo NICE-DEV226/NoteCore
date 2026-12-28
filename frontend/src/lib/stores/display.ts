@@ -38,8 +38,8 @@ export interface DisplayPrefs {
   /** Taille du titre de la note, en dixièmes de rem. */
   titleSize: number;
   align: AlignChoice;
-  /** Teinte de l'accent (0–360, espace OKLCH). */
-  accentHue: number;
+  /** Teinte de l'accent (0–360, espace OKLCH) ; `null` : l'encre du logo. */
+  accentHue: number | null;
   density: DensityChoice;
   radius: RadiusChoice;
   spellcheck: boolean;
@@ -60,7 +60,7 @@ export const DEFAULTS: DisplayPrefs = {
   width: 46,
   titleSize: 20,
   align: 'left',
-  accentHue: 275,
+  accentHue: null,
   density: 'comfortable',
   radius: 'soft',
   spellcheck: true,
@@ -115,7 +115,8 @@ export const PRESETS: Array<{ id: string; label: string; hint: string; prefs: Pa
 ];
 
 /** Teintes proposées pour l'accent (en plus du curseur libre). */
-export const ACCENT_SWATCHES: Array<{ label: string; hue: number }> = [
+export const ACCENT_SWATCHES: Array<{ label: string; hue: number | null }> = [
+  { label: 'Encre', hue: null },
   { label: 'Indigo', hue: 275 },
   { label: 'Bleu', hue: 245 },
   { label: 'Turquoise', hue: 200 },
@@ -130,7 +131,7 @@ export const ACCENT_SWATCHES: Array<{ label: string; hue: number }> = [
 /** Clé unique de la table `settings` : un objet JSON (≤ 512 octets). */
 export const DISPLAY_SETTING_KEY = 'display.prefs';
 /** Version des réglages d'origine (voir withNewDefaults). */
-const PREFS_VERSION = 2;
+const PREFS_VERSION = 3;
 /** Anciennes clés (v0.1.x), relues une fois pour ne rien perdre. */
 const LEGACY = { font: 'editor.font', size: 'editor.size', width: 'editor.width' };
 
@@ -160,7 +161,7 @@ export function sanitize(raw: unknown, base: DisplayPrefs = DEFAULTS): DisplayPr
     width: num('width'),
     titleSize: num('titleSize'),
     align: o.align === 'justify' || o.align === 'left' ? o.align : base.align,
-    accentHue: num('accentHue'),
+    accentHue: o.accentHue === null ? null : typeof o.accentHue === 'number' ? num('accentHue') : base.accentHue,
     density: o.density === 'compact' || o.density === 'comfortable' ? o.density : base.density,
     radius: o.radius === 'sharp' || o.radius === 'soft' || o.radius === 'round' ? o.radius : base.radius,
     spellcheck: typeof o.spellcheck === 'boolean' ? o.spellcheck : base.spellcheck,
@@ -193,7 +194,8 @@ function apply(p: DisplayPrefs): void {
   set('--editor-align', p.align);
   set('--title-size', `${p.titleSize / 10}rem`);
 
-  set('--accent-hue', String(p.accentHue));
+  root.dataset.accent = p.accentHue === null ? 'ink' : 'hue';
+  if (p.accentHue !== null) set('--accent-hue', String(p.accentHue));
   const [sm, md, lg] = RADII[p.radius];
   set('--radius-sm', sm);
   set('--radius', md);
@@ -251,13 +253,18 @@ function fromLegacy(settings: Record<string, string>): Partial<DisplayPrefs> {
 
 /**
  * Les réglages sont enregistrés en bloc : changer la taille du texte figeait
- * aussi les polices d'origine de l'époque. Un réglage sans version qui les
- * porte encore n'est donc pas un choix, et suit les polices d'origine actuelles.
+ * aussi les réglages d'origine de l'époque. Un réglage plus ancien qui les
+ * porte encore n'est donc pas un choix, et suit les réglages d'origine actuels :
+ * les polices avant la version 2, l'indigo avant la version 3.
  */
 export function withNewDefaults(stored: unknown): unknown {
   const o = stored as Record<string, unknown> | null;
-  if (!o || typeof o !== 'object' || o.v === PREFS_VERSION || o.uiFont !== 'inter' || o.headingFont !== 'ui') return stored;
-  return { ...o, uiFont: DEFAULTS.uiFont, headingFont: DEFAULTS.headingFont };
+  if (!o || typeof o !== 'object') return stored;
+  const v = typeof o.v === 'number' ? o.v : 1;
+  const next = { ...o };
+  if (v < 2 && o.uiFont === 'inter' && o.headingFont === 'ui') Object.assign(next, { uiFont: DEFAULTS.uiFont, headingFont: DEFAULTS.headingFont });
+  if (v < 3 && o.accentHue === 275) next.accentHue = DEFAULTS.accentHue;
+  return next;
 }
 
 /** Applique les valeurs relues de la table `settings` (défauts sinon). */

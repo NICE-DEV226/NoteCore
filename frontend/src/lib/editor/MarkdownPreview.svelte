@@ -260,10 +260,10 @@
   /* Trou de révision : la réponse reste lisible dans la note. */
   .md-preview :global(.md-cloze) {
     padding: 0 0.25em;
-    border-bottom: 2px dotted var(--accent);
+    border-bottom: 2px solid var(--signal-line);
     border-radius: 3px 3px 0 0;
-    background: var(--accent-soft);
-    color: var(--accent-text);
+    background: var(--mark-bg);
+    color: inherit;
   }
 
   .md-preview :global(a) {

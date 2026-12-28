@@ -285,8 +285,8 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
   }
   .hidden-word {
     padding: 0.05em 0.2em;
-    border-bottom: 2px solid var(--accent);
-    background: var(--accent-soft);
+    border-bottom: 2px solid var(--signal-line);
+    background: var(--mark-bg);
     color: inherit;
   }
   .blank {
@@ -294,8 +294,8 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
     min-width: 3.5em;
     height: 1em;
     vertical-align: -0.15em;
-    border-bottom: 2px solid var(--accent-text);
-    background: var(--accent-soft);
+    border-bottom: 2px solid var(--signal-line);
+    background: var(--mark-bg);
   }
 
   .path {

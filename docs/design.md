@@ -8,9 +8,9 @@ NoteCore est un outil de travail sur la connaissance. Il doit convenir à un ét
 
 Quatre règles en découlent.
 
-1. **L'encre du logo habille la barre latérale ; le reste est du papier.**
-2. **La couleur est un repère, jamais un décor.** Un petit carré désigne un dossier ; aucune surface n'est colorée.
-3. **L'accent marque l'action principale, la sélection et le focus.** Une seule action pleine par zone.
+1. **L'encre agit.** Elle habille la barre latérale, l'action principale, la sélection et le focus. Une seule action pleine par zone. Le reste est du papier.
+2. **Le surligneur marque ce qu'on veut retenir** : un passage surligné, un mot caché, un terme trouvé, le nombre de cartes à revoir. Rien d'autre n'est jaune.
+3. **Les autres couleurs sont des repères.** Un petit carré désigne un dossier ; aucune surface n'est colorée.
 4. **Un module ne se montre que s'il sert.** Sans carte de révision, rien ne parle de mémoire.
 
 Un premier essai représentait les dossiers par des couvertures de cahier. Il a été écarté : trop scolaire pour les domaines visés, et il mettait la révision au centre d'une application qui n'est pas faite que pour cela.
@@ -18,6 +18,22 @@ Un premier essai représentait les dossiers par des couvertures de cahier. Il a 
 ## L'accueil
 
 Dans l'ordre : reprendre une note, traiter ce qui attend, ouvrir un dossier. La mémoire vient en dernier. Un futur module ajoute une ligne à « À traiter » ou un bloc en bas de page ; il ne réorganise pas l'accueil.
+
+## L'encre et le surligneur
+
+Jusqu'à la 0.7.2, l'accent était un indigo, à la teinte 275. Ce n'était pas une marque : c'était celle de tout le monde.
+
+Sur les logos de 40 applications de notes, d'étude et de recherche qui ont une vraie couleur, 18 se tiennent entre le bleu et le violet. Linear est exactement à la teinte 275, Obsidian à 293. Le jaune de surligneur, vers 100, tombe dans l'un des deux intervalles les plus larges où personne n'est installé, entre Google Keep (82) et ORCID (124). Relevé fait en décembre 2026 sur les couleurs publiées par [Simple Icons](https://simpleicons.org) ; la liste des applications est un choix, pas un échantillon tiré au sort.
+
+La couleur seule ne suffit pas à se faire reconnaître. Sur 1 162 signes de marque, les formes sont attribuées à la bonne marque bien plus souvent que les couleurs : 40 % de notoriété contre 12 %, 71 % d'unicité contre 39 % ([Phua et coll., 2026](https://doi.org/10.1080/02650487.2026.2637295), chiffres lus dans [ce compte rendu](https://bemacci.com/news/logonuzu-kaldirsak-markanizi-tanirlar-mi/)). NoteCore a donc une forme, **le carré**, et une couleur qui a un sens.
+
+- **Le carré** est le noyau du logo, le repère d'un dossier et l'unité de mémoire. C'est la même forme partout.
+- **Le jaune est celui d'un geste** que tout le monde connaît. iA Writer a fait pareil avec son curseur : un détail utile, rendu visible, [est devenu la marque](https://ia.net/topics/making-icons-fresh).
+- **L'action principale est à l'encre**, blanche dans la barre latérale et dans le thème sombre. Plus aucun bouton n'est en couleur : la couleur redevient lisible.
+
+On peut remplacer l'encre par une teinte dans les paramètres. Le surligneur, lui, ne change pas. Qui avait choisi une couleur la garde ; l'indigo d'origine, jamais choisi, laisse la place à l'encre.
+
+`frontend/scripts/test-theme.ts` vérifie les contrastes dans les deux thèmes et la barre latérale : 4,5:1 au moins pour tout texte, 7:1 pour les actions, 3:1 pour le trait sous un mot caché, qui se voit donc sans distinguer le jaune.
 
 ## La liste de notes
 
@@ -91,6 +107,7 @@ On anime pour expliquer d'où vient ce qui apparaît, et d'autant moins que le g
 | Cent fois par jour, ou au clavier | Palette, réponse à une carte, frappe | Aucune |
 | Quelques fois par jour | Survol, boîte de dialogue, curseur du temps | `--quick` (120 ms) ou `--move` (220 ms) |
 | Rare | Bilan de séance | 700 ms, une seule fois |
+| Le geste de la marque | Surligner un passage, cacher un mot : le trait passe de gauche à droite | 280 ms |
 
 - Une seule courbe, `--ease`.
 - On anime `transform` et `opacity`, pas la mise en page.
@@ -102,7 +119,7 @@ Objets imités (cahiers, étagères), grandes surfaces colorées, dégradés, fl
 
 ## Ce qui a nourri ces choix
 
-- [Linear, refonte de l'interface](https://linear.app/now/how-we-redesigned-the-linear-ui) : couleurs perceptuelles, moins de couleur dans le cadre, peu de variables.
+- [Linear, refonte de l'interface](https://linear.app/now/how-we-redesigned-the-linear-ui) : couleurs perceptuelles, moins de couleur dans le cadre, peu de variables. [Celle de 2026](https://linear.app/now/behind-the-latest-design-refresh) ajoute : « Don't compete for attention you haven't earned ».
 - [Emil Kowalski, Great animations](https://emilkowal.ski/ui/great-animations) : durées courtes, rien sur les gestes au clavier.
 - [Family Values, Benji Taylor](https://benji.org/family-values) : un élément se déplace au lieu de disparaître ; le plaisir se réserve aux moments rares.
 - [Things 3, analyse de MacStories](https://www.macstories.net/reviews/things-3-beauty-and-delight-in-a-task-manager/) : la position porte le sens.
