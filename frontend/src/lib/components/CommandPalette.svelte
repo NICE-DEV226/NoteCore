@@ -246,6 +246,11 @@
 </div>
 
 <style>
+  /* Ouverte au clavier, des dizaines de fois par jour : aucune animation. */
+  .overlay.top,
+  .dialog {
+    animation: none;
+  }
   .overlay.top {
     align-items: start;
     padding-top: 12vh;
