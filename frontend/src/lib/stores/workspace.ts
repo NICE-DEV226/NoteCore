@@ -242,7 +242,10 @@ const saveQueue = new SaveQueue<NotePatch, Note>({
         // Une saisie plus récente est en attente : ne pas écraser
         // les champs modifiés localement depuis cette écriture.
         if (superseded) return { ...n, updatedAt: updated.updatedAt };
-        return { ...updated, tags: [...(updated.tags ?? [])] };
+        // Le backend retire les espaces au bord du titre. Le champ les garde :
+        // sinon « Réunion » + pause + « budget » donne « Réunionbudget ».
+        const title = n.title.trim() === updated.title ? n.title : updated.title;
+        return { ...updated, title, tags: [...(updated.tags ?? [])] };
       })
     );
     // Le contenu vient de changer : l'index de recherche backend est
