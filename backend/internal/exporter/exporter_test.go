@@ -302,3 +302,17 @@ func TestSyncEchecPartielSansDoublon(t *testing.T) {
 		t.Fatalf("Alpha.md seul et à jour attendu : %v", files)
 	}
 }
+
+// 80 caractères peuvent dépasser les 255 octets permis pour un nom de fichier.
+func TestSyncTitreTropLongEnOctets(t *testing.T) {
+	svc := newSvc(t)
+	mustNote(t, svc, strings.Repeat("漢", 90), "chinois")
+	mustNote(t, svc, strings.Repeat("🎓", 90), "emoji")
+	dir := t.TempDir()
+	if _, err := New(svc).Sync(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if files := exportedBodies(t, dir); len(files) != 2 {
+		t.Fatalf("2 fichiers attendus : %d", len(files))
+	}
+}

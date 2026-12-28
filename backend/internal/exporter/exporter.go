@@ -30,8 +30,10 @@ import (
 const ManifestName = ".notecore-export.json"
 
 const (
-	maxNameLen  = 80 // runes, marge sous les limites des systèmes de fichiers
-	manifestVer = 1
+	maxNameLen = 80 // runes, pour rester lisible
+	// Un nom de fichier est limité à 255 octets ; marge pour « -2.md ».
+	maxNameBytes = 239
+	manifestVer  = 1
 )
 
 // Result résume une synchronisation pour l'interface.
@@ -309,8 +311,12 @@ func sanitize(name string) string {
 		return "sans-titre"
 	}
 	r := []rune(s)
-	if len(r) > maxNameLen {
-		s = strings.TrimRight(string(r[:maxNameLen]), " .-")
+	cut := min(len(r), maxNameLen)
+	for len(string(r[:cut])) > maxNameBytes {
+		cut--
+	}
+	if cut < len(r) {
+		s = strings.TrimRight(string(r[:cut]), " .-")
 		if s == "" {
 			s = "sans-titre"
 		}
@@ -338,7 +344,8 @@ func sameFile(path string, body string) bool {
 // writeAtomic écrit via un temporaire dans le même dossier puis renomme :
 // un lecteur ne voit jamais un fichier à moitié écrit.
 func writeAtomic(path string, body string) error {
-	tmp := path + ".tmp-notecore"
+	// Nom fixe : ajouté au nom final, un suffixe dépasserait la limite.
+	tmp := filepath.Join(filepath.Dir(path), ".notecore-export.tmp")
 	if err := os.WriteFile(tmp, []byte(body), 0o644); err != nil {
 		return err
 	}
