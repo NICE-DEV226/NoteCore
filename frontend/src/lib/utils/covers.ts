@@ -4,9 +4,16 @@
  * `notes.FolderColors` (Go) ; les teintes sont dans app.css (`[data-cover]`).
  */
 import type { Folder } from '../api/types';
+import { tr } from '../i18n.ts';
 
 export const COVERS = ['bleu', 'rouge', 'vert', 'jaune', 'violet', 'turquoise', 'orange', 'rose'] as const;
 export type Cover = (typeof COVERS)[number];
+
+/** Folder colors are stored under their French name; this is what people read. */
+export const COVER_NAMES: Record<Cover, string> = {
+  bleu: tr('Blue'), rouge: tr('Red'), vert: tr('Green'), jaune: tr('Yellow'),
+  violet: tr('Purple'), turquoise: tr('Turquoise'), orange: tr('Orange'), rose: tr('Pink')
+};
 
 const isCover = (c: unknown): c is Cover => (COVERS as readonly unknown[]).includes(c);
 

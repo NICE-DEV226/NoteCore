@@ -10,7 +10,7 @@
   import NoteTemplates from './NoteTemplates.svelte';
   import Brand from './Brand.svelte';
   import Menu from './Menu.svelte';
-  import { COVERS } from '../utils/covers';
+  import { COVERS, COVER_NAMES } from '../utils/covers';
   import {
     allTags,
     covers,
@@ -43,6 +43,7 @@
   import { theme, setThemePref } from '../stores/appTheme';
   import { formatFullDate } from '../utils/format';
   import type { RestorePreview, View } from '../api/types';
+  import { tr, trn } from '../i18n.ts';
 
   let creatingFolder = $state(false);
   /** Dossier dans lequel on crée (null = racine). */
@@ -61,8 +62,8 @@
   /** Identité de la sauvegarde, présentée avant l'écrasement des données. */
   function describeBackup(preview: RestorePreview): string {
     const parts: string[] = [];
-    if (preview.createdAt) parts.push(`créée le ${formatFullDate(preview.createdAt)}`);
-    if (preview.notes > 0) parts.push(`${preview.notes} note${preview.notes > 1 ? 's' : ''}`);
+    if (preview.createdAt) parts.push(tr('created on {date}', { date: formatFullDate(preview.createdAt) }));
+    if (preview.notes > 0) parts.push(trn(preview.notes, '{n} note', '{n} notes'));
     return parts.length > 0 ? ` (${parts.join(', ')})` : '';
   }
 
@@ -199,10 +200,10 @@
     const blocked = [...subtreeIds($folders, id)];
     const current = $folders.find((f) => f.id === id)?.parentId ?? null;
     folderPicker.set({
-      title: `Déplacer « ${name} » dans…`,
+      title: tr('Move “{name}” to…', { name }),
       exclude: blocked,
       current,
-      rootLabel: 'Racine (aucun dossier parent)',
+      rootLabel: tr('Top level (no parent folder)'),
       onpick: (target) => void moveFolder(id, target)
     });
   }
@@ -214,27 +215,27 @@
 
 <aside class="sidebar ink" class:rail={$sidebarRail}>
   {#if $sidebarRail}
-    <button class="rail-btn brand-btn" title="Déplier la barre latérale (Ctrl+B)" aria-label="Déplier la barre latérale" onclick={() => setSidebarRail(false)}>
+    <button class="rail-btn brand-btn" title={tr('Expand the sidebar (Ctrl+B)')} aria-label={tr('Expand the sidebar')} onclick={() => setSidebarRail(false)}>
       <Brand size={30} markOnly />
     </button>
-    <button class="rail-btn create" title="Nouvelle note (Ctrl+N)" aria-label="Nouvelle note" onclick={newNote}>
+    <button class="rail-btn create" title={tr('New note (Ctrl+N)')} aria-label={tr('New note')} onclick={newNote}>
       <Icon name="plus" size={17} stroke={2.2} />
     </button>
-    <button class="rail-btn" title="Rechercher (Ctrl+K)" aria-label="Rechercher" onclick={() => paletteOpen.set(true)}>
+    <button class="rail-btn" title={tr('Search (Ctrl+K)')} aria-label={tr('Search')} onclick={() => paletteOpen.set(true)}>
       <Icon name="search" size={17} />
     </button>
-    <button class="rail-btn" class:active={$page === 'home'} title="Accueil" aria-label="Accueil" onclick={() => void goTo('home')}>
+    <button class="rail-btn" class:active={$page === 'home'} title={tr('Home')} aria-label={tr('Home')} onclick={() => void goTo('home')}>
       <Icon name="home" size={17} />
     </button>
-    <button class="rail-btn" class:active={notesActive} title="Notes" aria-label="Notes" onclick={() => openView({ kind: 'all' })}>
+    <button class="rail-btn" class:active={notesActive} title={tr('Notes')} aria-label={tr('Notes')} onclick={() => openView({ kind: 'all' })}>
       <Icon name="notes" size={17} />
     </button>
     {#if hasTasks}
-      <button class="rail-btn" class:active={$page === 'tasks'} title={`Tâches — ${$openTasks.tasks} à faire`} aria-label={`Tâches, ${$openTasks.tasks} à faire`} onclick={() => void goTo('tasks')}>
+      <button class="rail-btn" class:active={$page === 'tasks'} title={tr('Tasks — {n} open', { n: $openTasks.tasks })} aria-label={tr('Tasks, {n} open', { n: $openTasks.tasks })} onclick={() => void goTo('tasks')}>
         <Icon name="check-square" size={17} />
       </button>
     {/if}
-    <button class="rail-btn" title={`Réviser — ${toReview} à voir`} aria-label={`Réviser, ${toReview} à voir`} onclick={() => void startReview()}>
+    <button class="rail-btn" title={tr('Review — {n} to go', { n: toReview })} aria-label={tr('Review, {n} to go', { n: toReview })} onclick={() => void startReview()}>
       <Icon name="layers" size={17} />
       {#if toReview > 0}<span class="pip"></span>{/if}
     </button>
@@ -254,70 +255,70 @@
         >
       {/each}
     </div>
-    <button class="rail-btn" class:active={$page === 'files'} title="Fichiers joints" aria-label="Fichiers joints" onclick={() => void goTo('files')}>
+    <button class="rail-btn" class:active={$page === 'files'} title={tr('Attachments')} aria-label={tr('Attachments')} onclick={() => void goTo('files')}>
       <Icon name="paperclip" size={17} />
     </button>
-    <button class="rail-btn" class:active={$page === 'trash'} title="Corbeille" aria-label="Corbeille" onclick={() => void goTo('trash')}>
+    <button class="rail-btn" class:active={$page === 'trash'} title={tr('Trash')} aria-label={tr('Trash')} onclick={() => void goTo('trash')}>
       <Icon name="trash" size={17} />
     </button>
-    <button class="rail-btn" title="Paramètres (Ctrl+,)" aria-label="Paramètres" onclick={() => settingsOpen.set(true)}>
+    <button class="rail-btn" title={tr('Settings (Ctrl+,)')} aria-label={tr('Settings')} onclick={() => settingsOpen.set(true)}>
       <Icon name="settings" size={17} />
     </button>
   {:else if !$loaded}
-    <p class="loading">Chargement…</p>
+    <p class="loading">{tr('Loading…')}</p>
   {:else}
     <div class="brand">
       <Brand size={28} />
-      <button class="icon-btn sm" title="Replier la barre latérale (Ctrl+B)" aria-label="Replier la barre latérale" onclick={() => setSidebarRail(true)}>
+      <button class="icon-btn sm" title={tr('Collapse the sidebar (Ctrl+B)')} aria-label={tr('Collapse the sidebar')} onclick={() => setSidebarRail(true)}>
         <Icon name="panel-left" size={16} />
       </button>
     </div>
 
     <div class="top">
       <div class="create">
-        <button class="btn primary new-note" title="Nouvelle note (Ctrl+N)" aria-keyshortcuts="Control+N Meta+N" onclick={newNote}>
+        <button class="btn primary new-note" title={tr('New note (Ctrl+N)')} aria-keyshortcuts="Control+N Meta+N" onclick={newNote}>
           <Icon name="plus" size={16} stroke={2.2} />
-          Nouvelle note
+          {tr('New note')}
         </button>
-        <Menu label="Autres façons de créer une note" class="btn primary more" align="end">
+        <Menu label={tr('Other ways to create a note')} class="btn primary more" align="end">
           {#snippet trigger()}<Icon name="chevron-down" size={15} />{/snippet}
-          <button role="menuitem" onclick={() => void createDailyNote()}><Icon name="clock" /> Note du jour</button>
-          <button role="menuitem" onclick={() => (noteTemplatesOpen = true)}><Icon name="layout" /> À partir d'un modèle</button>
+          <button role="menuitem" onclick={() => void createDailyNote()}><Icon name="clock" /> {tr('Today’s note')}</button>
+          <button role="menuitem" onclick={() => (noteTemplatesOpen = true)}><Icon name="layout" /> {tr('From a template')}</button>
         </Menu>
       </div>
-      <button class="finder" title="Rechercher et exécuter des commandes" aria-keyshortcuts="Control+K Meta+K" onclick={() => paletteOpen.set(true)}>
+      <button class="finder" title={tr('Search and run commands')} aria-keyshortcuts="Control+K Meta+K" onclick={() => paletteOpen.set(true)}>
         <Icon name="search" size={15} />
-        <span>Rechercher</span>
+        <span>{tr('Search')}</span>
         <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
     </div>
 
     <div class="scroll">
-      <nav aria-label="Navigation">
+      <nav aria-label={tr('Navigation')}>
         <button class="nav-item" class:active={$page === 'home'} aria-current={$page === 'home' ? 'page' : undefined} onclick={() => void goTo('home')}>
           <Icon name="home" />
-          <span class="nav-label">Accueil</span>
+          <span class="nav-label">{tr('Home')}</span>
         </button>
         <button class="nav-item" class:active={notesActive} aria-current={notesActive ? 'page' : undefined} onclick={() => openView({ kind: 'all' })}>
           <Icon name="notes" />
-          <span class="nav-label">Notes</span>
+          <span class="nav-label">{tr('Notes')}</span>
           <span class="count">{$notes.length}</span>
         </button>
         {#if hasTasks}
           <button class="nav-item" class:active={$page === 'tasks'} aria-current={$page === 'tasks' ? 'page' : undefined} onclick={() => void goTo('tasks')}>
             <Icon name="check-square" />
-            <span class="nav-label">Tâches</span>
+            <span class="nav-label">{tr('Tasks')}</span>
             {#if $openTasks.tasks > 0}<span class="count">{$openTasks.tasks}</span>{/if}
           </button>
         {/if}
-        <button class="nav-item" title="Lancer une révision" onclick={() => void startReview()}>
+        <button class="nav-item" title={tr('Start a review')} onclick={() => void startReview()}>
           <Icon name="layers" />
-          <span class="nav-label">Réviser</span>
-          {#if toReview > 0}<span class="due" aria-label="cartes à voir">{toReview}</span>{/if}
+          <span class="nav-label">{tr('Review')}</span>
+          {#if toReview > 0}<span class="due" aria-label={tr('cards to review')}>{toReview}</span>{/if}
         </button>
       </nav>
 
-      <section aria-label="Dossiers">
+      <section aria-label={tr('Folders')}>
         <div
           class="section-head"
           class:drop={dropTarget === 'root'}
@@ -326,19 +327,19 @@
           ondragleave={() => (dropTarget = dropTarget === 'root' ? null : dropTarget)}
           ondrop={(e) => void onDrop(e, null)}
         >
-          <h2>{$dragging ? 'Déposer ici : sans dossier' : 'Dossiers'}</h2>
-          <Menu label="Ajouter un dossier" class="icon-btn sm" align="end">
+          <h2>{$dragging ? tr('Drop here: no folder') : tr('Folders')}</h2>
+          <Menu label={tr('Add a folder')} class="icon-btn sm" align="end">
             {#snippet trigger()}<Icon name="plus" size={15} stroke={2} />{/snippet}
-            <button role="menuitem" onclick={() => startCreateFolder(null)}><Icon name="folder" /> Nouveau dossier</button>
-            <button role="menuitem" onclick={() => templateDialog.set({ parentId: null })}><Icon name="layout" /> À partir d'un modèle…</button>
+            <button role="menuitem" onclick={() => startCreateFolder(null)}><Icon name="folder" /> {tr('New folder')}</button>
+            <button role="menuitem" onclick={() => templateDialog.set({ parentId: null })}><Icon name="layout" /> {tr('From a template…')}</button>
           </Menu>
         </div>
 
         {#if creatingFolder && creatingParent === null}
-          {@render folderField('Nom du dossier', 'Nom du nouveau dossier', 0)}
+          {@render folderField(tr('Folder name'), tr('Name of the new folder'), 0)}
         {/if}
 
-        <ul role="tree" aria-label="Arborescence des dossiers">
+        <ul role="tree" aria-label={tr('Folder tree')}>
           {#each visible as node (node.folder.id)}
             {@const folder = node.folder}
             {@const open = $expandedFolders.has(folder.id)}
@@ -354,7 +355,7 @@
                   style:margin-left="{node.depth}rem"
                   bind:this={folderRenameInput}
                   bind:value={folderEditName}
-                  aria-label={`Renommer le dossier ${folder.name}`}
+                  aria-label={tr('Rename the folder {name}', { name: folder.name })}
                   onkeydown={(e) => {
                     if (e.key === 'Enter') void submitRenameFolder();
                     if (e.key === 'Escape') {
@@ -383,7 +384,7 @@
                     class="twisty"
                     class:hidden={node.children.length === 0}
                     tabindex="-1"
-                    aria-label={open ? 'Replier' : 'Déplier'}
+                    aria-label={open ? tr('Collapse') : tr('Expand')}
                     onclick={() => toggleFolder(folder.id)}
                   >
                     <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} stroke={2.2} />
@@ -393,54 +394,54 @@
                     aria-current={folderActive(folder.id) ? 'page' : undefined}
                     onclick={() => openView({ kind: 'folder', folderId: folder.id })}
                     ondblclick={() => startRenameFolder(folder.id, folder.name)}
-                    title={`${folder.name} — glissez des notes ici pour les ranger`}
+                    title={tr('{name} — drop notes here to move them', { name: folder.name })}
                   >
                     {#if node.depth === 0 || folder.color}<span class="square" data-cover={$covers.get(folder.id)}></span>{/if}
                     <span class="nav-label">{folder.name}</span>
                     <span class="count">{node.total}</span>
                   </button>
                   <span class="row-menu">
-                    <Menu label={`Actions sur ${folder.name}`} class="icon-btn sm" align="end">
+                    <Menu label={tr('Actions on {name}', { name: folder.name })} class="icon-btn sm" align="end">
                       {#snippet trigger()}<Icon name="more" size={16} />{/snippet}
-                      <div class="colors" role="group" aria-label="Couleur du dossier">
+                      <div class="colors" role="group" aria-label={tr('Folder color')}>
                         {#each COVERS as c (c)}
                           <button
                             role="menuitemradio"
                             class="color"
                             data-cover={c}
                             aria-checked={$covers.get(folder.id) === c}
-                            aria-label={c}
-                            title={c[0].toUpperCase() + c.slice(1)}
+                            aria-label={COVER_NAMES[c]}
+                            title={COVER_NAMES[c]}
                             onclick={() => void setFolderColor(folder.id, c)}
                           ></button>
                         {/each}
                       </div>
                       <hr />
-                      <button role="menuitem" onclick={() => startCreateFolder(folder.id)}><Icon name="folder-plus" /> Nouveau sous-dossier</button>
-                      <button role="menuitem" onclick={() => templateDialog.set({ parentId: folder.id })}><Icon name="layout" /> Ajouter une structure…</button>
-                      <button role="menuitem" onclick={() => startRenameFolder(folder.id, folder.name)}><Icon name="edit" /> Renommer</button>
-                      <button role="menuitem" onclick={() => pickDestination(folder.id, folder.name)}><Icon name="move" /> Déplacer dans…</button>
+                      <button role="menuitem" onclick={() => startCreateFolder(folder.id)}><Icon name="folder-plus" /> {tr('New subfolder')}</button>
+                      <button role="menuitem" onclick={() => templateDialog.set({ parentId: folder.id })}><Icon name="layout" /> {tr('Add a structure…')}</button>
+                      <button role="menuitem" onclick={() => startRenameFolder(folder.id, folder.name)}><Icon name="edit" /> {tr('Rename')}</button>
+                      <button role="menuitem" onclick={() => pickDestination(folder.id, folder.name)}><Icon name="move" /> {tr('Move into…')}</button>
                       <hr />
-                      <button role="menuitem" class="danger" onclick={() => (folderPendingDelete = folder.id)}><Icon name="trash" /> Supprimer le dossier</button>
+                      <button role="menuitem" class="danger" onclick={() => (folderPendingDelete = folder.id)}><Icon name="trash" /> {tr('Delete the folder')}</button>
                     </Menu>
                   </span>
                 </div>
               {/if}
 
               {#if creatingFolder && creatingParent === folder.id}
-                {@render folderField(`Sous-dossier de ${folder.name}`, `Nom du nouveau sous-dossier de ${folder.name}`, node.depth + 1)}
+                {@render folderField(tr('Subfolder of {name}', { name: folder.name }), tr('Name of the new subfolder of {name}', { name: folder.name }), node.depth + 1)}
               {/if}
             </li>
           {/each}
           {#if $folders.length === 0 && !creatingFolder}
-            <li class="list-empty">Aucun dossier. Ajoutez-en un avec +.</li>
+            <li class="list-empty">{tr('No folders. Add one with +.')}</li>
           {/if}
         </ul>
 
         {#if $folderError}
           <p class="folder-error" role="alert">
             <span>{$folderError}</span>
-            <button class="icon-btn sm" title="Masquer le message" aria-label="Masquer le message" onclick={() => folderError.set(null)}>
+            <button class="icon-btn sm" title={tr('Hide the message')} aria-label={tr('Hide the message')} onclick={() => folderError.set(null)}>
               <Icon name="x" size={12} />
             </button>
           </p>
@@ -448,8 +449,8 @@
       </section>
 
       {#if $allTags.length > 0}
-        <section aria-label="Étiquettes">
-          <div class="section-head"><h2>Étiquettes</h2></div>
+        <section aria-label={tr('Tags')}>
+          <div class="section-head"><h2>{tr('Tags')}</h2></div>
           <ul>
             {#each shownTags as { tag, count } (tag)}
               <li>
@@ -463,7 +464,7 @@
           </ul>
           {#if $allTags.length > FEW_TAGS}
             <button class="nav-item tag more-tags" aria-expanded={everyTag} onclick={() => (everyTag = !everyTag)}>
-              {everyTag ? 'Seulement les plus utilisées' : `Voir les ${$allTags.length} étiquettes`}
+              {everyTag ? tr('Only the most used') : tr('See all {n} tags', { n: $allTags.length })}
             </button>
           {/if}
         </section>
@@ -473,23 +474,23 @@
     <div class="footer">
       <button class="nav-item" class:active={$page === 'files'} aria-current={$page === 'files' ? 'page' : undefined} onclick={() => void goTo('files')}>
         <Icon name="paperclip" />
-        <span class="nav-label">Fichiers joints</span>
+        <span class="nav-label">{tr('Attachments')}</span>
       </button>
       <button class="nav-item" class:active={$page === 'trash'} aria-current={$page === 'trash' ? 'page' : undefined} onclick={() => void goTo('trash')}>
         <Icon name="trash" />
-        <span class="nav-label">Corbeille</span>
+        <span class="nav-label">{tr('Trash')}</span>
         {#if $trashedNotes.length > 0}<span class="count">{$trashedNotes.length}</span>{/if}
       </button>
       <div class="last">
-        <button class="nav-item" title="Paramètres (Ctrl+,)" onclick={() => settingsOpen.set(true)}>
+        <button class="nav-item" title={tr('Settings (Ctrl+,)')} onclick={() => settingsOpen.set(true)}>
           <Icon name="settings" />
-          <span class="nav-label">Paramètres</span>
+          <span class="nav-label">{tr('Settings')}</span>
         </button>
         <button
           class="icon-btn"
           onclick={toggleTheme}
-          title={$theme.theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'}
-          aria-label="Basculer le thème"
+          title={$theme.theme === 'dark' ? tr('Switch to the light theme') : tr('Switch to the dark theme')}
+          aria-label={tr('Toggle the theme')}
         >
           <Icon name={$theme.theme === 'dark' ? 'sun' : 'moon'} />
         </button>
@@ -523,9 +524,9 @@
 
 {#if folderPendingDelete}
   <ConfirmDialog
-    title="Supprimer ce dossier ?"
-    message="Rien n'est supprimé : les notes et les sous-dossiers de ce dossier remontent d'un niveau, dans le dossier qui le contient (ou à la racine)."
-    confirmLabel="Supprimer le dossier"
+    title={tr('Delete this folder?')}
+    message={tr('Nothing is deleted: the notes and subfolders inside move up one level, into the folder that contains it (or to the top level).')}
+    confirmLabel={tr('Delete the folder')}
     onconfirm={confirmDeleteFolder}
     oncancel={() => (folderPendingDelete = null)}
   />
@@ -533,9 +534,9 @@
 
 {#if $restorePreview}
   <ConfirmDialog
-    title="Restaurer cette sauvegarde ?"
-    message={`La sauvegarde « ${$restorePreview.name} »${describeBackup($restorePreview)} remplacera toutes vos données actuelles. Une copie de sécurité de vos données actuelles est conservée automatiquement. Cette action ne peut pas être annulée.`}
-    confirmLabel="Restaurer"
+    title={tr('Restore this backup?')}
+    message={tr('The backup “{name}”{details} will replace all your current data. A safety copy of your current data is kept automatically. This cannot be undone.', { name: $restorePreview.name, details: describeBackup($restorePreview) })}
+    confirmLabel={tr('Restore')}
     onconfirm={() => void restoreBackup()}
     oncancel={() => restorePreview.set(null)}
   />
