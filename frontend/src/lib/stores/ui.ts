@@ -31,6 +31,13 @@ editorMode.subscribe((mode) => {
   }
 });
 
+/**
+ * Ce que montre la zone principale quand aucune note n'est ouverte. Une seule
+ * valeur, donc une seule destination à la fois ; seule « notes » a la liste à côté.
+ */
+export type Page = 'home' | 'notes' | 'files' | 'trash';
+export const page = writable<Page>('home');
+
 /** Palette de commandes (Ctrl/Cmd+K). */
 export const paletteOpen = writable(false);
 

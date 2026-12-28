@@ -14,8 +14,7 @@
   import Home from './Home.svelte';
   import Files from './Files.svelte';
   import Trash from './Trash.svelte';
-  import { filesOpen, openAttachmentViewer } from '../stores/files';
-  import { trashOpen } from '../stores/workspace';
+  import { openAttachmentViewer } from '../stores/files';
   import EmptyState from './EmptyState.svelte';
   import MemorySquares from './MemorySquares.svelte';
   import Menu from './Menu.svelte';
@@ -36,9 +35,9 @@
     stripAttachmentRefs,
     toggleNthTask
   } from '../utils/editorText';
-  import { editorMode, focusMode, folderPicker, listCollapsed, shareDialog, type EditorMode } from '../stores/ui';
+  import { editorMode, focusMode, folderPicker, listCollapsed, page, shareDialog, type EditorMode } from '../stores/ui';
   import { display } from '../stores/display';
-  import { acceptSuggestion, covers, createNote, currentView, homeOpen, inboxSuggestions, notes, splitNoteId, splitOpen } from '../stores/workspace';
+  import { acceptSuggestion, covers, createNote, currentView, inboxSuggestions, notes, splitNoteId, splitOpen } from '../stores/workspace';
   import { folderPath, pathLabel } from '../utils/folders';
   import { memory, startReview } from '../stores/review';
   import { recall } from '../utils/memory';
@@ -432,11 +431,11 @@
 
 <section class="editor">
   {#if !note}
-    {#if $trashOpen}
+    {#if $page === 'trash'}
       <Trash />
-    {:else if $filesOpen}
+    {:else if $page === 'files'}
       <Files />
-    {:else if $homeOpen}
+    {:else if $page === 'home'}
       <Home />
     {:else}
       <div class="nothing">

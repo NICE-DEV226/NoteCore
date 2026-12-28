@@ -26,24 +26,19 @@
     deleteFolder,
     folderError,
     folders,
-    goFiles,
-    goHome,
-    homeOpen,
     openView,
     setFolderColor,
-    goTrash,
+    goTo,
     loaded,
     notes,
     renameFolder,
     restoreBackup,
     restorePreview,
-    trashOpen,
     trashedNotes
   } from '../stores/workspace';
-  import { dragging, folderPicker, paletteOpen, setSidebarRail, settingsOpen, sidebarRail, templateDialog } from '../stores/ui';
+  import { dragging, folderPicker, page, paletteOpen, setSidebarRail, settingsOpen, sidebarRail, templateDialog } from '../stores/ui';
   import { canDropFolder, subtreeIds, visibleNodes } from '../utils/folders';
   import { reviewStats, startReview } from '../stores/review';
-  import { filesOpen } from '../stores/files';
   import { theme, setThemePref } from '../stores/appTheme';
   import { formatFullDate } from '../utils/format';
   import type { RestorePreview, View } from '../api/types';
@@ -70,8 +65,7 @@
     return parts.length > 0 ? ` (${parts.join(', ')})` : '';
   }
 
-  /** Ce que montre la fenêtre : une seule destination est marquée à la fois. */
-  const inList = $derived(!$homeOpen && !$filesOpen && !$trashOpen);
+  const inList = $derived($page === 'notes');
   const folderActive = (id: string): boolean => inList && $currentView.kind === 'folder' && $currentView.folderId === id;
   const tagActive = (tag: string): boolean => inList && $currentView.kind === 'tag' && $currentView.tag === tag;
   const notesActive = $derived(inList && $currentView.kind !== 'folder' && $currentView.kind !== 'tag');
@@ -218,7 +212,7 @@
     <button class="rail-btn" title="Rechercher (Ctrl+K)" aria-label="Rechercher" onclick={() => paletteOpen.set(true)}>
       <Icon name="search" size={17} />
     </button>
-    <button class="rail-btn" class:active={$homeOpen} title="Accueil" aria-label="Accueil" onclick={() => void goHome()}>
+    <button class="rail-btn" class:active={$page === 'home'} title="Accueil" aria-label="Accueil" onclick={() => void goTo('home')}>
       <Icon name="home" size={17} />
     </button>
     <button class="rail-btn" class:active={notesActive} title="Notes" aria-label="Notes" onclick={() => openView({ kind: 'all' })}>
@@ -244,10 +238,10 @@
         >
       {/each}
     </div>
-    <button class="rail-btn" class:active={$filesOpen} title="Fichiers joints" aria-label="Fichiers joints" onclick={() => void goFiles()}>
+    <button class="rail-btn" class:active={$page === 'files'} title="Fichiers joints" aria-label="Fichiers joints" onclick={() => void goTo('files')}>
       <Icon name="paperclip" size={17} />
     </button>
-    <button class="rail-btn" class:active={$trashOpen} title="Corbeille" aria-label="Corbeille" onclick={() => void goTrash()}>
+    <button class="rail-btn" class:active={$page === 'trash'} title="Corbeille" aria-label="Corbeille" onclick={() => void goTo('trash')}>
       <Icon name="trash" size={17} />
     </button>
     <button class="rail-btn" title="Paramètres (Ctrl+,)" aria-label="Paramètres" onclick={() => settingsOpen.set(true)}>
@@ -284,7 +278,7 @@
 
     <div class="scroll">
       <nav aria-label="Navigation">
-        <button class="nav-item" class:active={$homeOpen} aria-current={$homeOpen ? 'page' : undefined} onclick={() => void goHome()}>
+        <button class="nav-item" class:active={$page === 'home'} aria-current={$page === 'home' ? 'page' : undefined} onclick={() => void goTo('home')}>
           <Icon name="home" />
           <span class="nav-label">Accueil</span>
         </button>
@@ -448,11 +442,11 @@
     </div>
 
     <div class="footer">
-      <button class="nav-item" class:active={$filesOpen} onclick={() => void goFiles()}>
+      <button class="nav-item" class:active={$page === 'files'} aria-current={$page === 'files' ? 'page' : undefined} onclick={() => void goTo('files')}>
         <Icon name="paperclip" />
         <span class="nav-label">Fichiers joints</span>
       </button>
-      <button class="nav-item" class:active={$trashOpen} onclick={() => void goTrash()}>
+      <button class="nav-item" class:active={$page === 'trash'} aria-current={$page === 'trash' ? 'page' : undefined} onclick={() => void goTo('trash')}>
         <Icon name="trash" />
         <span class="nav-label">Corbeille</span>
         {#if $trashedNotes.length > 0}<span class="count">{$trashedNotes.length}</span>{/if}

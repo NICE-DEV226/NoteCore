@@ -24,13 +24,12 @@
   import { onMount } from 'svelte';
   import { guideOpen, initGuide } from '../lib/stores/guide';
   import { reviewOpen } from '../lib/stores/review';
-  import { createNote, flushSave, homeOpen, transferNotice, trashOpen } from '../lib/stores/workspace';
+  import { createNote, flushSave, transferNotice } from '../lib/stores/workspace';
   import { api } from '../lib/api/client';
-  import { focusMode, folderPicker, importOpen, paletteOpen, settingsOpen, shareDialog, templateDialog } from '../lib/stores/ui';
+  import { focusMode, folderPicker, importOpen, page, paletteOpen, settingsOpen, shareDialog, templateDialog } from '../lib/stores/ui';
   import { splitNoteId, splitOpen } from '../lib/stores/workspace';
   import { updateApplying, updateDismissed, updateInfo, updateProgress, applyUpdate, checkAtStartup } from '../lib/stores/update';
   import { listCollapsed, setSidebarRail, sidebarRail } from '../lib/stores/ui';
-  import { filesOpen } from '../lib/stores/files';
 
   /**
    * Raccourcis globaux (cahier des charges §3.6). On ne réagit qu'à Ctrl/Cmd pour ne
@@ -55,8 +54,7 @@
     if (msg) applyMsg = msg;
   }
 
-  /** L'accueil, les fichiers et la corbeille ont leur propre contenu : pas de liste à côté. */
-  const showList = $derived(!$listCollapsed && !$homeOpen && !$filesOpen && !$trashOpen);
+  const showList = $derived(!$listCollapsed && $page === 'notes');
 
   function handleShortcut(event: KeyboardEvent): void {
     // Échap referme le volet secondaire — le réflexe « annuler le scindage ».

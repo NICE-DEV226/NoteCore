@@ -8,7 +8,7 @@
 import { derived, get, writable } from 'svelte/store';
 import { api } from '../api/client';
 import { refreshReview, scheduleReviewRefresh } from './review';
-import { filesOpen } from './files';
+import { page, type Page } from './ui';
 import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
 import { coverMap } from '../utils/covers';
@@ -39,15 +39,8 @@ export const notes = writable<Note[]>([]);
 export const folders = writable<Folder[]>([]);
 export const loaded = writable<boolean>(false);
 
-/**
- * Corbeille : notes mises de côté, jamais détruites sans action
- * explicite. `trashOpen` occupe la zone principale comme la vue
- * « Fichiers » quand aucune note n'est ouverte.
- */
+/** Corbeille : notes mises de côté, jamais détruites sans action explicite. */
 export const trashedNotes = writable<Note[]>([]);
-export const trashOpen = writable(false);
-/** Accueil affiché : la liste des notes se retire, il a déjà les siennes. */
-export const homeOpen = writable(true);
 
 export const selectedNoteId = writable<string | null>(null);
 /** Volet secondaire (split-screen) : la note affichée en lecture seule. */
@@ -338,49 +331,25 @@ export async function refreshTrash(): Promise<void> {
   }
 }
 
-/** Retourne à l'accueil : aucune note ouverte, modifications d'abord écrites. */
-export async function goHome(): Promise<void> {
+/** Ouvre une page à la place de l'éditeur, modifications d'abord écrites. */
+export async function goTo(next: Exclude<Page, 'notes'>): Promise<void> {
   await flushSave();
-  filesOpen.set(false);
-  trashOpen.set(false);
   selectedNoteId.set(null);
-  homeOpen.set(true);
+  page.set(next);
+  if (next === 'trash') void refreshTrash();
 }
 
 /** Montre une liste (dossier, étiquette, filtre) ; la note ouverte le reste. */
 export function openView(view: View): void {
-  filesOpen.set(false);
-  trashOpen.set(false);
-  homeOpen.set(false);
+  page.set('notes');
   currentView.set(view);
-}
-
-/** Ouvre la vue « Fichiers » (toutes les pièces jointes) à la place de l'éditeur. */
-export async function goFiles(): Promise<void> {
-  await flushSave();
-  trashOpen.set(false);
-  homeOpen.set(false);
-  selectedNoteId.set(null);
-  filesOpen.set(true);
-}
-
-/** Ouvre la corbeille à la place de l'éditeur. */
-export async function goTrash(): Promise<void> {
-  await flushSave();
-  filesOpen.set(false);
-  homeOpen.set(false);
-  selectedNoteId.set(null);
-  trashOpen.set(true);
-  void refreshTrash();
 }
 
 /** Sélectionne une note en forçant d'abord l'écriture des modifications en attente. */
 export async function selectNote(id: string): Promise<void> {
   if (id === get(selectedNoteId)) return;
   await flushSave();
-  filesOpen.set(false);
-  trashOpen.set(false);
-  homeOpen.set(false);
+  page.set('notes');
   selectedNoteId.set(id);
 }
 
@@ -404,9 +373,7 @@ function adoptNewNote(note: Note): void {
   const view = get(currentView);
   if (view.kind !== 'folder' || view.folderId !== note.folderId) currentView.set({ kind: 'all' });
   searchQuery.set('');
-  filesOpen.set(false);
-  trashOpen.set(false);
-  homeOpen.set(false);
+  page.set('notes');
   selectedNoteId.set(note.id);
   markSavedIfIdle();
 }

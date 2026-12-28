@@ -16,7 +16,7 @@
     openView,
     exportAllNotes,
     folders,
-    goHome,
+    goTo,
     notes,
     selectNote,
     selectedNote
@@ -25,7 +25,6 @@
   import { startReview } from '../stores/review';
   import { openGuide } from '../stores/guide';
   import { importOpen, shareDialog, templateDialog } from '../stores/ui';
-  import { goFiles } from '../stores/workspace';
 
   const GROUPS = { note: 'Notes', folder: 'Dossiers', action: 'Actions' } as const;
 
@@ -60,7 +59,7 @@
   const actions: Item[] = [
     { id: 'new', kind: 'action', icon: 'plus', label: 'Nouvelle note', hint: 'Ctrl N', run: () => void createNote() },
     { id: 'review', kind: 'action', icon: 'layers', label: 'Lancer une révision', run: () => void startReview() },
-    { id: 'home', kind: 'action', icon: 'home', label: "Aller à l'accueil", run: () => void goHome() },
+    { id: 'home', kind: 'action', icon: 'home', label: "Aller à l'accueil", run: () => void goTo('home') },
     {
       id: 'focus',
       kind: 'action',
@@ -78,7 +77,7 @@
     },
     { id: 'settings', kind: 'action', icon: 'settings', label: 'Ouvrir les paramètres', hint: 'Ctrl ,', run: () => settingsOpen.set(true) },
     { id: 'template', kind: 'action', icon: 'layout', label: 'Nouveau dossier à partir d\'un modèle…', run: () => templateDialog.set({ parentId: null }) },
-    { id: 'files', kind: 'action', icon: 'paperclip', label: 'Parcourir les fichiers joints', run: () => void goFiles() },
+    { id: 'files', kind: 'action', icon: 'paperclip', label: 'Parcourir les fichiers joints', run: () => void goTo('files') },
     { id: 'share', kind: 'action', icon: 'share', label: 'Partager des notes sans connexion…', run: () => shareDialog.set({ scope: $selectedNote ? 'note' : 'all', id: $selectedNote?.id ?? '' }) },
     { id: 'import', kind: 'action', icon: 'upload', label: 'Importer des notes…', run: () => importOpen.set(true) },
     { id: 'guide', kind: 'action', icon: 'notes', label: 'Ouvrir le guide de prise en main', run: () => openGuide() },
