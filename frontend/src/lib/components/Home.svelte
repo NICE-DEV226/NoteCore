@@ -1,196 +1,155 @@
 <script lang="ts">
   /**
-   * Accueil : ce qu'on voit quand aucune note n'est ouverte. Reprendre où l'on
-   * s'est arrêté, retrouver ses notes épinglées, mesurer ce que contient
-   * l'espace de travail. Toutes les valeurs viennent des données réelles.
+   * Accueil : reprendre une note, faire ses révisions, ouvrir un cahier.
+   * Trois questions qu'on se pose en arrivant, dans cet ordre ; toutes les
+   * valeurs viennent des données réelles.
    */
   import Icon from './Icon.svelte';
-  import { allTags, createNote, currentView, folders, inboxCount, notes, selectNote } from '../stores/workspace';
-  import { paletteOpen } from '../stores/ui';
+  import { covers, createNote, folders, folderTree, inboxCount, notes, openView, selectNote } from '../stores/workspace';
+  import { templateDialog } from '../stores/ui';
   import { mastery, reviewStats, startReview } from '../stores/review';
   import { openGuide } from '../stores/guide';
-  import { countWords, excerpt, formatRelative, formatUntil } from '../utils/format';
-  import { tagTint } from '../utils/tags';
+  import { excerpt, formatRelative, formatUntil } from '../utils/format';
+  import { folderPath, pathLabel, subtreeIds } from '../utils/folders';
+  import type { Note } from '../api/types';
 
-  const hour = new Date().getHours();
-  const greeting = hour < 5 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
-  const todayRaw = new Date().toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long'
-  });
+  const todayRaw = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const today = todayRaw.charAt(0).toUpperCase() + todayRaw.slice(1);
 
-  const recent = $derived(
-    [...$notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6)
-  );
-  const pinned = $derived($notes.filter((n) => n.isPinned).slice(0, 5));
-  const totalWords = $derived($notes.reduce((sum, n) => sum + countWords(n.content), 0));
+  const recent = $derived([...$notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5));
+  const pinned = $derived($notes.filter((n) => n.isPinned && !recent.some((r) => r.id === n.id)).slice(0, 5));
 
-  const tiles = $derived([
-    { label: 'Notes', value: $notes.length, icon: 'notes', tint: 'blue' },
-    { label: 'Dossiers', value: $folders.length, icon: 'folder', tint: 'green' },
-    { label: 'Mots écrits', value: totalWords, icon: 'type', tint: 'yellow' },
-    { label: 'Étiquettes', value: $allTags.length, icon: 'tag', tint: 'purple' }
-  ]);
-
-  const nf = new Intl.NumberFormat('fr-FR');
-
-  const toSee = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
+  const due = $derived($reviewStats?.due ?? 0);
+  const fresh = $derived($reviewStats?.new ?? 0);
+  const streak = $derived($reviewStats?.streak ?? 0);
   const hasCards = $derived(($reviewStats?.total ?? 0) > 0);
   const maxActivity = $derived(Math.max(1, ...($reviewStats?.activity ?? [0])));
-  const masteryRows = $derived(
-    $mastery.filter((r) => r.learned > 0).sort((a, b) => b.due - a.due || a.retention - b.retention).slice(0, 6)
+  /** Les matières et étiquettes qu'on oublie le plus : seules elles demandent une action. */
+  const weak = $derived(
+    $mastery.filter((r) => r.learned > 0 && r.retention < 0.85).sort((a, b) => a.retention - b.retention).slice(0, 4)
   );
-  const tone = (r: number): string => (r >= 0.85 ? 'good' : r >= 0.7 ? 'mid' : 'low');
+
+  /** Cartes à revoir par matière, sous-dossiers compris. */
+  const dueByFolder = $derived(new Map($mastery.filter((r) => r.kind === 'folder').map((r) => [r.id, r.due])));
+  const dueIn = (id: string): number => [...subtreeIds($folders, id)].reduce((sum, f) => sum + (dueByFolder.get(f) ?? 0), 0);
+
+  const s = (n: number): string => (n > 1 ? 's' : '');
 </script>
+
+{#snippet row(n: Note, lead: boolean)}
+  <button class="note" class:lead onclick={() => void selectNote(n.id)}>
+    <span class="square" data-cover={n.folderId ? $covers.get(n.folderId) : undefined}></span>
+    <span class="body">
+      <span class="title">{n.title || 'Sans titre'}</span>
+      {#if lead}<span class="excerpt">{excerpt(n.content, 220) || 'Note vide'}</span>{/if}
+      <span class="meta">{n.folderId ? pathLabel(folderPath($folders, n.folderId)) : 'À classer'}</span>
+    </span>
+    <span class="when">{formatRelative(n.updatedAt)}</span>
+  </button>
+{/snippet}
 
 <div class="home">
   <div class="inner">
-    <header>
-      <p class="date">{today}</p>
-      <h1>{greeting}.</h1>
-      <p class="lead">
-        {#if $notes.length === 0}
-          Votre carnet est vide. Une première note, et tout commence.
-        {:else}
-          Reprenez où vous vous êtes arrêté, ou ouvrez n'importe quelle note avec
-          <kbd>Ctrl</kbd> <kbd>K</kbd>.
-        {/if}
-      </p>
-      <div class="cta">
-        <button class="primary" onclick={() => void createNote()}>
-          <Icon name="plus" size={15} stroke={2.2} />
-          Nouvelle note
-        </button>
-        <button class="secondary" onclick={() => paletteOpen.set(true)}>
-          <Icon name="search" size={15} />
-          Rechercher
-        </button>
-        <button class="secondary" onclick={openGuide}>
-          <Icon name="notes" size={15} />
-          Guide
-        </button>
+    {#if $notes.length === 0 && $folders.length === 0}
+      <div class="welcome">
+        <h1>Commencez par une matière</h1>
+        <p>
+          Chaque matière est un cahier avec sa couleur : NoteCore y prépare vos dossiers Cours, TD et TP. Vous pouvez
+          aussi écrire tout de suite et ranger plus tard.
+        </p>
+        <div class="actions">
+          <button class="btn primary" onclick={() => templateDialog.set({ parentId: null })}>Créer une matière</button>
+          <button class="btn" onclick={() => void createNote()}>Écrire une note</button>
+          <button class="btn ghost" onclick={openGuide}>Lire le guide</button>
+        </div>
       </div>
-    </header>
+    {:else}
+      <h1>{today}</h1>
 
-    {#if $inboxCount > 0}
-      <button class="inbox-banner" onclick={() => currentView.set({ kind: 'inbox' })}>
-        <Icon name="inbox" size={16} />
-        <span><strong>{$inboxCount} note{$inboxCount > 1 ? 's' : ''} à classer</strong> — NoteCore propose un dossier pour chacune.</span>
-        <Icon name="chevron-right" size={15} />
-      </button>
-    {/if}
+      <div class="top">
+        <section aria-labelledby="home-recent">
+          <h2 id="home-recent">Reprendre</h2>
+          {#if recent.length === 0}
+            <p class="quiet">Aucune note pour l'instant. Ctrl+N en ouvre une.</p>
+          {/if}
+          {#each recent as n, i (n.id)}{@render row(n, i === 0)}{/each}
+          {#if pinned.length > 0}
+            <h3>Favoris</h3>
+            {#each pinned as n (n.id)}{@render row(n, false)}{/each}
+          {/if}
+        </section>
 
-    {#if $notes.length > 0}
-      <section class="review" aria-label="Révision">
-        {#if hasCards}
-          <div class="rcard">
-            <div class="rmain">
-              <p class="rk"><Icon name="layers" size={14} /> Révision du jour</p>
-              {#if toSee > 0}
-                <p class="rbig"><strong>{toSee}</strong> carte{toSee > 1 ? 's' : ''} à voir</p>
-                <p class="rsub">
-                  {$reviewStats?.due ?? 0} à réviser · {$reviewStats?.new ?? 0} nouvelle{($reviewStats?.new ?? 0) > 1 ? 's' : ''}
-                </p>
-                <button class="primary" onclick={() => void startReview()}>
-                  <Icon name="play" size={14} />
-                  Commencer
-                </button>
-              {:else}
-                <p class="rbig ok">Tout est à jour</p>
-                <p class="rsub">
-                  {#if $reviewStats?.nextDue}Prochaine révision {formatUntil($reviewStats.nextDue)}.{:else}Aucune carte en attente.{/if}
-                </p>
-              {/if}
-            </div>
-            <div class="ract">
-              <div class="streak" title="Jours consécutifs avec au moins une carte revue">
-                <Icon name="flame" size={16} />
-                <strong>{$reviewStats?.streak ?? 0}</strong>
-                <span>jour{($reviewStats?.streak ?? 0) > 1 ? 's' : ''}</span>
-              </div>
+        <aside aria-labelledby="home-review">
+          {#if hasCards}
+            <h2 id="home-review">
+              {#if due + fresh > 0}{due + fresh} carte{s(due + fresh)} à voir{:else}Révisions à jour{/if}
+            </h2>
+            {#if due + fresh > 0}
+              <p>{due} à réviser, {fresh} nouvelle{s(fresh)}</p>
+              <button class="btn primary" onclick={() => void startReview()}>Commencer</button>
+            {:else if $reviewStats?.nextDue}
+              <p>Prochaine carte {formatUntil($reviewStats.nextDue)}.</p>
+            {/if}
+            <div class="activity">
               <div class="bars" role="img" aria-label="Cartes revues sur les 14 derniers jours">
                 {#each $reviewStats?.activity ?? [] as n, i (i)}
-                  <span class="bar" class:today={i === 13} style:height="{Math.max(6, (n / maxActivity) * 100)}%" title={`${n} carte${n > 1 ? 's' : ''}`}></span>
+                  <span class:today={i === 13} style:height="{Math.max(5, (n / maxActivity) * 100)}%" title={`${n} carte${s(n)}`}></span>
                 {/each}
               </div>
+              <span>{streak > 0 ? `${streak} jour${s(streak)} d'affilée` : '14 derniers jours'}</span>
             </div>
-          </div>
-
-          {#if masteryRows.length > 0}
-            <ul class="mastery" aria-label="Maîtrise par dossier et étiquette">
-              {#each masteryRows as r (r.kind + r.id)}
-                <li>
-                  <span class="mlabel">
-                    <Icon name={r.kind === 'folder' ? 'folder' : 'tag'} size={13} />
-                    {r.label}
-                  </span>
-                  <span class="mtrack"><span class="mfill {tone(r.retention)}" style:width="{Math.round(r.retention * 100)}%"></span></span>
-                  <span class="mval">{Math.round(r.retention * 100)} %</span>
-                  <span class="mdue">{r.due > 0 ? `${r.due} à revoir` : `${r.learned}/${r.cards}`}</span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        {:else}
-          <div class="rcard discover">
-            <div class="rmain">
-              <p class="rk"><Icon name="layers" size={14} /> Réviser ses notes</p>
-              <p class="rbig small">Transformez ce que vous écrivez en cartes.</p>
-              <p class="rsub">
-                Dans n'importe quelle note, cachez un mot avec <code>{'{{c1::mot}}'}</code> ou écrivez
-                <code>Question :: Réponse</code>. NoteCore planifie les révisions pour vous.
-              </p>
-            </div>
-          </div>
-        {/if}
-      </section>
-
-      <section aria-label="Aperçu de l'espace de travail">
-        <div class="tiles">
-          {#each tiles as t (t.label)}
-            <div class="tile tint-{t.tint}">
-              <Icon name={t.icon} size={18} />
-              <strong>{nf.format(t.value)}</strong>
-              <span>{t.label}</span>
-            </div>
-          {/each}
-        </div>
-      </section>
-
-      {#if pinned.length > 0}
-        <section>
-          <h2>Épinglées</h2>
-          <ul class="pins">
-            {#each pinned as n (n.id)}
-              <li>
-                <button onclick={() => void selectNote(n.id)}>
-                  <Icon name="star" size={13} filled />
-                  <span class="t">{n.title || 'Sans titre'}</span>
-                  <span class="w">{formatRelative(n.updatedAt)}</span>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
-
-      <section>
-        <h2>Reprendre</h2>
-        <div class="cards">
-          {#each recent as n (n.id)}
-            <button class="card" onclick={() => void selectNote(n.id)}>
-              <span class="ct">{n.title || 'Sans titre'}</span>
-              <span class="cx">{excerpt(n.content, 150) || 'Note vide'}</span>
-              <span class="cm">
-                <span>{formatRelative(n.updatedAt)}</span>
-                {#each (n.tags ?? []).slice(0, 2) as tag (tag)}
-                  <span class="tag tint-{tagTint(tag)}">{tag}</span>
+            {#if weak.length > 0}
+              <h3>À renforcer</h3>
+              <ul>
+                {#each weak as r (r.kind + r.id)}
+                  <li>
+                    {#if r.kind === 'folder'}<span class="square" data-cover={$covers.get(r.id)}></span>{/if}
+                    <span class="weak-name" class:tag-text={r.kind !== 'folder'}>{r.label}</span>
+                    <span class="weak-value">{Math.round(r.retention * 100)} % retenu</span>
+                  </li>
                 {/each}
+              </ul>
+            {/if}
+          {:else}
+            <h2 id="home-review">Réviser ses notes</h2>
+            <p>
+              Dans une note, écrivez <code>Question :: Réponse</code> ou cachez un mot avec <code>{'{{c1::mot}}'}</code>.
+              NoteCore en fait des cartes et choisit quand vous les remontrer.
+            </p>
+          {/if}
+        </aside>
+      </div>
+
+      <section aria-labelledby="home-covers">
+        <h2 id="home-covers">Mes matières</h2>
+        <div class="shelf">
+          {#each $folderTree as node (node.folder.id)}
+            {@const toSee = dueIn(node.folder.id)}
+            <button
+              class="notebook"
+              data-cover={$covers.get(node.folder.id)}
+              onclick={() => openView({ kind: 'folder', folderId: node.folder.id })}
+            >
+              <span class="label">
+                <strong>{node.folder.name}</strong>
+                <span>{node.total} note{s(node.total)}</span>
               </span>
+              {#if toSee > 0}<span class="todo">{toSee} à revoir</span>{/if}
             </button>
           {/each}
+          {#if $inboxCount > 0}
+            <button class="notebook loose" onclick={() => openView({ kind: 'inbox' })}>
+              <span class="label">
+                <strong>À classer</strong>
+                <span>{$inboxCount} note{s($inboxCount)}</span>
+              </span>
+              <span class="todo">Voir les propositions</span>
+            </button>
+          {/if}
+          <button class="notebook add" onclick={() => templateDialog.set({ parentId: null })}>
+            <Icon name="plus" size={18} />
+            Nouvelle matière
+          </button>
         </div>
       </section>
     {/if}
@@ -202,421 +161,318 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    background: var(--app-bg);
+    container-type: inline-size;
   }
   .inner {
-    max-width: 56rem;
+    max-width: 62rem;
     margin: 0 auto;
-    padding: 3rem 2.2rem 3rem;
-  }
-
-  .date {
-    margin: 0;
-    display: block;
-    color: var(--text-faint);
-    font-size: 0.82rem;
-    letter-spacing: 0.01em;
+    padding: 2.5rem 2.25rem 3rem;
   }
   h1 {
-    margin: 0.2rem 0 0.5rem;
-    font-size: 2.4rem;
-    font-weight: 750;
-    letter-spacing: -0.035em;
-    line-height: 1.1;
+    margin: 0 0 2rem;
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
-  .lead {
-    margin: 0 0 1.3rem;
-    max-width: 34rem;
+  h2 {
+    margin: 0 0 0.6rem;
+    font-family: var(--font-heading);
+    font-size: var(--t-lg);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  h3 {
+    margin: 1.4rem 0 0.4rem;
     color: var(--text-soft);
-    font-size: 1rem;
-    line-height: 1.55;
-  }
-  kbd {
-    padding: 0.05rem 0.4rem;
-    border: 1px solid var(--border);
-    border-bottom-width: 2px;
-    border-radius: 6px;
-    background: var(--surface);
-    font-family: var(--font-ui);
-    font-size: 0.72rem;
-  }
-
-  .cta {
-    display: flex;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-  }
-  .cta button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    height: 38px;
-    padding: 0 1rem;
-    border-radius: var(--radius);
-    font: inherit;
-    font-size: 0.9rem;
+    font-size: var(--t-sm);
     font-weight: 600;
-    cursor: pointer;
-    transition:
-      background 0.12s var(--ease),
-      border-color 0.12s var(--ease);
   }
-  .primary {
-    border: none;
-    background: var(--accent);
-    color: var(--on-accent);
-    box-shadow: var(--shadow-sm);
+  p {
+    margin: 0;
+    color: var(--text-soft);
+    line-height: 1.5;
   }
-  .primary:hover {
-    background: var(--accent-strong);
-  }
-  .secondary {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-  }
-  .secondary:hover {
-    border-color: var(--text-faint);
+  .quiet {
+    color: var(--text-faint);
   }
 
-  .inbox-banner {
+  .welcome {
+    max-width: 34rem;
+    padding-top: 12vh;
+  }
+  .welcome h1 {
+    margin-bottom: 0.8rem;
+  }
+  .welcome p {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .actions {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+  }
+
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: start;
+    gap: 2.5rem;
+    margin-bottom: 2.75rem;
+  }
+
+  /* --- notes à reprendre -------------------------------------------------- */
+  .note {
+    display: flex;
+    align-items: baseline;
     gap: 0.7rem;
-    width: 100%;
-    margin-top: 1.6rem;
-    padding: 0.7rem 1rem;
-    border: 1px dashed var(--accent);
-    border-radius: var(--radius-lg);
-    background: var(--accent-soft);
-    color: var(--accent-text);
+    width: calc(100% + 1.4rem);
+    margin: 0 -0.7rem;
+    padding: 0.5rem 0.7rem;
+    border: none;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
     font: inherit;
-    font-size: 0.9rem;
     text-align: left;
     cursor: pointer;
   }
-  .inbox-banner span {
+  .note:hover {
+    background: var(--hover);
+  }
+  .body {
     flex: 1;
-    color: var(--text);
-  }
-  .inbox-banner:hover {
-    background: var(--surface);
-  }
-  section {
-    margin-top: 2.4rem;
-  }
-  section.review {
-    margin-top: 2rem;
-  }
-
-  .rcard {
+    min-width: 0;
     display: flex;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.3rem 1.5rem;
-    border: 1px solid var(--card-border);
-    border-radius: var(--radius-lg);
-    background: linear-gradient(135deg, var(--accent-soft), var(--card-bg) 60%);
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.7rem;
   }
-  .rk {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0 0 0.5rem;
-    color: var(--accent-text);
-    font-size: 0.74rem;
+  .title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .meta,
+  .when {
+    color: var(--text-faint);
+    font-size: var(--t-sm);
+    white-space: nowrap;
+  }
+  .meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lead {
+    padding: 0.7rem;
+    margin-bottom: 0.3rem;
+  }
+  .lead .body {
+    display: grid;
+    gap: 0.3rem;
+  }
+  .lead .title {
+    font-size: 1.1875rem;
     font-weight: 650;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    letter-spacing: -0.01em;
   }
-  .rbig {
-    margin: 0;
-    font-size: 1.15rem;
+  .excerpt {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 62ch;
     color: var(--text-soft);
-  }
-  .rbig strong {
-    margin-right: 0.2rem;
-    color: var(--text);
-    font-size: 2.3rem;
-    font-weight: 750;
-    letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
-  }
-  .rbig.ok {
-    color: var(--text);
-    font-size: 1.5rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .rbig.small {
-    color: var(--text);
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .rsub {
-    margin: 0.35rem 0 0.9rem;
-    max-width: 30rem;
-    color: var(--text-soft);
-    font-size: 0.88rem;
     line-height: 1.5;
   }
-  .rsub code {
-    padding: 0.05em 0.4em;
-    border-radius: 5px;
+
+  /* --- révision ------------------------------------------------------------ */
+  aside {
+    padding: 1.1rem 1.2rem 1.2rem;
+    border-radius: var(--radius-lg);
+    background: var(--panel);
+  }
+  aside h2 {
+    margin-bottom: 0.15rem;
+    font-size: 1.25rem;
+  }
+  aside .btn {
+    width: 100%;
+    margin-top: 0.9rem;
+  }
+  aside code {
+    padding: 0.05em 0.3em;
+    border-radius: 4px;
     background: var(--code-bg);
     font-family: var(--font-mono);
-    font-size: 0.88em;
+    font-size: 0.85em;
   }
-  .rcard .primary {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    height: 38px;
-    padding: 0 1.1rem;
-    border: none;
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--on-accent);
-    font: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: var(--shadow-sm);
-  }
-  .rcard .primary:hover {
-    background: var(--accent-strong);
-  }
-  .rcard.discover .rsub {
-    margin-bottom: 0;
-  }
-  .ract {
+  .activity {
     display: grid;
-    align-content: space-between;
-    justify-items: end;
-    gap: 0.8rem;
-    min-width: 9rem;
-  }
-  .streak {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--warning);
-    font-size: 0.85rem;
-  }
-  .streak strong {
-    color: var(--text);
-    font-size: 1.1rem;
-  }
-  .streak span {
-    color: var(--text-soft);
+    gap: 0.4rem;
+    margin-top: 1.2rem;
+    color: var(--text-faint);
+    font-size: var(--t-sm);
   }
   .bars {
     display: flex;
     align-items: flex-end;
     gap: 3px;
-    width: 9rem;
-    height: 3rem;
+    height: 2.25rem;
   }
-  .bar {
+  .bars span {
     flex: 1;
-    min-height: 3px;
     border-radius: 2px;
+    background: color-mix(in oklab, var(--text-faint) 45%, transparent);
+  }
+  .bars .today {
     background: var(--accent);
-    opacity: 0.35;
   }
-  .bar.today {
-    opacity: 1;
-  }
-
-  .mastery {
+  ul {
     display: grid;
     gap: 0.35rem;
-    margin: 0.9rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .mastery li {
-    display: grid;
-    grid-template-columns: 10rem 1fr 3rem 5.5rem;
-    align-items: center;
-    gap: 0.8rem;
-    padding: 0.3rem 0.2rem;
-    font-size: 0.84rem;
-  }
-  .mlabel {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text);
-  }
-  .mtrack {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--chip-bg);
-    overflow: hidden;
-  }
-  .mfill {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-  }
-  .mfill.good {
-    background: var(--success);
-  }
-  .mfill.mid {
-    background: var(--warning);
-  }
-  .mfill.low {
-    background: var(--danger);
-  }
-  .mval {
-    color: var(--text-soft);
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-  .mdue {
-    color: var(--text-faint);
-    font-size: 0.78rem;
-    text-align: right;
-  }
-  h2 {
-    margin: 0 0 0.8rem;
-    color: var(--text-faint);
-    font-size: 0.72rem;
-    font-weight: 650;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-    gap: 0.8rem;
-  }
-  .tile {
-    display: grid;
-    gap: 0.1rem;
-    padding: 1rem 1.1rem 0.95rem;
-    border-radius: var(--radius-lg);
-    background: var(--tint-bg);
-    color: var(--tint-ink);
-  }
-  .tile strong {
-    margin-top: 0.7rem;
-    font-size: 1.9rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
-  }
-  .tile span {
-    font-size: 0.82rem;
-    opacity: 0.8;
-  }
-
-  .pins {
     margin: 0;
     padding: 0;
     list-style: none;
-    display: grid;
-    gap: 2px;
+    font-size: var(--t-sm);
   }
-  .pins button {
+  li {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    width: 100%;
-    padding: 0.5rem 0.7rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 0.92rem;
-    text-align: left;
-    cursor: pointer;
+    gap: 0.5rem;
   }
-  .pins button:hover {
-    background: var(--hover);
-  }
-  .pins :global(svg) {
-    color: var(--warning);
-  }
-  .pins .t {
+  .weak-name {
     flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    color: var(--text);
   }
-  .pins .w {
+  .weak-value {
     color: var(--text-faint);
-    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
   }
 
-  .cards {
+  /* --- les cahiers --------------------------------------------------------- */
+  .shelf {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-    gap: 0.8rem;
+    grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
+    gap: 1rem;
+    margin-top: 0.9rem;
   }
-  .card {
-    display: grid;
-    align-content: start;
-    gap: 0.4rem;
-    min-height: 8.5rem;
-    padding: 1rem 1.1rem;
-    border: 1px solid var(--card-border);
-    border-radius: var(--radius-lg);
-    background: var(--card-bg);
-    color: inherit;
+  .notebook {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    aspect-ratio: 4 / 5;
+    max-height: 13rem;
+    padding: 1.1rem 0.8rem 0.8rem 1.4rem;
+    border: none;
+    border-radius: 4px 9px 9px 4px;
+    background: var(--cover);
+    box-shadow: var(--shadow-sm);
+    color: var(--on-cover);
     font: inherit;
     text-align: left;
     cursor: pointer;
     transition:
-      border-color 0.12s var(--ease),
-      box-shadow 0.12s var(--ease),
-      transform 0.12s var(--ease);
+      transform 0.16s var(--ease),
+      box-shadow 0.16s var(--ease);
   }
-  .card:hover {
-    border-color: var(--accent);
+  /* Le dos du cahier. */
+  .notebook::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0.65rem;
+    border-radius: 4px 0 0 4px;
+    background: oklch(0 0 0 / 0.17);
+  }
+  .notebook:hover {
+    transform: translateY(-4px);
     box-shadow: var(--shadow-md);
-    transform: translateY(-1px);
   }
-  .ct {
-    font-size: 1rem;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-    line-height: 1.3;
+  /* L'étiquette collée sur la couverture : papier blanc dans les deux thèmes. */
+  .label {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.5rem 0.6rem 0.55rem;
+    border-radius: 3px;
+    background: oklch(0.985 0.003 250);
+    color: oklch(0.44 0.022 250);
+    font-size: var(--t-xs);
   }
-  .cx {
+  .label strong {
     display: -webkit-box;
     -webkit-line-clamp: 3;
     line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    color: oklch(0.25 0.026 250);
+    font-family: var(--font-heading);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .todo {
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+  .loose {
+    background: var(--chip-bg);
     color: var(--text-soft);
-    font-size: 0.84rem;
-    line-height: 1.5;
   }
-  .cm {
-    display: flex;
+  .loose::before {
+    display: none;
+  }
+  .loose {
+    border-radius: 6px;
+    padding-left: 0.8rem;
+  }
+  .add {
     align-items: center;
-    gap: 0.4rem;
-    margin-top: auto;
-    padding-top: 0.3rem;
-    color: var(--text-faint);
-    font-size: 0.74rem;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.8rem;
+    border: 1.5px dashed var(--border);
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-soft);
+    text-align: center;
   }
-  .tag {
-    padding: 0 0.5rem;
-    border-radius: 999px;
-    background: var(--tint-bg);
-    color: var(--tint-ink);
-    line-height: 1.55;
+  .add::before {
+    display: none;
+  }
+  .add:hover {
+    border-color: var(--text-faint);
+    box-shadow: none;
+    color: var(--text);
+    transform: none;
+  }
+
+  @container (max-width: 46rem) {
+    .inner {
+      padding: 1.75rem 1.25rem 2rem;
+    }
+    .top {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+    aside {
+      order: -1;
+    }
   }
 </style>

@@ -19,18 +19,18 @@
   import ImportDialog from '../lib/components/ImportDialog.svelte';
   import FolderPickerDialog from '../lib/components/FolderPickerDialog.svelte';
   import FolderTemplateDialog from '../lib/components/FolderTemplateDialog.svelte';
-  import ReviewNudge from '../lib/components/ReviewNudge.svelte';
   import SplitPane from '../lib/components/SplitPane.svelte';
   import { viewer } from '../lib/stores/files';
   import { onMount } from 'svelte';
   import { guideOpen, initGuide } from '../lib/stores/guide';
   import { reviewOpen } from '../lib/stores/review';
-  import { createNote, flushSave, transferNotice } from '../lib/stores/workspace';
+  import { createNote, flushSave, homeOpen, transferNotice, trashOpen } from '../lib/stores/workspace';
   import { api } from '../lib/api/client';
   import { focusMode, folderPicker, importOpen, paletteOpen, settingsOpen, shareDialog, templateDialog } from '../lib/stores/ui';
   import { splitNoteId, splitOpen } from '../lib/stores/workspace';
   import { updateApplying, updateDismissed, updateInfo, updateProgress, applyUpdate, checkAtStartup } from '../lib/stores/update';
-  import { listCollapsed, sidebarCollapsed } from '../lib/stores/ui';
+  import { listCollapsed, setSidebarRail, sidebarRail } from '../lib/stores/ui';
+  import { filesOpen } from '../lib/stores/files';
 
   /**
    * Raccourcis globaux (cahier des charges §3.6). On ne réagit qu'à Ctrl/Cmd pour ne
@@ -55,6 +55,9 @@
     if (msg) applyMsg = msg;
   }
 
+  /** L'accueil, les fichiers et la corbeille ont leur propre contenu : pas de liste à côté. */
+  const showList = $derived(!$listCollapsed && !$homeOpen && !$filesOpen && !$trashOpen);
+
   function handleShortcut(event: KeyboardEvent): void {
     // Échap referme le volet secondaire — le réflexe « annuler le scindage ».
     // Une boîte modale ouverte garde la priorité (ses propres Échap).
@@ -64,7 +67,8 @@
       }
       return;
     }
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    // Ctrl+B met en gras dans le texte : l'éditeur l'a déjà pris.
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
     // Une boîte modale ouverte capture l'attention : on lui laisse la main
     // (la palette referme elle-même sur Ctrl+K).
     if (document.querySelector('[aria-modal="true"]')) return;
@@ -92,7 +96,7 @@
       case 'b':
         // Convention éditeur : Ctrl+B replie/déplie la barre latérale.
         event.preventDefault();
-        sidebarCollapsed.update((v) => !v);
+        setSidebarRail(!$sidebarRail);
         break;
     }
   }
@@ -103,11 +107,11 @@
 <main
   class="workbench"
   class:focus={$focusMode}
-  class:side-collapsed={$sidebarCollapsed}
-  class:list-collapsed={$listCollapsed}
+  class:rail={$sidebarRail}
+  class:no-list={!showList}
 >
   <Sidebar />
-  <NoteList />
+  {#if showList}<NoteList />{/if}
   <div class="editor-zone" class:split={$splitOpen && !$focusMode}>
     <EditorPane />
     {#if $splitOpen && !$focusMode}
@@ -117,7 +121,7 @@
 </main>
 
 {#if $focusMode}
-  <button class="leave-focus" onclick={() => focusMode.set(false)} title="Quitter le mode concentration — Ctrl+\\">
+  <button class="leave-focus" onclick={() => focusMode.set(false)} title="Quitter le mode concentration (Ctrl+\\)">
     <Icon name="panel-left" size={14} />
     Quitter la concentration
   </button>
@@ -155,8 +159,6 @@
   <FolderTemplateDialog />
 {/if}
 
-<ReviewNudge />
-
 {#if $folderPicker}
   <FolderPickerDialog />
 {/if}
@@ -193,10 +195,17 @@
 
 <style>
   .workbench {
+    --side: 232px;
     display: grid;
-    grid-template-columns: 248px minmax(260px, 330px) 1fr;
+    grid-template-columns: var(--side) minmax(15rem, 19rem) minmax(0, 1fr);
     height: 100vh;
     overflow: hidden;
+  }
+  .workbench.rail {
+    --side: 52px;
+  }
+  .workbench.no-list {
+    grid-template-columns: var(--side) minmax(0, 1fr);
   }
 
   /* Zone d'écriture : un ou deux volets quand le split-screen est ouvert. */
@@ -208,19 +217,6 @@
   }
   .editor-zone.split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  /* Panneaux repliés : chaque colonne garde un rail de 46px avec les
-     actions essentielles, au lieu de disparaître — l'éditeur gagne
-     l'espace sans perdre l'accès aux fonctions. */
-  .workbench.side-collapsed {
-    grid-template-columns: 46px minmax(260px, 330px) 1fr;
-  }
-  .workbench.list-collapsed {
-    grid-template-columns: 248px 46px 1fr;
-  }
-  .workbench.side-collapsed.list-collapsed {
-    grid-template-columns: 46px 46px 1fr;
   }
 
   /* Concentration : seule la zone d'écriture reste visible. */
@@ -255,24 +251,6 @@
   .leave-focus:focus-visible {
     opacity: 1;
     color: var(--text);
-  }
-
-  /* Fenêtres étroites (demi-écran, mosaïque) : les colonnes latérales se
-     resserrent, l'éditeur reste toujours visible et éditable
-     (§3.6 « interface adaptée aux tailles de fenêtre courantes »). */
-  @media (max-width: 900px) {
-    .workbench {
-      grid-template-columns: 200px minmax(200px, 250px) 1fr;
-    }
-    .workbench.side-collapsed {
-      grid-template-columns: 46px minmax(200px, 250px) 1fr;
-    }
-    .workbench.list-collapsed {
-      grid-template-columns: 200px 46px 1fr;
-    }
-    .workbench.side-collapsed.list-collapsed {
-      grid-template-columns: 46px 46px 1fr;
-    }
   }
 
   /* Message de résultat des opérations d'export / sauvegarde. */
