@@ -6,7 +6,8 @@
  * Fonctions pures : une ligne (ou quelques-unes) entre, une ligne sort.
  */
 import { hiddenRanges, isAtom, isStrict, parseInline, type Span, type SpanType } from './inline.ts';
-import { isProse, readBlocks, readLine, type Block } from './blocks.ts';
+import { isProse, readLine, type Block } from './blocks.ts';
+import { questionBreak } from '../../utils/cards.ts';
 
 export interface Edited {
   text: string;
@@ -31,7 +32,7 @@ const OPEN: Partial<Record<SpanType, string>> = { strong: '**', em: '*', mark: '
 
 type Item =
   | { kind: 'text'; text: string }
-  | { kind: 'mark'; text: string; id: number; open: boolean; strict: boolean }
+  | { kind: 'mark'; text: string; id: number; type: SpanType; open: boolean; strict: boolean }
   | { kind: 'caret' };
 
 const isMark = (it: Item | undefined): it is Extract<Item, { kind: 'mark' }> => it?.kind === 'mark';
@@ -137,6 +138,7 @@ export function replaceText(text: string, spans: Span[], from: number, to: numbe
     from: number;
     to: number;
     id: number;
+    type: SpanType;
     open: boolean;
     strict: boolean;
   }
@@ -145,8 +147,8 @@ export function replaceText(text: string, spans: Span[], from: number, to: numbe
       if (isAtom(s)) return [];
       const strict = isStrict(s.type);
       return [
-        { from: s.from, to: s.openTo, id, open: true, strict },
-        { from: s.closeFrom, to: s.to, id, open: false, strict }
+        { from: s.from, to: s.openTo, id, type: s.type, open: true, strict },
+        { from: s.closeFrom, to: s.to, id, type: s.type, open: false, strict }
       ];
     })
     .sort((a, b) => a.from - b.from);
@@ -154,6 +156,9 @@ export function replaceText(text: string, spans: Span[], from: number, to: numbe
   if (f === t) {
     const within = edges.find((e) => e.from < f && f < e.to);
     if (within) f = t = within.open ? within.to : within.from;
+  } else {
+    f = edges.find((e) => e.from < f && f < e.to)?.from ?? f;
+    t = edges.find((e) => e.from < t && t < e.to)?.to ?? t;
   }
 
   // Symboles repoussés par une espace : ils reviennent derrière le curseur.
@@ -168,26 +173,26 @@ export function replaceText(text: string, spans: Span[], from: number, to: numbe
     }
   }
 
-  const mark = (e: Edge, id = e.id): Item => ({ kind: 'mark', text: text.slice(e.from, e.to), id, open: e.open, strict: e.strict });
+  const mark = (e: Edge, id = e.id): Item => ({ kind: 'mark', text: text.slice(e.from, e.to), id, type: e.type, open: e.open, strict: e.strict });
   const items: Item[] = [];
   const opened: Edge[] = [];
   const renamed = new Map<number, number>();
   let nextId = spans.length;
-  let done = false;
+  let placed = false;
 
   const put = (): void => {
-    done = true;
+    placed = true;
     const breakAt = insert.indexOf('\n');
     const cut = breakAt < 0 ? [] : [...opened];
     if (armed?.length && insert.trim() !== '' && breakAt < 0) {
       const ids = armed.map(() => nextId++);
-      const sign = (i: number, open: boolean): Item => ({ kind: 'mark', text: OPEN[armed[i]] ?? '', id: ids[i], open, strict: isStrict(armed[i]) });
+      const sign = (i: number, open: boolean): Item => ({ kind: 'mark', text: OPEN[armed[i]] ?? '', id: ids[i], type: armed[i], open, strict: isStrict(armed[i]) });
       items.push(...armed.map((_, i) => sign(i, true)), { kind: 'text', text: insert }, { kind: 'caret' });
       items.push(...armed.map((_, i) => sign(armed.length - 1 - i, false)));
     } else if (cut.length) {
       // Une ligne coupée au milieu d'un passage : il se referme, puis reprend.
       const closing = cut
-        .map((e) => ({ from: spans[e.id].closeFrom, to: spans[e.id].to, id: e.id, open: false, strict: e.strict }))
+        .map((e) => ({ from: spans[e.id].closeFrom, to: spans[e.id].to, id: e.id, type: e.type, open: false, strict: e.strict }))
         .sort((a, b) => a.from - b.from);
       items.push({ kind: 'text', text: insert.slice(0, breakAt) }, ...closing.map((e) => mark(e)));
       const reopening = cut.map((e): Item => {
@@ -203,7 +208,7 @@ export function replaceText(text: string, spans: Span[], from: number, to: numbe
     items.push(...late.map((e) => mark(e, renamed.get(e.id))));
   };
   const copy = (a: number, b: number): void => {
-    if (!done && f <= b) {
+    if (!placed && f <= b) {
       let head = a;
       for (const e of late) {
         items.push({ kind: 'text', text: text.slice(head, e.from) });
@@ -212,7 +217,7 @@ export function replaceText(text: string, spans: Span[], from: number, to: numbe
       items.push({ kind: 'text', text: text.slice(head, Math.max(head, f)) });
       put();
     }
-    const start = done ? Math.max(a, t) : a;
+    const start = placed ? Math.max(a, t) : a;
     if (start < b) items.push({ kind: 'text', text: text.slice(start, b) });
   };
 
@@ -228,7 +233,63 @@ export function replaceText(text: string, spans: Span[], from: number, to: numbe
 
   const { items: settled, crossed } = settle(items);
   const waiting = armed?.length && insert.trim() === '' ? { next: armed } : null;
-  return write(settled, crossed || (late.length > 0 && insert.trim() === ''), waiting);
+  const done = write(settled, crossed || (late.length > 0 && insert.trim() === ''), waiting);
+  // Des étoiles qui se touchent peuvent se lire autrement que prévu : la ligne
+  // est alors réécrite lettre par lettre. Des symboles tapés exprès sont laissés.
+  if (/[*=`[\]{}|!$:]/.test(insert) || reads(done.text, settled)) return done;
+  // Markdown ne sait pas tout écrire (`****`) : en dernier recours, un italique
+  // collé à un autre passage se perd, plutôt que de laisser voir des étoiles.
+  for (const lost of [[], ['em'], ['em', 'strong', 'mark']] as SpanType[][]) {
+    const again = rebuild(settled, lost);
+    if (reads(again.text, settled)) return again;
+  }
+  return done;
+}
+
+const typed = (items: Item[]): string => items.map((it) => (it.kind === 'text' ? it.text : '')).join('');
+
+/** Le texte se lit-il comme prévu, symboles mis à part ? */
+function reads(text: string, items: Item[]): boolean {
+  const want = typed(items).split('\n');
+  return text.split('\n').every((line, i) => {
+    const l = { text: line, at: 0, block: readLine(line) };
+    return !isProse(l.block) || plain(lettersOf(l, false)) === (want[i] ?? '').slice(l.block.prefix);
+  });
+}
+
+/** Réécrit des morceaux dont les symboles se confondent. */
+function rebuild(items: Item[], lost: SpanType[]): Edited {
+  const letters: Letter[] = [];
+  const signs = new Map<Span, [string, string]>();
+  const boxes = new Map<number, Span>();
+  const open: { id: number; type: SpanType }[] = [];
+  let caret = 0;
+  for (const it of items) {
+    if (it.kind === 'caret') caret = letters.length;
+    else if (it.kind === 'mark') {
+      if (it.open) open.push(it);
+      else open.splice(open.findIndex((o) => o.id === it.id), 1);
+      if (it.strict) continue;
+      const box = boxes.get(it.id) ?? added(it.type);
+      boxes.set(it.id, box);
+      signs.set(box, it.open ? [it.text, ''] : [signs.get(box)?.[0] ?? '', it.text]);
+    } else {
+      for (const ch of it.text.split('')) {
+        const around = open.map((o) => o.type).filter((type) => !lost.includes(type));
+        letters.push({
+          ch,
+          types: new Set(ch === '\n' ? [] : around.filter(isStrict)),
+          within: ch === '\n' ? [] : open.flatMap((o) => boxes.get(o.id) ?? []),
+          at: 0,
+          gap: false
+        });
+      }
+    }
+  }
+  const places: number[] = [];
+  const text = join(letters, (s) => signs.get(s) ?? ['', ''], places);
+  const from = caret === 0 ? 0 : places[caret - 1] + 1;
+  return { text, from, to: from, typing: null };
 }
 
 // --- mise en forme d'une sélection -----------------------------------------
@@ -242,6 +303,8 @@ interface Letter {
   /** Carte, lien, code qui contiennent la lettre, du plus large au plus étroit. */
   within: Span[];
   at: number;
+  /** Le « :: » entre une question et sa réponse : aucune mise en forme ne le franchit. */
+  gap: boolean;
 }
 
 interface Line {
@@ -259,18 +322,24 @@ function linesOf(text: string, blocks: Block[]): Line[] {
   });
 }
 
-const isBlank = (l: Letter): boolean => l.ch.trim() === '';
+const isBlank = (l: Letter): boolean => l.gap || l.ch.trim() === '';
 
 function lettersOf(l: Line, math: boolean): Letter[] {
   const text = l.text.slice(l.block.prefix);
   const spans = parseInline(text, math);
   const hidden = hiddenRanges(spans.filter((s) => !isAtom(s)));
   const atoms = spans.filter(isAtom);
+  const gap = questionBreak(text, true);
   const out: Letter[] = [];
   for (let at = 0; at < text.length; ) {
     const skip = hidden.find(([a, b]) => at >= a && at < b);
     if (skip) {
       at = skip[1];
+      continue;
+    }
+    if (gap && at === gap[0]) {
+      out.push({ ch: text.slice(...gap), types: new Set(), within: [], at: at + l.block.prefix, gap: true });
+      at = gap[1];
       continue;
     }
     const end = atoms.find((a) => a.from === at)?.to ?? at + 1;
@@ -279,7 +348,8 @@ function lettersOf(l: Line, math: boolean): Letter[] {
       ch: text.slice(at, end),
       types: new Set(around.filter((s) => isStrict(s.type)).map((s) => s.type)),
       within: around.filter((s) => !isStrict(s.type)),
-      at: at + l.block.prefix
+      at: at + l.block.prefix,
+      gap: false
     });
     at = end;
   }
@@ -445,7 +515,7 @@ export function toggleType(text: string, blocks: Block[], from: number, to: numb
       for (const l of letters.slice(a, b)) {
         if (!box) {
           if (active) l.types.delete(type);
-          else l.types.add(type);
+          else if (!l.gap) l.types.add(type);
         } else if (active) l.within = l.within.filter((s) => s.type !== 'code');
       }
       if (box && !active) enclose(letters, a, b, box);
@@ -472,9 +542,11 @@ const added = (type: SpanType): Span => ({ type, from: -1, openTo: -1, closeFrom
 
 /** Met les lettres [f, t) dans `box`, élargi pour ne couper ni lien ni carte. */
 function enclose(letters: Letter[], f: number, t: number, box: Span): void {
+  if (letters.slice(f, t).some((l) => l.gap)) return;
   let from = f;
   let to = t;
-  const sealed = (l: Letter): Span[] => l.within.slice(0, l.within.findIndex((s) => s.type === 'code') >= 0 ? l.within.findIndex((s) => s.type === 'code') : undefined);
+  // Rien ne se met dans un code : tout s'y lit tel quel.
+  const sealed = (l: Letter): Span[] => l.within.filter((s) => s.type !== 'code');
   const shared = (): number => {
     let depth = 0;
     for (;;) {
@@ -507,7 +579,8 @@ export function hide(text: string, blocks: Block[], from: number, to: number, n:
     math,
     (letters, a, b) => {
       const some = letters.slice(a, b);
-      if (some.some((l) => l.within.some((s) => s.type === 'cloze'))) return;
+      // Un mot déjà caché, ou une question : la ligne est déjà une carte.
+      if (letters.some((l) => l.gap) || some.some((l) => l.within.some((s) => s.type === 'cloze'))) return;
       hidden = true;
       enclose(letters, a, b, added('cloze'));
     },
@@ -608,5 +681,3 @@ export function renumber(lines: string[], i: number): { line: number; text: stri
   }
   return out;
 }
-
-export { readBlocks };
