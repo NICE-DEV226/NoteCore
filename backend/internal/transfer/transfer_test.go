@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -722,5 +723,21 @@ func TestRestoreBackupRefuseUneArborescenceCorrompue(t *testing.T) {
 	}
 	if got, err := svc2.GetNote(ctx, keep.ID); err != nil || got.Title != "à préserver" {
 		t.Errorf("la base courante doit rester intacte : %v", err)
+	}
+}
+
+func TestTailleMaximaleDUneSauvegarde(t *testing.T) {
+	entry := func(compressed uint64) *zip.File {
+		return &zip.File{FileHeader: zip.FileHeader{CompressedSize64: compressed}}
+	}
+	const mib = 1 << 20
+	if got := maxDatabaseBytes(entry(5 * 1024)); got != trustedDatabaseBytes {
+		t.Errorf("archive minuscule : borne %d, attendu %d", got, trustedDatabaseBytes)
+	}
+	if got := maxDatabaseBytes(entry(3000 * mib)); got < 3000*mib {
+		t.Errorf("3 Gio de pièces jointes refusés : borne %d", got)
+	}
+	if got := maxDatabaseBytes(entry(math.MaxUint64)); got <= 0 {
+		t.Errorf("taille annoncée absurde : borne %d", got)
 	}
 }

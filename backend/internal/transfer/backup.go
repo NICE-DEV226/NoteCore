@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"time"
@@ -26,13 +27,25 @@ const (
 	// backupFormatVersion est la version du conteneur de sauvegarde
 	// (la disposition de l'archive et du manifeste, pas le schéma).
 	backupFormatVersion = 1
-	// maxDatabaseBytes borne la base décompressée : au-delà, refus.
-	maxDatabaseBytes int64 = 512 << 20 // 512 Mio
+	// trustedDatabaseBytes : taille décompressée toujours acceptée.
+	trustedDatabaseBytes int64 = 512 << 20 // 512 Mio
+	// maxCompressionRatio borne les bases plus grosses. Les pièces jointes ne
+	// se compressent presque pas et le texte autour de 10:1 ; une bombe zip
+	// approche 1000:1.
+	maxCompressionRatio = 100
 	// maxManifestBytes borne la lecture du manifeste en mémoire.
 	maxManifestBytes int64 = 1 << 20 // 1 Mio
 	// maxArchiveEntries borne le nombre d'entrées de l'archive.
 	maxArchiveEntries = 64
 )
+
+// maxDatabaseBytes borne la base décompressée d'une archive. Une limite fixe
+// rendrait irrécupérable la sauvegarde d'un carnet riche en pièces jointes,
+// créée sans erreur : la borne suit donc la taille de l'archive.
+func maxDatabaseBytes(entry *zip.File) int64 {
+	compressed := min(entry.CompressedSize64, math.MaxInt64/maxCompressionRatio)
+	return max(trustedDatabaseBytes, int64(compressed)*maxCompressionRatio)
+}
 
 // tablesBackup liste les tables qu'une sauvegarde exploitable doit
 // contenir au minimum. Une base à l'intégrité correcte mais au schéma
@@ -295,7 +308,8 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 		if entry.Name != "notecore.db" {
 			continue
 		}
-		if entry.UncompressedSize64 > uint64(maxDatabaseBytes) {
+		limit := maxDatabaseBytes(entry)
+		if entry.UncompressedSize64 > uint64(limit) {
 			return "", fmt.Errorf("base sauvegardée trop volumineuse (%d octets)", entry.UncompressedSize64)
 		}
 		tmp, err := os.CreateTemp("", "notecore-restore-*.db")
@@ -305,11 +319,11 @@ func extractDatabase(path string, expectedSize int64) (string, error) {
 		reader, err := entry.Open()
 		var written int64
 		if err == nil {
-			written, err = io.Copy(tmp, io.LimitReader(reader, maxDatabaseBytes+1))
+			written, err = io.Copy(tmp, io.LimitReader(reader, limit+1))
 			reader.Close()
 		}
 		switch {
-		case err == nil && written > maxDatabaseBytes:
+		case err == nil && written > limit:
 			err = fmt.Errorf("base extraite trop volumineuse (%d octets)", written)
 		case err == nil && expectedSize > 0 && written != expectedSize:
 			err = fmt.Errorf("taille extraite divergente : %d octets lus, %d annoncés", written, expectedSize)
@@ -569,7 +583,8 @@ func ValidateBackup(path string) (*BackupManifest, error) {
 	if manifestEntry == nil {
 		return nil, fmt.Errorf("archive incomplète : le manifeste est absent")
 	}
-	if dbEntry.UncompressedSize64 > uint64(maxDatabaseBytes) {
+	limit := maxDatabaseBytes(dbEntry)
+	if dbEntry.UncompressedSize64 > uint64(limit) {
 		return nil, fmt.Errorf("sauvegarde trop volumineuse (%d octets)", dbEntry.UncompressedSize64)
 	}
 	if manifestEntry.UncompressedSize64 > uint64(maxManifestBytes) {
@@ -599,11 +614,11 @@ func ValidateBackup(path string) (*BackupManifest, error) {
 	if manifest.Size <= 0 {
 		return nil, fmt.Errorf("manifeste invalide : taille absente")
 	}
-	if manifest.Size > maxDatabaseBytes {
+	if manifest.Size > limit {
 		return nil, fmt.Errorf("sauvegarde trop volumineuse (%d octets)", manifest.Size)
 	}
 
-	sha, size, err := checksumZipEntry(dbEntry, maxDatabaseBytes)
+	sha, size, err := checksumZipEntry(dbEntry, limit)
 	if err != nil {
 		return nil, err
 	}
