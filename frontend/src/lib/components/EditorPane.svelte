@@ -779,6 +779,7 @@
                   content={note.content}
                   spellcheck={$display.spellcheck}
                   onChange={(text) => applyContent(text, true)}
+                  oncancel={() => setMode('edit')}
                 />
               {/key}
             {:else if mode === 'mindmap'}
