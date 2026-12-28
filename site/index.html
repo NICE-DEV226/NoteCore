@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoteCore : vos notes, et ce que vous en retenez</title>
+<meta name="description" content="Une application de bureau pour écrire, retrouver et mémoriser. Hors ligne, sans compte, en Markdown. Windows, Linux et macOS.">
+<meta name="theme-color" content="#1a2733">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NoteCore : vos notes, et ce que vous en retenez">
+<meta property="og:description" content="Une application de bureau pour écrire, retrouver et mémoriser. Hors ligne, sans compte, en Markdown.">
+<meta property="og:image" content="https://nice-dev226.github.io/NoteCore/images/partage.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icone.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="page.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<header class="rail">
+  <a class="mark" href="#haut" aria-label="NoteCore, haut de page">
+    <svg viewBox="0 0 100 110" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M0 18 32 0 78 31V2L100 18V92L68 110 22 79V108L0 92ZM32 37V73H68V37Z"/><rect class="core" x="39" y="44" width="22" height="22"/></svg>
+  </a>
+  <a class="cards" href="#rappel" hidden><span class="stack" aria-hidden="true"></span><span class="tally"></span></a>
+  <a class="source" href="https://github.com/NICE-DEV226/NoteCore">Code source</a>
+</header>
+
+<main id="contenu">
+<section class="hero" id="haut">
+  <h1>Vos notes, et ce que vous en <mark class="pass">retenez</mark>.</h1>
+  <div class="split">
+    <div class="pitch">
+      <p>NoteCore est une application de bureau pour écrire, retrouver et mémoriser. Elle marche sans Internet et sans compte.</p>
+      <a class="button" data-download href="https://github.com/NICE-DEV226/NoteCore/releases/latest">Télécharger NoteCore</a>
+      <p class="small">Gratuit et libre, pour Windows, Linux et macOS.</p>
+    </div>
+    <article class="note" aria-labelledby="note-title">
+      <p class="hint" id="hint">Essayez : cliquez sur un mot à retenir.</p>
+      <h2 id="note-title">La courbe de l'oubli</h2>
+      <p id="text">En <b>1885</b>, le psychologue <b>Hermann Ebbinghaus</b> publie une expérience faite sur lui-même. Il apprend des listes de <b>syllabes</b> sans aucun sens, puis les réapprend plus tard. Au bout d'<b>un jour</b>, il n'économise déjà plus qu'<b>un tiers</b> du temps. Ensuite, l'oubli <b>ralentit</b>.</p>
+    </article>
+  </div>
+</section>
+
+<section class="write">
+  <div class="head">
+    <h2>Vous écrivez, la mise en forme <mark class="pass">suit</mark>.</h2>
+    <p>Aucun symbole à l'écran. Le fichier, lui, reste du Markdown : n'importe quel éditeur l'ouvrira dans dix ans.</p>
+  </div>
+  <figure class="app">
+    <img src="images/application.webp" width="2200" height="1367" alt="NoteCore : les dossiers et les étiquettes à gauche, la liste des notes au milieu, une note sur SQL à droite avec deux mots cachés, surlignés en jaune.">
+    <figcaption>Captures faites avec des notes d'exemple.</figcaption>
+  </figure>
+</section>
+
+<section class="file">
+  <h2>Sortez vos notes quand vous voulez.</h2>
+  <div class="versions">
+    <figure>
+      <figcaption>Dans NoteCore</figcaption>
+      <div class="seen">
+        <p class="t">Photosynthèse</p>
+        <p>Elle se déroule dans les <mark>chloroplastes</mark>, en <strong>deux phases</strong>.</p>
+        <ul class="todo"><li><i class="done"></i>Relire le chapitre 4</li><li><i></i>Refaire le schéma</li></ul>
+      </div>
+    </figure>
+    <figure>
+      <figcaption>Dans le fichier exporté</figcaption>
+<pre>---
+title: "Photosynthèse"
+---
+Elle se déroule dans les {{c1::chloroplastes}},
+en **deux phases**.
+
+- [x] Relire le chapitre 4
+- [ ] Refaire le schéma</pre>
+    </figure>
+  </div>
+</section>
+
+<section class="sort">
+  <img src="images/classer.webp" width="604" height="940" loading="lazy" alt="La vue « À classer » : trois notes sans dossier, chacune avec un dossier proposé, une mention « Très probable » ou « Probable » et un bouton Ranger.">
+  <div>
+    <h2>Il propose un dossier. C'est <mark class="pass">vous</mark> qui rangez.</h2>
+    <p>Écrivez d'abord, classez plus tard. NoteCore compare chaque note sans dossier à celles que vous avez déjà rangées, sur votre ordinateur, et propose sa place.</p>
+    <p>Une recherche parcourt le texte de toutes les notes. Les cases à cocher, où qu'elles soient, se retrouvent sur une seule page.</p>
+  </div>
+</section>
+
+<section class="memory" aria-labelledby="memory-title">
+  <h2 id="memory-title">Voyez ce que vous allez oublier.</h2>
+  <p>Chaque carré est une carte. Il rapetisse à mesure qu'elle s'efface. Avancez dans le temps :</p>
+  <div class="time">
+    <output id="state" for="day"></output>
+    <input id="day" type="range" min="0" max="90" value="0" aria-label="Nombre de jours sans réviser">
+    <div class="ticks" aria-hidden="true"><span>Aujourd'hui</span><span>1 mois</span><span>2 mois</span><span>3 mois</span></div>
+  </div>
+  <div id="rows" class="rows"></div>
+  <p class="small">Cartes d'exemple, avec la courbe d'oubli de <a href="https://github.com/open-spaced-repetition/fsrs4anki/wiki/ABC-of-FSRS">FSRS</a>, celle qu'utilise l'application. Une révision au bon moment rend au carré toute sa taille.</p>
+</section>
+
+<section class="private">
+  <h2>Rien ne quitte votre ordinateur sans vous.</h2>
+  <div class="columns">
+    <div>
+      <h3>Une seule base, chez vous</h3>
+      <p>Notes, fichiers joints et révisions tiennent dans un fichier. Vous savez où il est, vous le sauvegardez, vous le restaurez.</p>
+    </div>
+    <div>
+      <h3>Partager sans Internet</h3>
+      <p>Un fichier sur une clé, ou un envoi direct entre deux appareils du même réseau. Le lien sert une fois et expire en dix minutes.</p>
+    </div>
+    <div>
+      <h3>Quand il se connecte</h3>
+      <p>Pour voir s'il existe une nouvelle version, ce que vous pouvez désactiver, et la télécharger si vous l'acceptez. Quand vous cliquez sur un lien ou une image distante. Et sous Windows, pour installer WebView2 s'il manque.</p>
+    </div>
+  </div>
+</section>
+
+<section class="recall" id="rappel" aria-labelledby="recall-title">
+  <h2 id="recall-title">Et vous, <span>qu'avez-vous</span> retenu ?</h2>
+  <div class="card" aria-live="polite">
+    <p class="origin" id="origin">Une carte tirée de la note du haut de la page.</p>
+    <p class="question" id="question">En 1885, le psychologue <span class="blank">Hermann Ebbinghaus</span> publie une expérience faite sur lui-même.</p>
+    <div class="answers" id="answers" hidden></div>
+  </div>
+</section>
+
+<section class="get" id="telecharger">
+  <h2>Installer NoteCore</h2>
+  <table>
+    <tbody>
+      <tr data-os="windows"><th scope="row">Windows 10 et 11</th><td>Installateur, sans droits administrateur</td><td><a data-file="windows-x64-setup.exe" href="https://github.com/NICE-DEV226/NoteCore/releases/latest">Télécharger<span class="hidden"> pour Windows</span></a></td></tr>
+      <tr data-os="linux"><th scope="row">Debian, Ubuntu</th><td>Paquet .deb, à partir de 22.04</td><td><a data-file="linux-amd64.deb" href="https://github.com/NICE-DEV226/NoteCore/releases/latest">Télécharger<span class="hidden"> pour Debian et Ubuntu</span></a></td></tr>
+      <tr data-os="linux"><th scope="row">Arch, Manjaro</th><td>Paquet pacman</td><td><a data-file="x86_64.pkg.tar.zst" href="https://github.com/NICE-DEV226/NoteCore/releases/latest">Télécharger<span class="hidden"> pour Arch</span></a></td></tr>
+      <tr data-os="linux"><th scope="row">Autres Linux</th><td>Archive avec script d'installation</td><td><a data-file="linux-x64.tar.gz" href="https://github.com/NICE-DEV226/NoteCore/releases/latest">Télécharger<span class="hidden"> l'archive Linux</span></a></td></tr>
+      <tr data-os="macos"><th scope="row">macOS</th><td>Apple Silicon et Intel</td><td><a data-file="macos-universal.zip" href="https://github.com/NICE-DEV226/NoteCore/releases/latest">Télécharger<span class="hidden"> pour macOS</span></a></td></tr>
+    </tbody>
+  </table>
+  <p>Windows et macOS affichent un avertissement au premier lancement : les applications n'ont pas de certificat payant. Le <a href="https://github.com/NICE-DEV226/NoteCore/blob/main/docs/installation.md">guide d'installation</a> explique quoi faire et comment vérifier les fichiers.</p>
+  <div class="limits">
+    <h3>Ce que NoteCore ne fait pas</h3>
+    <p>Synchroniser vos notes avec un téléphone, écrire à plusieurs dans le même document, ajouter des extensions. Si c'est ce qu'il vous faut, prenez Obsidian, Joplin ou Notion.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>NoteCore est un logiciel libre, sous licence Apache 2.0.</p>
+  <nav aria-label="Liens"><a href="https://github.com/NICE-DEV226/NoteCore">Code source</a><a href="https://github.com/NICE-DEV226/NoteCore/blob/main/docs/utilisation.md">Guide d'utilisation</a><a href="https://github.com/NICE-DEV226/NoteCore/issues">Signaler un problème</a></nav>
+</footer>
+</body>
+</html>
