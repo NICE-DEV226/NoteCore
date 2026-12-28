@@ -87,6 +87,7 @@ const checks: [string, boolean][] = [];
   await queue.flush();
   queue.discard('a');
   checks.push(['note supprimée : la file se vide', await queue.flush()]);
+  checks.push(['… et l\'erreur disparaît', env.states.at(-1) === 'saved']);
 }
 
 let ok = true;

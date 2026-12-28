@@ -69,7 +69,11 @@ export class SaveQueue<P extends object, R> {
   }
 
   private async writeAll(): Promise<boolean> {
-    if (!this.hasPending) return true;
+    if (!this.hasPending) {
+      // Une note en échec a pu être supprimée : l'erreur n'a plus d'objet.
+      this.options.onState('saved');
+      return true;
+    }
     this.clearTimer();
     this.dirtySince = null;
     this.options.onState('saving');
