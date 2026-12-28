@@ -51,7 +51,15 @@
     <p>No symbols on the screen. The file itself stays Markdown, so any text editor will still open it in ten years.</p>
   </div>
   <figure class="app">
-    <img src="images/app-light.webp" width="2200" height="1375" alt="NoteCore: folders and tags on the left, the list of notes in the middle, and a note about network layers on the right with three highlighted words and a question with its answer.">
+    <fieldset class="themes">
+      <legend class="hidden">Theme of the capture</legend>
+      <label><input type="radio" name="theme" value="light" checked>Light</label>
+      <label><input type="radio" name="theme" value="dark">Dark</label>
+    </fieldset>
+    <div class="frames">
+      <img src="images/app-light.webp" width="2200" height="1375" alt="NoteCore: folders and tags on the left, the list of notes in the middle, and a note about network layers on the right with three highlighted words and a question with its answer.">
+      <img class="dark" src="images/app-dark.webp" width="2200" height="1375" loading="lazy" alt="The same note in the dark theme.">
+    </div>
     <figcaption>Captures made with sample notes.</figcaption>
   </figure>
 </section>

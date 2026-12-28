@@ -101,6 +101,17 @@ html:not(.js) .hint { display: none; }
 .write { padding-top: var(--gap); overflow: hidden; }
 .head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 1.5rem clamp(2rem, 6vw, 6rem); padding: 0 var(--side); }
 .app { margin: clamp(2rem, 5vw, 4rem) 0 0 var(--side); }
+.themes { display: flex; gap: 0.4rem; margin: 0 0 1rem; padding: 0; border: 0; }
+.themes label { position: relative; padding: 0.35rem 0.9rem; border: 1.5px solid var(--line); border-radius: 8px; font-weight: 650; cursor: pointer; }
+.themes label:hover { border-color: var(--soft); }
+.themes label:has(:checked) { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.themes label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.themes input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+/* Le thème sombre passe sur le clair de gauche à droite, comme le surligneur. */
+.frames { display: grid; }
+.frames img { grid-area: 1 / 1; }
+.frames .dark { clip-path: inset(0 100% 0 0); visibility: hidden; transition: clip-path 620ms var(--ease), visibility 0s 620ms; }
+.app:has([value=dark]:checked) .dark { clip-path: inset(0); visibility: visible; transition: clip-path 620ms var(--ease); }
 .app img { display: block; width: calc(100% + 2px); height: auto; border: 1px solid var(--line); border-right: 0; border-radius: 12px 0 0 12px; box-shadow: 0 30px 70px -20px oklch(0.25 0.03 250 / 0.28); }
 figcaption { color: var(--soft); font-size: 0.9375rem; }
 .app figcaption { margin-top: 1rem; }
