@@ -23,18 +23,31 @@
 
   // Le composant est remonté par note ({#key}) : le contenu initial est
   // capturé une fois, les frappes suivantes passent par onChange.
-  function initialNodes(): Node[] {
-    return parseOutline(content, nid);
+  function initialContent(): string {
+    return content;
   }
-  let nodes = $state(initialNodes());
+  /** Dernier texte lu ou émis : tout autre contenu vient de l'extérieur. */
+  let known = initialContent();
+  let nodes = $state(parseOutline(known, nid));
   /** Ids des nœuds dont les enfants sont repliés. */
   let collapsed = $state<Set<number>>(new Set());
   /** Nœud racine du zoom (null = plan entier). */
   let zoomId = $state<number | null>(null);
   let inputs = $state<HTMLInputElement[]>([]);
 
+  // Version rétablie, annulation, fichier joint… : le plan affiché doit suivre,
+  // sinon la frappe suivante réécrirait l'ancien texte par-dessus.
+  $effect.pre(() => {
+    if (content === known) return;
+    known = content;
+    nodes = parseOutline(content, nid);
+    collapsed = new Set();
+    zoomId = null;
+  });
+
   function emit(): void {
-    onChange(serializeOutline(nodes));
+    known = serializeOutline(nodes);
+    onChange(known);
   }
 
   function hasChildren(index: number): boolean {
