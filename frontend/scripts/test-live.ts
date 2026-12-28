@@ -4,6 +4,7 @@ import { renderMarkdown } from '../src/lib/editor/markdown.ts';
 import { hiddenRanges, parseInline } from '../src/lib/editor/live/inline.ts';
 import { isProse, readBlocks } from '../src/lib/editor/live/blocks.ts';
 import * as edit from '../src/lib/editor/live/edit.ts';
+import { toggleNthTask } from '../src/lib/utils/editorText.ts';
 import { nextClozeNumber, questionBreak, questionLine } from '../src/lib/utils/cards.ts';
 
 let ok = true;
@@ -212,5 +213,8 @@ check('une réponse vide ne fait pas de carte', questionLine('x', ' '), null);
 check('un « :: » dans du code n’est pas un séparateur', questionBreak('`a :: b` et c'), null);
 check('… et n’empêche pas la carte', questionBreak('`a :: b` ? :: c'), [10, 14]);
 check('numéro de carte libre', nextClozeNumber('{{c1::a}} {{c4::b}}'), 5);
+
+const TASKS = '- [ ] un\n```\n- [ ] code\n```\n> - [x] deux';
+check('cocher la bonne case dans l’aperçu', [toggleNthTask(TASKS, 0), toggleNthTask(TASKS, 1), toggleNthTask(TASKS, 2)], [TASKS.replace('[ ] un', '[x] un'), TASKS.replace('[x] deux', '[ ] deux'), null]);
 
 process.exit(ok ? 0 : 1);
