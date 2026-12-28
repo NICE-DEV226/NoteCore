@@ -82,9 +82,9 @@ function makeNote(
 }
 
 function buildSeed(): { notes: Note[]; folders: Folder[] } {
-  const cours = makeFolder('Cours', 60 * 24 * 10);
-  const projets = makeFolder('Projets', 60 * 24 * 9);
-  const algo = makeFolder('Algorithmique', 60 * 24 * 7);
+  const cours = { ...makeFolder('Cours', 60 * 24 * 10), color: 'bleu' };
+  const projets = { ...makeFolder('Projets', 60 * 24 * 9), color: 'violet' };
+  const algo = { ...makeFolder('Algorithmique', 60 * 24 * 7), color: 'orange' };
 
   const notes: Note[] = [
     makeNote(
@@ -324,6 +324,37 @@ function cardView(c: MockCard): ReviewCard {
 
 const eod = () => new Date(new Date().setHours(24, 0, 0, 0)).getTime();
 
+// D'autres matières, pour voir l'accueil d'un étudiant en cours d'année.
+{
+  const more: Array<[string, string, string, string[]]> = [
+    ['Anglais', 'jaune', 'Vocabulaire du climat', [
+      'drought :: sécheresse', 'flood :: inondation', 'sea level rise :: montée des eaux', 'greenhouse gas :: gaz à effet de serre',
+      'renewable energy :: énergie renouvelable', 'carbon footprint :: empreinte carbone', 'wildfire :: feu de forêt',
+      'to curb emissions :: freiner les émissions', 'endangered species :: espèce menacée', 'heatwave :: canicule',
+      'to tackle :: s’attaquer à', 'landfill :: décharge', 'sustainable :: durable', 'fossil fuel :: combustible fossile',
+      'to melt :: fondre', 'ice sheet :: calotte glaciaire', 'crop :: culture', 'shortage :: pénurie', 'livestock :: bétail',
+      'to deplete :: épuiser', 'awareness :: prise de conscience', 'policy :: politique publique'
+    ]],
+    ['Biologie cellulaire', 'vert', 'La cellule eucaryote', [
+      'Où se fait la respiration cellulaire ? :: La mitochondrie', 'Où se fait la photosynthèse ? :: Le chloroplaste',
+      'Que fait un ribosome ? :: Il assemble les protéines', 'Que contient le noyau ? :: L’ADN',
+      'Rôle de l’appareil de Golgi ? :: Trier et modifier les protéines', 'Rôle du lysosome ? :: Digérer les déchets',
+      'De quoi est faite la membrane ? :: Une bicouche lipidique', 'Phases de la mitose ? :: Prophase, métaphase, anaphase, télophase',
+      'Combien d’ATP pour un glucose ? :: Environ 30', 'Qu’est-ce que l’osmose ? :: Le passage de l’eau à travers la membrane',
+      'Que fait l’ARN messager ? :: Il porte la copie d’un gène', 'Qu’est-ce que l’apoptose ? :: La mort programmée de la cellule'
+    ]],
+    ['Histoire', 'rouge', 'L’Europe de 1815 à 1914', [
+      'Congrès de Vienne ? :: 1815', 'Printemps des peuples ? :: 1848', 'Unité italienne ? :: 1861', 'Unité allemande ? :: 1871',
+      'Conférence de Berlin ? :: 1884-1885', 'Entente cordiale ? :: 1904', 'Attentat de Sarajevo ? :: 28 juin 1914'
+    ]]
+  ];
+  for (const [name, color, title, lines] of more) {
+    const folder = { ...makeFolder(name, 60_000), color };
+    seed.folders.push(folder);
+    seed.notes.push(makeNote(title, `# ${title}\n\n${lines.join('\n')}`, folder.id, [], 60 * 24 * 9));
+  }
+}
+
 // Quelques cartes d'exemple, écrites comme le ferait un utilisateur.
 {
   const extra: Record<string, string> = {
@@ -337,8 +368,11 @@ const eod = () => new Date(new Date().setHours(24, 0, 0, 0)).getTime();
     deriveCards(n.id, n.content);
   }
   mockCards.forEach((c, i) => {
-    if (i % 3 === 0) Object.assign(c, { state: 2, reps: 3, due: Date.now() - 3_600_000, last: Date.now() - 4 * 86_400_000 });
-    if (i % 3 === 1) Object.assign(c, { state: 2, reps: 5, due: Date.now() + 5 * 86_400_000, last: Date.now() - 86_400_000 });
+    // Une carte sur trois est due, une sur trois apprise récemment ; au-delà
+    // des premières, les anciennetés et les stabilités varient.
+    const wave = (i * 7) % 11;
+    if (i % 3 === 0) Object.assign(c, { state: 2, reps: 3, due: Date.now() + (i < 9 ? -3_600_000 : wave * 86_400_000), last: Date.now() - (4 + wave * 3) * 86_400_000 });
+    if (i % 3 === 1 || (i > 9 && wave > 3)) Object.assign(c, { state: 2, reps: 2 + (wave % 5), due: Date.now() + 5 * 86_400_000, last: Date.now() - (1 + wave) * 86_400_000 });
   });
 }
 
