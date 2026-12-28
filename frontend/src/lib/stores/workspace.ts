@@ -420,7 +420,14 @@ export async function createDailyNote(): Promise<void> {
  */
 export function updateSelected(patch: NotePatch): void {
   const id = get(selectedNoteId);
-  if (!id) return;
+  if (id) updateNote(id, patch);
+}
+
+/**
+ * Même chose pour une note désignée : à employer après une attente, quand
+ * l'utilisateur a pu ouvrir une autre note entre-temps.
+ */
+export function updateNote(id: string, patch: NotePatch): void {
   let updatedNote: Note | null = null;
   notes.update((list) =>
     list.map((n) => {
