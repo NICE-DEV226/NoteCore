@@ -17,6 +17,7 @@
   import { filesOpen, openAttachmentViewer } from '../stores/files';
   import { trashOpen } from '../stores/workspace';
   import EmptyState from './EmptyState.svelte';
+  import MemorySquares from './MemorySquares.svelte';
   import Menu from './Menu.svelte';
   import MarkdownPreview from '../editor/MarkdownPreview.svelte';
   import BrainstormEditor from '../editor/BrainstormEditor.svelte';
@@ -37,7 +38,8 @@
   import { display } from '../stores/display';
   import { acceptSuggestion, covers, createNote, currentView, homeOpen, inboxSuggestions, notes, splitNoteId, splitOpen } from '../stores/workspace';
   import { folderPath, pathLabel } from '../utils/folders';
-  import { startReview } from '../stores/review';
+  import { memory, startReview } from '../stores/review';
+  import { recall } from '../utils/memory';
   import { nextClozeNumber } from '../utils/cards';
   import { formatFullDate, formatRelative, countWords } from '../utils/format';
   import { api } from '../api/client';
@@ -322,6 +324,16 @@
       el.setSelectionRange(start + lead.length, start + lead.length + 'Question'.length);
     });
   }
+
+  /** Les carrés de mémoire de cette note ; au-delà de seize, le nombre suffit. */
+  const recalls = $derived.by(() => {
+    const map = $memory;
+    const id = note?.id;
+    if (!map || !id) return [];
+    const now = Date.now();
+    const mine = map.cards.filter((c) => c.noteId === id);
+    return mine.length <= 16 ? mine.map((c) => recall(map, c, now)) : [];
+  });
 
   let cardInfo = $state<NoteCards | null>(null);
   $effect(() => {
@@ -831,7 +843,7 @@
         <span>{readingMinutes} min de lecture</span>
         {#if cardInfo && cardInfo.cards > 0}
           <button class="cards-chip" title="Réviser maintenant" onclick={() => void startReview()}>
-            <Icon name="layers" size={12} />
+            {#if recalls.length > 0}<span class="recalls" style:--w="{recalls.length * 11}px"><MemorySquares values={recalls} /></span>{:else}<Icon name="layers" size={12} />{/if}
             {cardInfo.cards} carte{cardInfo.cards > 1 ? 's' : ''}
             {#if cardInfo.due > 0}· {cardInfo.due} à réviser{/if}
           </button>
@@ -1327,6 +1339,12 @@
     font: inherit;
     font-weight: 600;
     cursor: pointer;
+  }
+  /* Seize carrés au plus, sur une ligne : la grille s'ajuste à la largeur. */
+  .recalls {
+    display: grid;
+    width: var(--w);
+    height: 11px;
   }
   .cards-chip:hover {
     background: var(--accent-soft);
