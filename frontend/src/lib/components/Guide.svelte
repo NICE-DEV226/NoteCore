@@ -39,14 +39,14 @@ Ceci est une note d'exemple : modifiez-la ou supprimez-la, elle est à vous.
 
 ## Écrire
 
-Le texte est du **Markdown** : *italique*, ==surlignage==, \`code\`, listes, citations, tableaux…
+Le texte s'affiche tel qu'il se lira : **gras**, *italique*, ==surligné==, listes, citations, tableaux…
 
 - Le titre se tape en haut, l'enregistrement est automatique.
-- Le mode « Scinder », en haut à droite, montre le rendu en direct.
+- « Insérer », au-dessus du texte, ajoute une image, un fichier ou un tableau.
 
 ## Réviser
 
-Cachez un mot pour vous tester : le {{c1::noyau}} gère les {{c2::processus}} et la mémoire.
+Pour vous tester, choisissez un mot puis « Carte » : le {{c1::noyau}} gère les {{c2::processus}} et la mémoire.
 
 Quelle touche retourne une carte ? :: Espace
 
@@ -123,11 +123,11 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
           {:else if step === 1}
             <h2 id="guide-title">Écrivez, l'enregistrement se fait seul.</h2>
             <p class="lead">
-              Tapez en Markdown ou servez-vous de la barre au-dessus du texte. En haut à droite, choisissez
-              comment voir la note : texte, aperçu, les deux côte à côte, plan ou carte mentale.
+              La note s'affiche comme elle se lira, et la barre au-dessus du texte la met en forme. En haut
+              à droite, voyez-la aussi en lecture, en plan ou en carte mentale.
             </p>
             <ul class="points">
-              <li><Icon name="type" size={16} /><span>Titres <code>#</code>, <strong>gras</strong> <code>**</code>, <em>italique</em> <code>*</code>, listes, citations, tableaux, code.</span></li>
+              <li><Icon name="type" size={16} /><span>Vous connaissez le Markdown ? Tapez-le : <code>#</code> et une espace font un titre, <code>-</code> une liste. Les symboles s'effacent aussitôt.</span></li>
               <li><Icon name="paperclip" size={16} /><span>Le menu <strong>Insérer</strong> ajoute une image, un fichier, un tableau, un bloc de code.</span></li>
               <li><Icon name="undo" size={16} /><span><kbd>{mod}</kbd> <kbd>Z</kbd> annule, <kbd>{mod}</kbd> <kbd>B</kbd> met en gras, <kbd>{mod}</kbd> <kbd>\</kbd> ne garde que le texte à l'écran.</span></li>
             </ul>
@@ -146,13 +146,14 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
           {:else if step === 3}
             <h2 id="guide-title">Écrivez une carte, NoteCore planifie la révision.</h2>
             <p class="lead">
-              Il n'y a rien à recopier : les cartes vivent dans la note. Cachez un mot, ou posez une question.
+              Choisissez un mot puis « Carte » pour le cacher. Sans rien choisir, « Carte » demande une
+              question et sa réponse. Tout reste dans la note.
             </p>
             <div class="example">
               <div>
                 <strong>Vous écrivez</strong>
-                <p>Le <code>{'{{c1::noyau}}'}</code> gère les processus.</p>
-                <p><code>Quelle touche retourne une carte ? :: Espace</code></p>
+                <p>Le <mark class="hidden-word">noyau</mark> gère les processus.</p>
+                <p class="qa"><b>Quelle touche retourne une carte ?</b><br />Espace</p>
               </div>
               <div>
                 <strong>Vous révisez</strong>
@@ -281,6 +282,12 @@ Cliquez sur « Réviser », à gauche, pour essayer ces trois cartes.
   }
   .example p {
     margin: 0.4rem 0 0;
+  }
+  .hidden-word {
+    padding: 0.05em 0.2em;
+    border-bottom: 2px solid var(--accent);
+    background: var(--accent-soft);
+    color: inherit;
   }
   .blank {
     display: inline-block;
