@@ -47,6 +47,8 @@ type NoteCore struct {
 	tempDirs    []string
 	// Commande à lancer une fois l'application fermée (mise à jour).
 	afterExit *exec.Cmd
+	// Retient la fermeture jusqu'à la dernière écriture, voir closing.go.
+	closing *closeGuard
 	// Dossier des données de l'utilisateur, montré dans le guide de prise en main.
 	dataDir string
 }
@@ -55,7 +57,9 @@ func New(svc *notes.Service, db *sql.DB) *NoteCore {
 	if db == nil {
 		panic("bindings : base absente")
 	}
-	return &NoteCore{svc: svc, prefs: preferences.New(db), rev: review.New(db), db: db, shares: share.NewManager(), exporter: exporter.New(svc)}
+	n := &NoteCore{svc: svc, prefs: preferences.New(db), rev: review.New(db), db: db, shares: share.NewManager(), exporter: exporter.New(svc)}
+	n.closing = n.newCloseGuard()
+	return n
 }
 
 // Startup reçoit le contexte du runtime Wails (appelé automatiquement).

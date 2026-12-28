@@ -397,6 +397,18 @@ class WailsAdapter implements NoteCoreApi {
     return rt.EventsOn('notecore:update-progress', (pct) => listener(Number(pct)));
   }
 
+  onCloseRequest(listener: () => void): () => void {
+    return window.runtime?.EventsOn?.('notecore:close-request', listener) ?? (() => {});
+  }
+
+  async confirmClose(): Promise<void> {
+    await this.svc.ConfirmClose();
+  }
+
+  async cancelClose(): Promise<void> {
+    await this.svc.CancelClose();
+  }
+
   async openExternal(url: string): Promise<void> {
     // Fourni par le runtime Wails (hors des bindings Go). Sans lui, un lien
     // remplacerait l'interface dans la fenêtre de l'application.

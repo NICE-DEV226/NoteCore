@@ -1,9 +1,46 @@
 package bindings
 
 import (
+	"context"
 	"sync"
 	"time"
+
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+const (
+	closeRequestEvent = "notecore:close-request"
+	// Au-delà du busy_timeout de SQLite (5 s), une écriture a répondu.
+	closeTimeout = 8 * time.Second
+)
+
+// BeforeClose est le hook Wails de fermeture. true = la fenêtre reste.
+func (n *NoteCore) BeforeClose(context.Context) bool {
+	return n.closing.hold()
+}
+
+// ConfirmClose ferme l'application : l'interface a tout écrit, ou
+// l'utilisateur accepte de perdre ce qui n'a pas pu l'être.
+func (n *NoteCore) ConfirmClose() {
+	n.closing.accept()
+}
+
+// CancelClose garde l'application ouverte, et abandonne le lancement prévu
+// après la fermeture : l'utilisateur continue d'écrire.
+func (n *NoteCore) CancelClose() {
+	n.mu.Lock()
+	n.afterExit = nil
+	n.mu.Unlock()
+	n.closing.cancel()
+}
+
+func (n *NoteCore) newCloseGuard() *closeGuard {
+	return &closeGuard{
+		timeout: closeTimeout,
+		ask:     func() { wailsruntime.EventsEmit(n.callContext(), closeRequestEvent) },
+		quit:    func() { wailsruntime.Quit(n.callContext()) },
+	}
+}
 
 // closeGuard retient la fermeture de la fenêtre le temps que l'interface
 // écrive la dernière saisie : l'autosauvegarde vit côté interface, et Wails

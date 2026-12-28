@@ -122,10 +122,12 @@ func run() error {
 		// étroit pour une fenêtre à demi-écran sur un portable ou sous
 		// gestionnaire de fenêtres en mosaïque, assez large pour garder
 		// les trois zones lisibles (Workbench.svelte).
-		MinWidth:   720,
-		MinHeight:  560,
-		OnStartup:  api.Startup,
-		OnShutdown: func(context.Context) { api.Shutdown() },
+		MinWidth:  720,
+		MinHeight: 560,
+		OnStartup: api.Startup,
+		// La dernière saisie est écrite avant que la fenêtre disparaisse.
+		OnBeforeClose: api.BeforeClose,
+		OnShutdown:    func(context.Context) { api.Shutdown() },
 		Linux: &linux.Options{
 			Icon:        appIcon,
 			ProgramName: "notecore",

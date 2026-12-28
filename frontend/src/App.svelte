@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
   import Brand from './lib/components/Brand.svelte';
+  import CloseGuard from './lib/components/CloseGuard.svelte';
   import Workbench from './routes/Workbench.svelte';
   import { initWorkspace, loaded } from './lib/stores/workspace';
   import { watchSystemThemeChanges, loadPreferences } from './lib/stores/appTheme';
@@ -53,6 +54,8 @@
     void startWorkspace();
   });
 </script>
+
+<CloseGuard />
 
 {#if bootState === 'ready'}
   <div transition:fade={{ duration: 250 }}>

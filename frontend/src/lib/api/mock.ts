@@ -883,6 +883,13 @@ export const mockApi: NoteCoreApi = {
     return () => {};
   },
 
+  // Dans un navigateur, c'est `beforeunload` qui prévient.
+  onCloseRequest() {
+    return () => {};
+  },
+  async confirmClose() {},
+  async cancelClose() {},
+
   async openExternal(url: string) {
     window.open(url, '_blank', 'noopener,noreferrer');
   },
