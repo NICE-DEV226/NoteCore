@@ -38,14 +38,15 @@ Notes, dossiers, tags, recherche plein texte, mise en forme complète avec aper�
 
 **Écriture**
 
-- Éditeur Markdown et aperçu côte à côte.
+- La note se lit pendant qu'on l'écrit : le Markdown reste dans le fichier, ses symboles ne s'affichent pas. Qui préfère le taper le peut, et le mode *Markdown* montre le texte source.
+- Tableaux remplis case par case, liens vers une adresse ou vers une autre note.
 - Barre de mise en forme : titres, gras, italique, mise en évidence, code en ligne et en bloc, listes — à puces, ordonnée, cases à cocher —, citations, liens, images, séparateur, effacement de la mise en forme.
-- Raccourcis `Ctrl/Cmd+B` (gras) et `Ctrl/Cmd+I` (italique) dans l'éditeur.
+- Raccourcis `Ctrl/Cmd+B` (gras), `Ctrl/Cmd+I` (italique), `Ctrl/Cmd+J` (carte) et `Ctrl/Cmd+L` (lien) dans l'éditeur.
 - Pièces jointes locales : une image ou un fichier se joint à une note, 10 Mio au maximum par pièce jointe. Elles se **lisent dans NoteCore** (images, PDF, texte et code, Markdown, tableaux CSV, contenu d'une archive .zip, audio, vidéo) et se parcourent toutes depuis la vue **Fichiers**.
 
 **Révision**
 
-- Cartes écrites **dans la note** : `{{c1::mot caché}}`, `{{c1::mot::indice}}` ou une ligne `Question :: Réponse`. Pas de seconde copie à synchroniser.
+- Cartes écrites **dans la note** : choisissez un mot puis *Carte* pour le cacher, ou remplissez une question et sa réponse. Pas de seconde copie à synchroniser. Dans le fichier, elles s'écrivent `{{c1::mot::indice}}` et `Question :: Réponse`.
 - Séance au clavier (`Espace`, `1`–`4`, `Z` pour annuler), planifiée par l'algorithme **FSRS**, entièrement local.
 - **Carrés de mémoire** : chaque carte est un carré sur la ligne de son dossier. Il rapetisse à mesure que vous l'oubliez et se remplit quand vous la révisez.
 - **Curseur du temps** : sur l'accueil, avancez jusqu'à une échéance pour voir ce qu'il vous en restera si vous ne révisez pas d'ici là. Le calcul se fait sur votre ordinateur, à partir de vos réponses.
@@ -67,7 +68,7 @@ Notes, dossiers, tags, recherche plein texte, mise en forme complète avec aper�
 
 - Thème clair ou sombre, aligné sur le système par défaut.
 - Personnalisation : 27 polices embarquées (interface, texte, titres, code), taille, interligne, graisse, largeur, couleur d'accent, densité, préréglages. Ces réglages sont **locaux et sans effet sur la note** — le Markdown reste portable.
-- Palette de commandes (`Ctrl/Cmd+K`), modes Éditer / Scinder / Aperçu, mode concentration (`Ctrl/Cmd+\`), paramètres (`Ctrl/Cmd+,`).
+- Palette de commandes (`Ctrl/Cmd+K`), modes Éditer / Markdown / Aperçu / Brainstorm / Carte, mode concentration (`Ctrl/Cmd+\`), paramètres (`Ctrl/Cmd+,`).
 - Accessibilité : navigation clavier, focus piégé dans les boîtes de confirmation, annonces `aria-live`, contrastes texte/fond tenus au-dessus de 4,5:1.
 
 ## Fichiers joints, partage et import

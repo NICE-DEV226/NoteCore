@@ -1,26 +1,7 @@
 /**
- * Helpers purs de l'éditeur : calculs de lignes, nettoyage de mise en
- * forme, pièces jointes. Aucun état Svelte ici — tout est testable.
+ * Helpers purs de l'éditeur : pièces jointes, cases à cocher. Aucun état Svelte ici — tout est testable.
  */
-
-/** Bornes des lignes touchées par une sélection [start, end). */
-export function selectedLines(content: string, start: number, end: number) {
-  const lineStart = start === 0 ? 0 : content.lastIndexOf('\n', start - 1) + 1;
-  const nextBreak = content.indexOf('\n', end);
-  return { lineStart, blockEnd: nextBreak === -1 ? content.length : nextBreak };
-}
-
-/** Retire les marqueurs de mise en forme d'un fragment (§3.4). */
-export function cleanFormatText(text: string): string {
-  return text
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/==([^=]+)==/g, '$1')
-    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^>\s?/gm, '')
-    .replace(/^\s*([-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '');
-}
+import { readBlocks } from '../editor/live/blocks.ts';
 
 /** Borne miroir du backend : refuser tôt évite un aller-retour inutile. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -69,10 +50,6 @@ export function attachmentSize(bytes: number): string {
 
 // --- cases à cocher cliquables dans l'aperçu -------------------------------
 
-/** Reconnaît la même syntaxe que le moteur Markdown : item de liste
- *  dont le texte commence par `[ ]`, `[x]` ou `[X]`. */
-const TASK_LINE_RE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX])\]\s+/;
-
 /**
  * Bascule la n-ième case à cocher du document (ordre d'apparition, comme
  * les `data-task` attribués par l'aperçu). Renvoie le contenu modifié,
@@ -80,17 +57,10 @@ const TASK_LINE_RE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX])\]\s+/;
  * rien plutôt que de deviner.
  */
 export function toggleNthTask(content: string, index: number): string | null {
-  if (index < 0) return null;
   const lines = content.split('\n');
-  let seen = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(TASK_LINE_RE);
-    if (!m) continue;
-    seen++;
-    if (seen !== index) continue;
-    const mark = m[3].toLowerCase() === 'x' ? ' ' : 'x';
-    lines[i] = lines[i].replace(TASK_LINE_RE, `$1$2 [${mark}] `);
-    return lines.join('\n');
-  }
-  return null;
+  // Une case dans un bloc de code n'en est pas une : l'aperçu ne la compte pas.
+  const task = readBlocks(lines).filter((b) => b.done !== null)[index];
+  if (!task) return null;
+  lines[task.start] = lines[task.start].replace(/\[[ xX]\]/, task.done ? '[ ]' : '[x]');
+  return lines.join('\n');
 }

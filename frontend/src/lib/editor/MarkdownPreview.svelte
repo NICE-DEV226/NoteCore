@@ -65,9 +65,7 @@
       return;
     }
 
-    const input =
-      t.closest<HTMLInputElement>('input.md-task') ??
-      t.closest('label.md-task')?.querySelector<HTMLInputElement>('input.md-task');
+    const input = t.closest('label.md-task')?.querySelector('input');
     if (!input) return;
     e.preventDefault();
     const i = Number(input.dataset.task);
@@ -113,7 +111,7 @@
     let live = true;
     const created: string[] = [];
 
-    root.querySelectorAll<HTMLInputElement>('input.md-task').forEach((input, i) => {
+    root.querySelectorAll<HTMLInputElement>('label.md-task input').forEach((input, i) => {
       input.disabled = false;
       input.dataset.task = String(i);
     });

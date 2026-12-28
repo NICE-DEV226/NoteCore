@@ -631,3 +631,20 @@ textarea.input {
   color: var(--text);
   border-style: solid;
 }
+
+/* Carte « question, réponse » dans un texte mis en page (aperçu, versions, fichiers). */
+.md-card {
+  display: block;
+  margin: 0.4rem 0;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.md-question,
+.md-answer {
+  display: block;
+}
+.md-question {
+  font-weight: 600;
+}

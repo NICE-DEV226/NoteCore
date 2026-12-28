@@ -55,6 +55,8 @@ IA générative, comptes et synchronisation, collaboration, application mobile, 
 
 ### 3.1 Écrire une carte
 
+Personne n'a besoin de connaître cette syntaxe : l'éditeur la cache et l'écrit lui-même (ADR-010). Elle reste le format du fichier.
+
 | Syntaxe | Effet |
 |---|---|
 | `{{c1::mot caché}}` | Cache le passage. Les trous de même numéro sont révisés ensemble. |
@@ -63,7 +65,7 @@ IA générative, comptes et synchronisation, collaboration, application mobile, 
 
 - Les blocs de code et le code en ligne ne produisent jamais de carte.
 - Une syntaxe incomplète (`{{c1::sans fin`) reste du texte : l'utilisateur ne voit jamais d'erreur pendant qu'il tape.
-- L'éditeur propose deux boutons : cacher la sélection (numéro libre suivant), insérer une question.
+- Le bouton « Carte » cache les mots choisis (numéro libre suivant) ; sans rien choisir, il ouvre deux champs, question et réponse.
 - Dans l'aperçu d'une note, la réponse d'un trou reste lisible, mise en évidence.
 
 ### 3.2 Réviser

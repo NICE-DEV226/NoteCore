@@ -1,6 +1,10 @@
 /**
  * Helpers de présentation du texte et des dates (interface en français).
  */
+import { isProse, readBlocks } from '../editor/live/blocks.ts';
+import { hiddenRanges, parseInline } from '../editor/live/inline.ts';
+import { splitCells } from '../editor/markdown.ts';
+import { questionBreak } from './cards.ts';
 
 const unitsMinutes: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['minute', 60_000],
@@ -38,8 +42,8 @@ export function formatFullDate(iso: string): string {
 
 /** Compte de mots du contenu brut. */
 export function countWords(text: string): number {
-  const trimmed = text.trim();
-  return trimmed ? trimmed.split(/\s+/).length : 0;
+  // Une puce ou un trait de tableau n'est pas un mot.
+  return text.match(/\S*[\p{L}\p{N}]\S*/gu)?.length ?? 0;
 }
 
 /** Un fragment d'extrait de recherche : terme trouvé, ou texte de liaison. */
@@ -56,7 +60,10 @@ export interface SnippetPart {
  */
 export function snippetParts(raw: string, max = 160): SnippetPart[] {
   // Les marqueurs Markdown n'ont pas de sens dans un extrait lu en liste.
-  const flat = raw.replace(/[#`>*]+/g, '').replace(/\s+/g, ' ').trim();
+  const flat = raw
+    .replace(/\{\{c\d{1,2}::|(?:::[^{}]*)?\}\}/g, '')
+    .replace(/\s::\s/g, ' ')
+    .replace(/[#`>*]+|==/g, '').replace(/\s+/g, ' ').trim();
   if (flat.length > max) return [{ text: `${flat.slice(0, max).trimEnd()}…`, hit: false }];
 
   const parts: SnippetPart[] = [];
@@ -72,13 +79,28 @@ export function snippetParts(raw: string, max = 160): SnippetPart[] {
   return parts;
 }
 
+/** Une ligne sans ses symboles, telle que l'éditeur la montre. */
+function bare(line: string): string {
+  const gap = questionBreak(line);
+  if (gap) return `${bare(line.slice(0, gap[0]))} ${bare(line.slice(gap[1]))}`;
+  let out = '';
+  let at = 0;
+  for (const [from, to] of hiddenRanges(parseInline(line))) {
+    out += line.slice(at, from);
+    at = to;
+  }
+  return out + line.slice(at);
+}
+
 /** Extrait de texte brut pour la liste des notes (Zone B, cahier des charges §4.2). */
 export function excerpt(content: string, max = 90): string {
-  const flat = content
-    .replace(/```[\s\S]*?```/g, ' [code] ')
-    .replace(/[#>*`~\[\]()=_-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  // Le début suffit : inutile de lire toute la note pour deux lignes de liste.
+  const lines = content.slice(0, max * 20).split('\n');
+  const out = readBlocks(lines).map((b, i) => {
+    if (b.kind === 'table') return /^[\s|:-]+$/.test(lines[i]) ? '' : splitCells(lines[i]).map(bare).join(' ');
+    return isProse(b) ? bare(lines[i].slice(b.prefix)) : '';
+  });
+  const flat = out.join(' ').replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat;
   return `${flat.slice(0, max).trimEnd()}…`;
 }

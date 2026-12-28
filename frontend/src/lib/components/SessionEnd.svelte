@@ -77,7 +77,7 @@
     {#if rows.length > 0}<div class="rows"><MemoryRows {rows} /></div>{/if}
   {:else if ($reviewStats?.total ?? 0) === 0}
     <p>
-      Écrivez une carte dans une note : <code>{'{{c1::mot caché}}'}</code> ou <code>Question :: Réponse</code>.
+      Dans une note, choisissez un mot puis « Carte » pour le cacher, ou écrivez une question et sa réponse.
     </p>
   {:else if $reviewStats?.nextDue}
     <p>Prochaine révision {formatUntil($reviewStats.nextDue)}.</p>
@@ -107,13 +107,6 @@
   .rows {
     width: min(40rem, 100%);
     margin-top: 1.5rem;
-  }
-  code {
-    padding: 0.05em 0.4em;
-    border-radius: 4px;
-    background: var(--code-bg);
-    font-family: var(--font-mono);
-    font-size: 0.9em;
   }
   .btn {
     margin-top: 1.5rem;

@@ -46,7 +46,7 @@ var (
 	fenceRe      = regexp.MustCompile("^\\s{0,3}```")
 	listMarkerRe = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?`)
 	quoteRe      = regexp.MustCompile(`^\s*>\s?`)
-	qaRe         = regexp.MustCompile(`^(.*?\S)\s::\s(\S.*)$`)
+	qaRe         = regexp.MustCompile(`\S(\s+::\s+)\S`)
 )
 
 // cloze est un trou repéré dans une ligne.
@@ -101,7 +101,7 @@ func Parse(content string) []Draft {
 			}
 			continue
 		}
-		if d, ok := parseQA(line, masked); ok && !seenQA[d.Key] {
+		if d, ok := parseQA(line); ok && !seenQA[d.Key] {
 			seenQA[d.Key] = true
 			qas = append(qas, d)
 		}
@@ -130,11 +130,11 @@ func Parse(content string) []Draft {
 	return out
 }
 
-// maskCode remplace le code en ligne par des espaces, sans changer les
+// maskCode remplace le code en ligne par des « x », sans changer les
 // positions : les recherches se font sur le masque, le rendu sur l'original.
 func maskCode(line string) string {
 	return inlineCodeRe.ReplaceAllStringFunc(line, func(m string) string {
-		return strings.Repeat(" ", len(m))
+		return strings.Repeat("x", len(m))
 	})
 }
 
@@ -205,21 +205,20 @@ func render(line string, spans []cloze, n int, front bool) string {
 	return b.String()
 }
 
-func parseQA(line, masked string) (Draft, bool) {
+func parseQA(line string) (Draft, bool) {
 	text := quoteRe.ReplaceAllString(line, "")
 	text = listMarkerRe.ReplaceAllString(text, "")
-	if strings.Contains(maskCode(text), "{{") && strings.Contains(text, "}}") {
+	inText := maskCode(text)
+	if strings.Contains(inText, "{{") && strings.Contains(text, "}}") {
 		return Draft{}, false
 	}
-	m := qaRe.FindStringSubmatch(text)
-	if m == nil || strings.Contains(maskCode(m[1]), " :: ") {
+	// Cherché hors du code : « a :: b » entre accents graves n'est pas un
+	// séparateur. Le masque garde les positions.
+	at := qaRe.FindStringSubmatchIndex(inText)
+	if at == nil {
 		return Draft{}, false
 	}
-	// Un « :: » dans du code en ligne n'est pas un séparateur.
-	if strings.Index(maskCode(text), " :: ") < 0 {
-		return Draft{}, false
-	}
-	q, a := strings.TrimSpace(m[1]), strings.TrimSpace(m[2])
+	q, a := strings.TrimSpace(text[:at[2]]), strings.TrimSpace(text[at[3]:])
 	if q == "" || a == "" {
 		return Draft{}, false
 	}

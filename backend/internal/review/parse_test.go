@@ -51,6 +51,22 @@ func TestParseQuestionReponse(t *testing.T) {
 	}
 }
 
+// L'éditeur masque « :: » : une espace tapée juste à côté ne doit pas défaire
+// la carte sans que l'on comprenne pourquoi.
+func TestParseQuestionPlusieursEspaces(t *testing.T) {
+	want := Parse("Capitale ? :: Rome")
+	for _, src := range []string{"Capitale ?  :: Rome", "Capitale ? ::   Rome", "- Capitale ?\t::\tRome"} {
+		ds := Parse(src)
+		if len(ds) != 1 || ds[0] != want[0] {
+			t.Errorf("Parse(%q) = %+v, attendu %+v", src, ds, want)
+		}
+	}
+	ds := Parse("Que vaut `a :: b` ? :: `c`")
+	if len(ds) != 1 || ds[0].Front != "Que vaut `a :: b` ?" || ds[0].Back != "`c`" {
+		t.Errorf("code dans la question : %+v", ds)
+	}
+}
+
 func TestCleStable(t *testing.T) {
 	a := Parse("Quelle est la capitale ? :: Paris")
 	b := Parse("  quelle est  la CAPITALE ? :: Paris, ville lumière")

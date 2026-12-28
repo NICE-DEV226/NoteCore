@@ -180,6 +180,8 @@
     ['Mode concentration', 'Ctrl \\'],
     ['Paramètres', 'Ctrl ,'],
     ['Gras · Italique', 'Ctrl B · Ctrl I'],
+    ['Carte de révision', 'Ctrl J'],
+    ['Lien', 'Ctrl L'],
     ['Annuler · Rétablir', 'Ctrl Z · Ctrl Maj Z']
   ];
 
@@ -454,16 +456,12 @@
           <h3>Écrire une carte</h3>
           <dl class="syntax">
             <div>
-              <dt><code>{'{{c1::mot caché}}'}</code></dt>
-              <dd>Cache le passage. Le numéro regroupe les trous révisés ensemble.</dd>
+              <dt>Cacher un mot</dt>
+              <dd>Choisissez-le dans la note, puis « Carte » ou <kbd>Ctrl</kbd> <kbd>J</kbd>. Un clic sur le mot caché permet d'ajouter un indice.</dd>
             </div>
             <div>
-              <dt><code>{'{{c1::mot::indice}}'}</code></dt>
-              <dd>Même chose, avec un indice affiché à la place.</dd>
-            </div>
-            <div>
-              <dt><code>Question :: Réponse</code></dt>
-              <dd>Une ligne = une carte question / réponse.</dd>
+              <dt>Question et réponse</dt>
+              <dd>« Carte » sans rien choisir. Entrée ajoute la carte et passe à la suivante.</dd>
             </div>
           </dl>
           <p class="hint">
@@ -750,9 +748,12 @@
   }
   .syntax > div {
     display: grid;
-    grid-template-columns: 13rem 1fr;
+    grid-template-columns: 10rem 1fr;
     gap: 0.8rem;
     align-items: baseline;
+  }
+  .syntax dt {
+    font-weight: 600;
   }
   .syntax dd {
     margin: 0;
