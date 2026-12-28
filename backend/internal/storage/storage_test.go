@@ -98,6 +98,8 @@ func TestMigrationConserveLaBasePrecedente(t *testing.T) {
 		`DROP INDEX IF EXISTS idx_folders_parent_name`,
 		`DROP INDEX IF EXISTS idx_folders_parent`,
 		`ALTER TABLE folders DROP COLUMN parent_id`,
+		`ALTER TABLE folders DROP COLUMN color`,
+		`INSERT INTO folders (id, name, created_at, updated_at) VALUES ('f-2', 'Réseaux', '2026-02-01', ''), ('f-1', 'Algèbre', '2026-01-01', '')`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_name ON folders(name COLLATE NOCASE)`,
 	} {
 		if _, err := db.Exec(stmt); err != nil {
@@ -117,6 +119,13 @@ func TestMigrationConserveLaBasePrecedente(t *testing.T) {
 	upgraded, report, err := OpenWithReport(path)
 	if err != nil {
 		t.Fatalf("upgrade : %v", err)
+	}
+	// Les matières reçoivent des couleurs distinctes, par ordre de création.
+	var colors string
+	if err := upgraded.QueryRow(
+		`SELECT group_concat(color, ',') FROM (SELECT color FROM folders ORDER BY created_at)`,
+	).Scan(&colors); err != nil || colors != "bleu,rouge" {
+		t.Errorf("couleurs = %q (%v)", colors, err)
 	}
 	defer upgraded.Close()
 

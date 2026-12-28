@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -22,7 +23,7 @@ const MaxFolderDepth = 8
 // ListFolders renvoie tous les dossiers (à plat, avec leur parent), triés par nom.
 func (s *Service) ListFolders(ctx context.Context) ([]Folder, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, parent_id, name, created_at, updated_at FROM folders ORDER BY name COLLATE NOCASE`)
+		`SELECT id, parent_id, name, color, created_at, updated_at FROM folders ORDER BY name COLLATE NOCASE`)
 	if err != nil {
 		return nil, fmt.Errorf("lecture des dossiers : %w", err)
 	}
@@ -32,7 +33,7 @@ func (s *Service) ListFolders(ctx context.Context) ([]Folder, error) {
 	for rows.Next() {
 		var f Folder
 		var parent sql.NullString
-		if err := rows.Scan(&f.ID, &parent, &f.Name, &f.CreatedAt, &f.UpdatedAt); err != nil {
+		if err := rows.Scan(&f.ID, &parent, &f.Name, &f.Color, &f.CreatedAt, &f.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan dossier : %w", err)
 		}
 		if parent.Valid {
@@ -144,16 +145,66 @@ func (s *Service) CreateFolderIn(ctx context.Context, name, parentID string) (Fo
 	if parentID != "" {
 		f.ParentID = &parentID
 		parentArg = parentID
+	} else {
+		color, err := nextColor(ctx, s.db)
+		if err != nil {
+			return Folder{}, err
+		}
+		f.Color = color
 	}
 	if _, err := s.db.ExecContext(ctx,
-		`INSERT INTO folders (id, parent_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
-		f.ID, parentArg, f.Name, f.CreatedAt, f.UpdatedAt); err != nil {
+		`INSERT INTO folders (id, parent_id, name, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		f.ID, parentArg, f.Name, f.Color, f.CreatedAt, f.UpdatedAt); err != nil {
 		if isUniqueConstraint(err) {
 			return Folder{}, uniqueFolderMessage(name)
 		}
 		return Folder{}, fmt.Errorf("création dossier : %w", err)
 	}
 	return f, nil
+}
+
+// FolderColors : les couleurs de matière, dans l'ordre où elles sont attribuées.
+var FolderColors = []string{"bleu", "rouge", "vert", "jaune", "violet", "turquoise", "orange", "rose"}
+
+// nextColor choisit la couleur la moins portée par les dossiers racine.
+func nextColor(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}) (string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT color FROM folders WHERE parent_id IS NULL`)
+	if err != nil {
+		return "", fmt.Errorf("lecture des couleurs : %w", err)
+	}
+	defer rows.Close()
+	used := map[string]int{}
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			return "", fmt.Errorf("lecture des couleurs : %w", err)
+		}
+		used[c]++
+	}
+	best := FolderColors[0]
+	for _, c := range FolderColors {
+		if used[c] < used[best] {
+			best = c
+		}
+	}
+	return best, rows.Err()
+}
+
+// SetFolderColor change la couleur d'un dossier ; "" = celle du parent.
+func (s *Service) SetFolderColor(ctx context.Context, id, color string) error {
+	if color != "" && !slices.Contains(FolderColors, color) {
+		return fmt.Errorf("couleur %q inconnue", color)
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE folders SET color = ? WHERE id = ?`, color, id)
+	if err != nil {
+		return fmt.Errorf("couleur du dossier : %w", err)
+	}
+	if rows, _ := res.RowsAffected(); rows == 0 {
+		return fmt.Errorf("dossier %q introuvable", id)
+	}
+	return nil
 }
 
 // RenameFolder préserve les notes : seul le nom change.
@@ -446,10 +497,12 @@ func (s *Service) CreateFolderTree(ctx context.Context, parentID string, specs [
 					parentArg = parent
 					p := parent
 					f.ParentID = &p
+				} else if f.Color, err = nextColor(ctx, tx); err != nil {
+					return err
 				}
 				if _, err := tx.ExecContext(ctx,
-					`INSERT INTO folders (id, parent_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
-					id, parentArg, name, now, now); err != nil {
+					`INSERT INTO folders (id, parent_id, name, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+					id, parentArg, name, f.Color, now, now); err != nil {
 					return fmt.Errorf("création du dossier « %s » : %w", name, err)
 				}
 				res.Created = append(res.Created, f)

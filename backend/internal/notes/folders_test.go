@@ -333,3 +333,47 @@ func TestModeleBornes(t *testing.T) {
 		t.Error("201 dossiers doivent être refusés")
 	}
 }
+
+func TestCouleursDesMatieres(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	a := mkFolder(t, svc, "A", "")
+	b := mkFolder(t, svc, "B", "")
+	td := mkFolder(t, svc, "TD", a.ID)
+	if a.Color == "" || a.Color == b.Color {
+		t.Errorf("deux matières confondues : %q et %q", a.Color, b.Color)
+	}
+	if td.Color != "" {
+		t.Errorf("un sous-dossier prend la couleur de son parent, reçu %q", td.Color)
+	}
+	tree, err := svc.CreateFolderTree(ctx, "", []notes.FolderSpec{{Name: "C", Children: []notes.FolderSpec{{Name: "TP"}}}, {Name: "D"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{a.Color: true, b.Color: true}
+	for _, f := range tree.Created {
+		if f.ParentID == nil && seen[f.Color] {
+			t.Errorf("%s réutilise la couleur %q alors qu'il en reste", f.Name, f.Color)
+		}
+		seen[f.Color] = true
+	}
+
+	// Une couleur choisie libère l'ancienne et sera relue telle quelle.
+	if err := svc.SetFolderColor(ctx, td.ID, "rose"); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := svc.ListFolders(ctx)
+	for _, f := range list {
+		if f.ID == td.ID && f.Color != "rose" {
+			t.Errorf("couleur relue = %q", f.Color)
+		}
+	}
+	for _, bad := range []string{"fuchsia", "red;}", "Bleu"} {
+		if err := svc.SetFolderColor(ctx, a.ID, bad); err == nil {
+			t.Errorf("couleur %q acceptée", bad)
+		}
+	}
+	if err := svc.SetFolderColor(ctx, "inconnu", "bleu"); err == nil {
+		t.Error("dossier inconnu accepté")
+	}
+}
