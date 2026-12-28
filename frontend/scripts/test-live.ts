@@ -26,7 +26,13 @@ const randomLine = (): string => Array.from({ length: 1 + rand(9) }, () => PARTS
 const visible = (line: string): string => {
   const [b] = readBlocks([line]);
   if (!isProse(b)) return '';
-  const text = line.slice(b.prefix);
+  const raw = line.slice(b.prefix);
+  // Dans un titre, « :: » n'est qu'un texte pour l'aperçu.
+  const gap = b.kind === 'heading' ? null : questionBreak(raw);
+  if (gap) return bare(raw.slice(0, gap[0])) + bare(raw.slice(gap[1]));
+  return bare(raw);
+};
+function bare(text: string): string {
   let out = '';
   let at = 0;
   for (const [from, to] of hiddenRanges(parseInline(text))) {
@@ -34,7 +40,7 @@ const visible = (line: string): string => {
     at = to;
   }
   return out + text.slice(at);
-};
+}
 const preview = (line: string): string =>
   renderMarkdown(line)
     .replace(/<[^>]*>/g, '')
@@ -52,6 +58,7 @@ for (let i = 0; i < 20000 && !different; i++) {
 }
 check("l'éditeur montre le même texte que l'aperçu (20 000 lignes tirées au sort)", different, '');
 
+check('une question s’affiche en carte', renderMarkdown('- Un ? :: **Deux**'), '<ul><li><span class="md-card"><span class="md-question">Un ?</span><span class="md-answer"><strong>Deux</strong></span></span></li></ul>');
 check('gras et italique mêlés', visible('***x*** et **a *b* c**'), 'x et a b c');
 check("l'indice d'un trou reste caché", visible('un {{c12::mot::indice}} ici'), 'un mot ici');
 check('le code garde ses étoiles', visible('`**x**`'), '**x**');

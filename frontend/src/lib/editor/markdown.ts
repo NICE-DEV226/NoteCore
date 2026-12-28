@@ -9,6 +9,8 @@
  * aucun contenu actif ne peut atteindre l'aperçu.
  */
 
+import { questionBreak } from '../utils/cards.ts';
+
 const escapeHtml = (s: string): string =>
   s
     .replace(/&/g, '&amp;')
@@ -173,6 +175,33 @@ function renderInline(text: string): string {
 /** Une seule ligne de texte mise en forme : une cellule de tableau, une image. */
 export const renderText = (raw: string): string => renderInline(escapeHtml(raw.replace(/\u0000/g, '')));
 
+/** Une ligne « Question :: Réponse » s'affiche comme la carte qu'elle est. */
+function renderCard(raw: string): string | null {
+  const gap = questionBreak(raw);
+  if (!gap) return null;
+  const part = (name: string, text: string): string => `<span class="md-${name}">${renderText(text)}</span>`;
+  return `<span class="md-card">${part('question', raw.slice(0, gap[0]))}${part('answer', raw.slice(gap[1]))}</span>`;
+}
+
+/** Les lignes d'un paragraphe : le texte suivi, et les cartes à part. */
+function renderLines(lines: string[]): string {
+  const out: string[] = [];
+  let run: string[] = [];
+  const flush = (): void => {
+    if (run.length) out.push(renderInline(run.map(escapeHtml).join('<br>')));
+    run = [];
+  };
+  for (const line of lines) {
+    const card = renderCard(line);
+    if (card) {
+      flush();
+      out.push(card);
+    } else run.push(line);
+  }
+  flush();
+  return out.join('');
+}
+
 // --- mise en bloc ----------------------------------------------------------
 
 export const FENCE_RE = /^\s{0,3}```(\S*)\s*$/;
@@ -219,9 +248,9 @@ function renderItemText(raw: string): string {
   const box = raw.match(/^\[([ xX])\]\s+(.*)$/);
   if (box) {
     const checked = box[1].toLowerCase() === 'x';
-    return `<label class="md-task"><input type="checkbox" disabled${checked ? ' checked' : ''}> ${renderInline(escapeHtml(box[2]))}</label>`;
+    return `<label class="md-task"><input type="checkbox" disabled${checked ? ' checked' : ''}> ${renderCard(box[2]) ?? renderInline(escapeHtml(box[2]))}</label>`;
   }
-  return renderInline(escapeHtml(raw));
+  return renderCard(raw) ?? renderInline(escapeHtml(raw));
 }
 
 /** Rend un bloc de lignes de liste (items et continuations), imbrication comprise. */
@@ -279,7 +308,7 @@ export function renderMarkdown(source: string): string {
 
   const flushParagraph = () => {
     if (para.length) {
-      out.push(`<p>${renderInline(para.join('<br>'))}</p>`);
+      out.push(`<p>${renderLines(para)}</p>`);
       para = [];
     }
   };
@@ -378,10 +407,10 @@ export function renderMarkdown(source: string): string {
     }
 
     // paragraphe : se prolonge jusqu'à une ligne vide ou un autre bloc
-    para.push(escapeHtml(line));
+    para.push(line);
     i++;
     while (i < lines.length && lines[i].trim() !== '' && !startsBlock(lines[i], lines[i + 1])) {
-      para.push(escapeHtml(lines[i++]));
+      para.push(lines[i++]);
     }
     flushParagraph();
   }
