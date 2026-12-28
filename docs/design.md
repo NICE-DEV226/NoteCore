@@ -35,6 +35,14 @@ On peut remplacer l'encre par une teinte dans les paramètres. Le surligneur, lu
 
 `frontend/scripts/test-theme.ts` vérifie les contrastes dans les deux thèmes et la barre latérale : 4,5:1 au moins pour tout texte, 7:1 pour les actions, 3:1 pour le trait sous un mot caché, qui se voit donc sans distinguer le jaune.
 
+## Le symbole
+
+Un N à deux montants, dont la diagonale s'ouvre sur un carré jaune. Il garde la silhouette hexagonale et le carré de l'ancien logo, sans ses traits fins : à 16 et 24 px, taille d'une barre des tâches, ils se bouchaient et on ne lisait plus de lettre.
+
+- Il se dessine en une forme et un carré, sur une grille de 100 par 110, et retombe sur lui-même après un demi-tour.
+- Il prend la couleur du texte ; le carré est toujours jaune.
+- Dans `icon.ico`, les tailles 16 à 32 portent un N plus grand dans la tuile. La source est `backend/assets/notecore-icon.svg`.
+
 ## La liste de notes
 
 On la parcourt du regard pour retrouver une note, on ne la lit pas. Chaque chose a donc une place fixe.
