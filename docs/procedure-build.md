@@ -90,8 +90,8 @@ Deux points à connaître :
 - L'exécutable requiert le runtime **Microsoft Edge WebView2**. Il est
   fourni d'origine avec Windows 11 et présent sur les Windows 10 à jour ;
   sinon l'application propose son installation.
-- L'icône de l'exécutable vient de `build/windows/icon.ico` (générée
-  depuis `assets/notecore.png`) — fichier suivi par git, contrairement
+- L'icône de l'exécutable vient de `build/windows/icon.ico` (dessinée
+  depuis `assets/notecore-icon.svg`) — fichier suivi par git, contrairement
   aux sorties de `build/bin/`.
 
 L'intégration continue (`release.yml`) produit cet exécutable à chaque
