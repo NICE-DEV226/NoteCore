@@ -142,6 +142,7 @@ export const FR: Record<string, string> = {
   'Note title': 'Titre de la note',
   'Tags in common: {tags}': 'Étiquettes en commun : {tags}',
   'Words in common: {words}': 'Mots en commun : {words}',
+  '?': ' ?',
   'Move to': 'Ranger dans',
   'Move': 'Ranger',
   'Dismiss': 'Ignorer',

@@ -612,7 +612,7 @@
             <span class="proposal" role="status" title={[proposal.tags.length ? tr('Tags in common: {tags}', { tags: proposal.tags.join(', ') }) : '', proposal.terms.length ? tr('Words in common: {words}', { words: proposal.terms.join(', ') }) : ''].filter(Boolean).join(' — ')}>
               {tr('Move to')}
               <span class="square" data-cover={$covers.get(proposal.folderId)}></span>
-              <strong>{pathLabel(proposal.path)}</strong> ?
+              <strong>{pathLabel(proposal.path)}</strong>{tr('?')}
               <button class="btn sm" onclick={() => note && void acceptSuggestion(note.id, proposal.folderId)}>{tr('Move')}</button>
               <button class="icon-btn sm" title={tr('Dismiss')} aria-label={tr('Dismiss the suggestion')} onclick={() => note && (dismissed = new Set(dismissed).add(note.id))}><Icon name="x" size={13} /></button>
             </span>

@@ -304,7 +304,7 @@
           {/if}
           {#if kind === 'image' || kind === 'pdf'}
             <button class="icon-btn" aria-label={tr('Zoom out')} title={tr('Zoom out (-)')} onclick={() => zoomBy(0.8)}><Icon name="zoom-out" size={16} /></button>
-            <button class="btn ghost sm" title={tr('Actual size')} onclick={() => (zoom = 1)}>{Math.round(zoom * 100)} %</button>
+            <button class="btn ghost sm" title={tr('Actual size')} onclick={() => (zoom = 1)}>{tr('{n}%', { n: Math.round(zoom * 100) })}</button>
             <button class="icon-btn" aria-label={tr('Zoom in')} title={tr('Zoom in (+)')} onclick={() => zoomBy(1.25)}><Icon name="zoom-in" size={16} /></button>
           {/if}
           <span class="sep"></span>
