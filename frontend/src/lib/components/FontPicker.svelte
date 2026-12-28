@@ -7,6 +7,7 @@
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import { FONTS, FONT_CATEGORY_LABELS, type FontCategory, type FontOption } from '../fonts';
+  import { tr } from '../i18n.ts';
 
   let {
     label,
@@ -34,7 +35,7 @@
     categories.map((c) => ({ category: c, fonts: FONTS.filter((f) => f.category === c) }))
   );
   const current = $derived<FontOption | undefined>(FONTS.find((f) => f.id === value));
-  const currentLabel = $derived(value === 'ui' ? "Comme l'interface" : (current?.label ?? 'Police'));
+  const currentLabel = $derived(value === 'ui' ? tr('Same as the interface') : (current?.label ?? tr('Font')));
 
   const LIST_WIDTH = 272;
 
@@ -108,7 +109,7 @@
       {#if allowInterface}
         <li>
           <button role="option" aria-selected={value === 'ui'} class:sel={value === 'ui'} onclick={() => pick('ui')}>
-            Comme l'interface
+            {tr('Same as the interface')}
           </button>
         </li>
       {/if}

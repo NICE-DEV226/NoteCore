@@ -4,6 +4,8 @@
  * requête réseau, le rendu est identique sur toutes les machines.
  */
 
+import { tr } from './i18n.ts';
+
 export type FontCategory = 'serif' | 'sans' | 'mono' | 'script' | 'system';
 
 export interface FontOption {
@@ -44,7 +46,7 @@ export const FONTS: FontOption[] = [
   f('manrope', 'Manrope', 'sans', 'Manrope', SANS_FALLBACK),
   f('nunito', 'Nunito Sans', 'sans', 'Nunito Sans', SANS_FALLBACK),
   f('jakarta', 'Plus Jakarta Sans', 'sans', 'Plus Jakarta Sans', SANS_FALLBACK),
-  f('lexend', 'Lexend (lecture facilitée)', 'sans', 'Lexend', SANS_FALLBACK),
+  f('lexend', tr('Lexend (easier reading)'), 'sans', 'Lexend', SANS_FALLBACK),
   f('space-grotesk', 'Space Grotesk', 'sans', 'Space Grotesk', SANS_FALLBACK),
   // Chasse fixe : code, notes techniques
   f('jetbrains-mono', 'JetBrains Mono', 'mono', 'JetBrains Mono', MONO_FALLBACK),
@@ -54,19 +56,19 @@ export const FONTS: FontOption[] = [
   f('inconsolata', 'Inconsolata', 'mono', 'Inconsolata', MONO_FALLBACK),
   f('red-hat-mono', 'Red Hat Mono', 'mono', 'Red Hat Mono', MONO_FALLBACK),
   // Écriture manuscrite
-  f('caveat', 'Caveat (manuscrit)', 'script', 'Caveat', "'Segoe Script', 'Comic Sans MS', cursive"),
+  f('caveat', tr('Caveat (handwritten)'), 'script', 'Caveat', "'Segoe Script', 'Comic Sans MS', cursive"),
   // Polices du système : rendu natif, aucune police embarquée
-  { id: 'sys-sans', label: 'Système (sans)', category: 'system', css: SANS_FALLBACK },
-  { id: 'sys-serif', label: 'Système (serif)', category: 'system', css: SERIF_FALLBACK },
-  { id: 'sys-mono', label: 'Système (mono)', category: 'system', css: MONO_FALLBACK }
+  { id: 'sys-sans', label: tr('System (sans)'), category: 'system', css: SANS_FALLBACK },
+  { id: 'sys-serif', label: tr('System (serif)'), category: 'system', css: SERIF_FALLBACK },
+  { id: 'sys-mono', label: tr('System (mono)'), category: 'system', css: MONO_FALLBACK }
 ];
 
 export const FONT_CATEGORY_LABELS: Record<FontCategory, string> = {
-  serif: 'Avec empattement',
-  sans: 'Sans empattement',
-  mono: 'Chasse fixe',
-  script: 'Manuscrit',
-  system: 'Système'
+  serif: tr('Serif'),
+  sans: tr('Sans serif'),
+  mono: tr('Monospaced'),
+  script: tr('Handwritten'),
+  system: tr('System')
 };
 
 const byId = new Map(FONTS.map((x) => [x.id, x]));

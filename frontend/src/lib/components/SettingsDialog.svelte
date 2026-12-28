@@ -25,30 +25,49 @@
   import { openGuide } from '../stores/guide';
   import { importOpen, shareDialog } from '../stores/ui';
   import { UPDATE_CHECK_SETTING, updateApplying, updateInfo, updateProgress, applyUpdate } from '../stores/update';
+  import { readLangChoice, tr, type LangChoice } from '../i18n.ts';
+  import { setLanguage } from '../stores/language';
 
   const themes = [
-    { value: 'light', icon: 'sun', label: 'Clair' },
-    { value: 'dark', icon: 'moon', label: 'Sombre' },
-    { value: 'system', icon: 'monitor', label: 'Système' }
+    { value: 'light', icon: 'sun', label: tr('Light') },
+    { value: 'dark', icon: 'moon', label: tr('Dark') },
+    { value: 'system', icon: 'monitor', label: tr('System') }
   ] as const;
   type NumKey = keyof typeof LIMITS;
 
   const sliders: Array<{ key: NumKey; label: string; fmt: (v: number) => string }> = [
-    { key: 'fontSize', label: 'Taille du texte', fmt: (v) => `${v} px` },
-    { key: 'lineHeight', label: 'Interligne', fmt: (v) => v.toFixed(2) },
-    { key: 'weight', label: 'Graisse', fmt: (v) => String(v) },
-    { key: 'letterSpacing', label: 'Espacement des lettres', fmt: (v) => `${v > 0 ? '+' : ''}${v / 100} em` },
-    { key: 'paragraphSpacing', label: 'Espace entre paragraphes', fmt: (v) => `${(v / 10).toFixed(1)} em` },
-    { key: 'width', label: 'Largeur de la colonne', fmt: (v) => `${v} rem` },
-    { key: 'titleSize', label: 'Taille du titre', fmt: (v) => `${(v / 10).toFixed(1)} rem` }
+    { key: 'fontSize', label: tr('Text size'), fmt: (v) => `${v} px` },
+    { key: 'lineHeight', label: tr('Line spacing'), fmt: (v) => v.toFixed(2) },
+    { key: 'weight', label: tr('Weight'), fmt: (v) => String(v) },
+    { key: 'letterSpacing', label: tr('Letter spacing'), fmt: (v) => `${v > 0 ? '+' : ''}${v / 100} em` },
+    { key: 'paragraphSpacing', label: tr('Space between paragraphs'), fmt: (v) => `${(v / 10).toFixed(1)} em` },
+    { key: 'width', label: tr('Column width'), fmt: (v) => `${v} rem` },
+    { key: 'titleSize', label: tr('Title size'), fmt: (v) => `${(v / 10).toFixed(1)} rem` }
   ];
 
+  const languages: Array<{ value: LangChoice; label: string }> = [
+    { value: 'system', label: tr('System') },
+    { value: 'en', label: 'English' },
+    { value: 'fr', label: 'Français' }
+  ];
+  const language = readLangChoice();
+  let languageMsg = $state('');
+
+  async function changeLanguage(choice: LangChoice): Promise<void> {
+    if (choice === language) return;
+    try {
+      await setLanguage(choice);
+    } catch (err) {
+      languageMsg = err instanceof Error ? err.message : tr('The setting could not be saved.');
+    }
+  }
+
   const tabs = [
-    { id: 'look', label: 'Apparence', icon: 'sliders' },
-    { id: 'text', label: 'Texte', icon: 'type' },
-    { id: 'review', label: 'Révision', icon: 'layers' },
-    { id: 'data', label: 'Données', icon: 'database' },
-    { id: 'keys', label: 'Aide', icon: 'command' }
+    { id: 'look', label: tr('Appearance'), icon: 'sliders' },
+    { id: 'text', label: tr('Text'), icon: 'type' },
+    { id: 'review', label: tr('Reviews'), icon: 'layers' },
+    { id: 'data', label: tr('Data'), icon: 'database' },
+    { id: 'keys', label: tr('Help'), icon: 'command' }
   ] as const;
   let tab = $state<(typeof tabs)[number]['id']>('look');
 
@@ -78,7 +97,7 @@
       await api.setSetting('reviewNotifications', on ? '1' : '0');
     } catch (err) {
       reviewNotify = !on;
-      reviewMsg = err instanceof Error ? err.message : 'Réglage refusé.';
+      reviewMsg = err instanceof Error ? err.message : tr('This setting was refused.');
     }
   }
 
@@ -97,7 +116,7 @@
       const dir = await api.chooseMarkdownExportDir();
       if (dir) exportDir = dir;
     } catch (err) {
-      exportMsg = err instanceof Error ? err.message : 'Choix impossible.';
+      exportMsg = err instanceof Error ? err.message : tr('This choice is not possible.');
     }
   }
 
@@ -121,7 +140,7 @@
       await api.setSetting(UPDATE_CHECK_SETTING, on ? '1' : '0');
     } catch {
       updateAuto = !on;
-      updateMsg = "Le réglage n'a pas pu être enregistré.";
+      updateMsg = tr('The setting could not be saved.');
     }
   }
 
@@ -132,10 +151,10 @@
       const info = await api.checkForUpdate();
       updateInfo.set(info.available ? info : null);
       updateMsg = info.available
-        ? `NoteCore ${info.latest} est disponible. Vous avez la version ${info.current}.`
-        : `Vous avez la dernière version (${info.current}).`;
+        ? tr('NoteCore {latest} is available. You have version {current}.', { latest: info.latest, current: info.current })
+        : tr('You have the latest version ({current}).', { current: info.current });
     } catch {
-      updateMsg = 'Vérification impossible : pas de connexion ou service injoignable.';
+      updateMsg = tr('Could not check: no connection, or the service is unreachable.');
     } finally {
       updateBusy = false;
     }
@@ -153,7 +172,7 @@
       await api.setMarkdownExportDir('');
       exportDir = '';
     } catch (err) {
-      exportMsg = err instanceof Error ? err.message : 'Action impossible.';
+      exportMsg = err instanceof Error ? err.message : tr('This action is not possible.');
     }
   }
 
@@ -163,26 +182,26 @@
       await api.setReviewSettings(newPerDay, retention / 100);
       void refreshReview();
     } catch (err) {
-      reviewMsg = err instanceof Error ? err.message : 'Réglage refusé.';
+      reviewMsg = err instanceof Error ? err.message : tr('This setting was refused.');
     }
   }
 
   const radii = [
-    { value: 'sharp', label: 'Anguleux' },
-    { value: 'soft', label: 'Doux' },
-    { value: 'round', label: 'Arrondi' }
+    { value: 'sharp', label: tr('Sharp') },
+    { value: 'soft', label: tr('Soft') },
+    { value: 'round', label: tr('Round') }
   ] as const;
 
   const shortcuts: Array<[string, string]> = [
-    ['Palette de commandes', 'Ctrl K'],
-    ['Nouvelle note', 'Ctrl N'],
-    ['Enregistrer maintenant', 'Ctrl S'],
-    ['Mode concentration', 'Ctrl \\'],
-    ['Paramètres', 'Ctrl ,'],
-    ['Gras · Italique', 'Ctrl B · Ctrl I'],
-    ['Carte de révision', 'Ctrl J'],
-    ['Lien', 'Ctrl L'],
-    ['Annuler · Rétablir', 'Ctrl Z · Ctrl Maj Z']
+    [tr('Command palette'), 'Ctrl K'],
+    [tr('New note'), 'Ctrl N'],
+    [tr('Save now'), 'Ctrl S'],
+    [tr('Focus mode'), 'Ctrl \\'],
+    [tr('Settings'), 'Ctrl ,'],
+    [tr('Bold · Italic'), 'Ctrl B · Ctrl I'],
+    [tr('Review card'), 'Ctrl J'],
+    [tr('Link'), 'Ctrl L'],
+    [tr('Undo · Redo'), tr('Ctrl Z · Ctrl Shift Z')]
   ];
 
   function close(): void {
@@ -218,8 +237,8 @@
 <div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
   <div class="dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1" {@attach behave}>
     <nav>
-      <h2 id="settings-title">Paramètres</h2>
-      <div role="tablist" aria-label="Catégories" aria-orientation="vertical">
+      <h2 id="settings-title">{tr('Settings')}</h2>
+      <div role="tablist" aria-label={tr('Categories')} aria-orientation="vertical">
         {#each tabs as t (t.id)}
           <button
             role="tab"
@@ -237,14 +256,14 @@
       </div>
     </nav>
 
-    <button class="icon-btn close" title="Fermer (Échap)" aria-label="Fermer les paramètres" onclick={close}>
+    <button class="icon-btn close" title={tr('Close (Esc)')} aria-label={tr('Close the settings')} onclick={close}>
       <Icon name="x" size={16} />
     </button>
     <div class="scroll" id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
       {#if tab === 'look'}
         <section>
-          <h3>Thème</h3>
-          <div class="segmented" role="group" aria-label="Thème">
+          <h3>{tr('Theme')}</h3>
+          <div class="segmented" role="group" aria-label={tr('Theme')}>
             {#each themes as t (t.value)}
               <button
                 class:active={$theme.pref === t.value}
@@ -259,8 +278,24 @@
         </section>
 
         <section>
-          <h3>Couleur d'accent</h3>
-          <div class="swatches" role="group" aria-label="Couleur d'accent">
+          <h3>{tr('Language')}</h3>
+          <div class="segmented" role="group" aria-label={tr('Language')}>
+            {#each languages as l (l.value)}
+              <button
+                class:active={language === l.value}
+                aria-pressed={language === l.value}
+                onclick={() => void changeLanguage(l.value)}
+              >
+                {l.label}
+              </button>
+            {/each}
+          </div>
+          {#if languageMsg}<p class="message error" role="alert">{languageMsg}</p>{/if}
+        </section>
+
+        <section>
+          <h3>{tr('Accent color')}</h3>
+          <div class="swatches" role="group" aria-label={tr('Accent color')}>
             {#each ACCENT_SWATCHES as sw (sw.hue)}
               <button
                 class="swatch"
@@ -277,7 +312,7 @@
             {/each}
           </div>
           <div class="slider hue">
-            <label for="hue">Teinte personnalisée</label>
+            <label for="hue">{tr('Custom hue')}</label>
             <input
               id="hue"
               type="range"
@@ -287,36 +322,36 @@
               value={$display.accentHue ?? 0}
               oninput={(e) => setDisplayPref('accentHue', Number(e.currentTarget.value))}
             />
-            <output>{$display.accentHue === null ? 'Encre' : `${$display.accentHue}°`}</output>
+            <output>{$display.accentHue === null ? tr('Ink') : `${$display.accentHue}°`}</output>
           </div>
         </section>
 
         <section>
-          <h3>Interface</h3>
+          <h3>{tr('Interface')}</h3>
           <FontPicker
-            label="Police de l'interface"
+            label={tr('Interface font')}
             value={$display.uiFont}
             categories={['sans', 'serif', 'system']}
             onchange={(id) => setDisplayPref('uiFont', id)}
           />
           <div class="row">
-            <span class="label">Densité des listes</span>
-            <div class="segmented" role="group" aria-label="Densité">
+            <span class="label">{tr('List density')}</span>
+            <div class="segmented" role="group" aria-label={tr('Density')}>
               <button
                 class:active={$display.density === 'comfortable'}
                 aria-pressed={$display.density === 'comfortable'}
-                onclick={() => setDisplayPref('density', 'comfortable')}>Aérée</button
+                onclick={() => setDisplayPref('density', 'comfortable')}>{tr('Comfortable')}</button
               >
               <button
                 class:active={$display.density === 'compact'}
                 aria-pressed={$display.density === 'compact'}
-                onclick={() => setDisplayPref('density', 'compact')}>Compacte</button
+                onclick={() => setDisplayPref('density', 'compact')}>{tr('Compact')}</button
               >
             </div>
           </div>
           <div class="row">
-            <span class="label">Forme des angles</span>
-            <div class="segmented" role="group" aria-label="Forme des angles">
+            <span class="label">{tr('Corners')}</span>
+            <div class="segmented" role="group" aria-label={tr('Corners')}>
               {#each radii as r (r.value)}
                 <button
                   class:active={$display.radius === r.value}
@@ -329,7 +364,7 @@
         </section>
       {:else if tab === 'text'}
         <section>
-          <h3>Préréglages</h3>
+          <h3>{tr('Presets')}</h3>
           <div class="presets">
             {#each PRESETS as p (p.id)}
               <button class="option" onclick={() => applyPreset(p.prefs)}>
@@ -341,32 +376,31 @@
         </section>
 
         <section>
-          <h3>Aperçu</h3>
+          <h3>{tr('Preview')}</h3>
           <div class="sample" style:text-align={$display.align}>
-            <h4>Les processus et l'ordonnancement</h4>
+            <h4>{tr('Processes and scheduling')}</h4>
             <p>
-              Un <strong>processus</strong> est un programme en cours d'exécution. Il a son propre
-              espace mémoire, un état et un contexte : <code>fork()</code> en crée un nouveau.
+              {tr('A')} <strong>{tr('process')}</strong> {tr('is a running program. It has its own memory space, a state and a context:')} <code>fork()</code> {tr('creates a new one.')}
             </p>
-            <p>À revoir : la notion de <em>quantum</em> et le tourniquet (round-robin).</p>
+            <p>{tr('To review: the notion of')} <em>quantum</em> {tr('and round-robin scheduling.')}</p>
           </div>
         </section>
 
         <section>
-          <h3>Polices</h3>
+          <h3>{tr('Fonts')}</h3>
           <FontPicker
-            label="Texte des notes"
+            label={tr('Note text')}
             value={$display.editorFont}
             onchange={(id) => setDisplayPref('editorFont', id)}
           />
           <FontPicker
-            label="Titres"
+            label={tr('Headings')}
             value={$display.headingFont}
             allowInterface
             onchange={(id) => setDisplayPref('headingFont', id)}
           />
           <FontPicker
-            label="Code"
+            label={tr('Code')}
             value={$display.codeFont}
             categories={['mono', 'system']}
             onchange={(id) => setDisplayPref('codeFont', id)}
@@ -374,7 +408,7 @@
         </section>
 
         <section>
-          <h3>Mise en page du texte</h3>
+          <h3>{tr('Text layout')}</h3>
           {#each sliders as sl (sl.key)}
             <div class="slider">
               <label for={`s-${sl.key}`}>{sl.label}</label>
@@ -391,34 +425,33 @@
             </div>
           {/each}
           <div class="row">
-            <span class="label">Alignement</span>
-            <div class="segmented" role="group" aria-label="Alignement du texte">
+            <span class="label">{tr('Alignment')}</span>
+            <div class="segmented" role="group" aria-label={tr('Text alignment')}>
               <button
                 class:active={$display.align === 'left'}
                 aria-pressed={$display.align === 'left'}
-                onclick={() => setDisplayPref('align', 'left')}>À gauche</button
+                onclick={() => setDisplayPref('align', 'left')}>{tr('Left')}</button
               >
               <button
                 class:active={$display.align === 'justify'}
                 aria-pressed={$display.align === 'justify'}
-                onclick={() => setDisplayPref('align', 'justify')}>Justifié</button
+                onclick={() => setDisplayPref('align', 'justify')}>{tr('Justified')}</button
               >
             </div>
           </div>
-          {@render toggle('Correcteur orthographique', $display.spellcheck, (v) => setDisplayPref('spellcheck', v))}
-          {@render toggle('Formules LaTeX', $display.latex, (v) => setDisplayPref('latex', v))}
+          {@render toggle(tr('Spell checker'), $display.spellcheck, (v) => setDisplayPref('spellcheck', v))}
+          {@render toggle(tr('LaTeX formulas'), $display.latex, (v) => setDisplayPref('latex', v))}
           <p class="hint">
-            Les formules <code>$…$</code> et <code>$$…$$</code> s'affichent en notation
-            mathématique dans l'aperçu.
+            {tr('Formulas such as')} <code>$…$</code> {tr('and')} <code>$$…$$</code> {tr('are shown in mathematical notation.')}
           </p>
-          <p class="hint">Ces réglages ne modifient jamais le contenu de vos notes.</p>
-          <button class="btn" onclick={resetDisplay}>Rétablir les réglages d'origine</button>
+          <p class="hint">{tr('These settings never change the content of your notes.')}</p>
+          <button class="btn" onclick={resetDisplay}>{tr('Restore the original settings')}</button>
         </section>
       {:else if tab === 'review'}
         <section>
-          <h3>Rythme</h3>
+          <h3>{tr('Pace')}</h3>
           <div class="slider">
-            <label for="newPerDay">Nouvelles cartes par jour</label>
+            <label for="newPerDay">{tr('New cards per day')}</label>
             <input
               id="newPerDay"
               type="range"
@@ -431,7 +464,7 @@
             <output>{newPerDay}</output>
           </div>
           <div class="slider">
-            <label for="retention">Rétention visée</label>
+            <label for="retention">{tr('Target retention')}</label>
             <input
               id="retention"
               type="range"
@@ -441,103 +474,98 @@
               bind:value={retention}
               onchange={() => void saveReview()}
             />
-            <output>{retention} %</output>
+            <output>{tr('{n}%', { n: retention })}</output>
           </div>
           <p class="hint">
-            La rétention visée est la probabilité de se souvenir d'une carte au moment où elle revient.
-            Plus elle est haute, plus les révisions sont fréquentes. 90 % est un bon équilibre.
+            {tr('Target retention is the chance of remembering a card when it comes back. The higher it is, the more often you review. 90% is a good balance.')}
           </p>
-          {@render toggle('Notifications de révision', reviewNotify, (v) => void saveReviewNotify(v))}
+          {@render toggle(tr('Review notifications'), reviewNotify, (v) => void saveReviewNotify(v))}
           <p class="hint">
-            Un rappel discret du système quand des cartes sont dues, au plus une fois par heure.
+            {tr('A discreet system reminder when cards are due, once an hour at most.')}
           </p>
           {#if reviewMsg}<p class="message error" role="alert">{reviewMsg}</p>{/if}
         </section>
         <section>
-          <h3>Écrire une carte</h3>
+          <h3>{tr('Write a card')}</h3>
           <dl class="syntax">
             <div>
-              <dt>Cacher un mot</dt>
-              <dd>Choisissez-le dans la note, puis « Carte » ou <kbd>Ctrl</kbd> <kbd>J</kbd>. Un clic sur le mot caché permet d'ajouter un indice.</dd>
+              <dt>{tr('Hide a word')}</dt>
+              <dd>{tr('Select it in the note, then “Card” or')} <kbd>Ctrl</kbd> <kbd>J</kbd>{tr('. Click the hidden word to add a hint.')}</dd>
             </div>
             <div>
-              <dt>Question et réponse</dt>
-              <dd>« Carte » sans rien choisir. Entrée ajoute la carte et passe à la suivante.</dd>
+              <dt>{tr('Question and answer')}</dt>
+              <dd>{tr('“Card” with nothing selected. Enter adds the card and moves to the next one.')}</dd>
             </div>
           </dl>
           <p class="hint">
-            Les cartes vivent dans vos notes : modifier le texte met la carte à jour sans perdre la
-            progression. Planification : algorithme FSRS, entièrement local.
+            {tr('Cards live in your notes: editing the text updates the card without losing your progress. Scheduling: the FSRS algorithm, entirely on this computer.')}
           </p>
         </section>
       {:else if tab === 'data'}
         <section>
-          <h3>Vos notes</h3>
-          <p class="hint">Tout reste sur cet ordinateur.</p>
+          <h3>{tr('Your notes')}</h3>
+          <p class="hint">{tr('Everything stays on this computer.')}</p>
           <div class="actions">
             <button class="action" onclick={() => { close(); shareDialog.set({ scope: 'all', id: '' }); }}>
               <Icon name="share" size={16} />
-              <span><strong>Partager des notes sans connexion</strong><small>Fichier ou envoi direct sur le réseau local</small></span>
+              <span><strong>{tr('Share notes offline')}</strong><small>{tr('A file, or directly over the local network')}</small></span>
             </button>
             <button class="action" onclick={() => { close(); importOpen.set(true); }}>
               <Icon name="upload" size={16} />
-              <span><strong>Importer des notes</strong><small>Paquet NoteCore, archive ou fichiers Markdown</small></span>
+              <span><strong>{tr('Import notes')}</strong><small>{tr('NoteCore package, archive or Markdown files')}</small></span>
             </button>
             <button class="action" onclick={() => run(exportAllNotes)}>
               <Icon name="download" size={16} />
-              <span><strong>Exporter les notes</strong><small>Archive Markdown lisible partout</small></span>
+              <span><strong>{tr('Export notes')}</strong><small>{tr('Markdown archive, readable anywhere')}</small></span>
             </button>
             <button class="action" onclick={() => run(createBackup)}>
               <Icon name="archive" size={16} />
-              <span><strong>Créer une sauvegarde</strong><small>Copie complète de vos notes et fichiers</small></span>
+              <span><strong>{tr('Create a backup')}</strong><small>{tr('Full copy of your notes and files')}</small></span>
             </button>
             <button class="action" onclick={() => run(chooseBackupToRestore)}>
               <Icon name="upload" size={16} />
-              <span><strong>Restaurer une sauvegarde</strong><small>Vérifiée, puis confirmée avant tout remplacement</small></span>
+              <span><strong>{tr('Restore a backup')}</strong><small>{tr('Checked, then confirmed before anything is replaced')}</small></span>
             </button>
           </div>
         </section>
         <section>
-          <h3>Copie en Markdown</h3>
+          <h3>{tr('Markdown copy')}</h3>
           <p class="hint">
             {#if exportDir}
-              Copie active vers <code>{exportDir}</code> : un fichier .md par note, dans les
-              mêmes dossiers. Ce que vous modifiez là-bas ne revient pas dans NoteCore.
+              {tr('Copying to')} <code>{exportDir}</code> {tr(': one .md file per note, in the same folders. What you change there does not come back to NoteCore.')}
             {:else}
-              NoteCore peut tenir à jour un dossier de fichiers .md, lisibles partout.
+              {tr('NoteCore can keep a folder of .md files up to date, readable anywhere.')}
             {/if}
           </p>
           <div class="actions">
             <button class="action" onclick={() => void pickExportDir()}>
               <Icon name="folder" size={16} />
-              <span><strong>{exportDir ? 'Changer de dossier' : 'Choisir un dossier…'}</strong><small>Copie continue des notes en .md</small></span>
+              <span><strong>{exportDir ? tr('Change folder') : tr('Choose a folder…')}</strong><small>{tr('Continuous copy of your notes as .md')}</small></span>
             </button>
             {#if exportDir}
               <button class="action" onclick={() => void disableExportDir()}>
                 <Icon name="x" size={16} />
-                <span><strong>Arrêter la copie</strong><small>Les fichiers déjà écrits restent en place</small></span>
+                <span><strong>{tr('Stop the copy')}</strong><small>{tr('Files already written stay in place')}</small></span>
               </button>
             {/if}
           </div>
           {#if exportMsg}<p class="message error" role="alert">{exportMsg}</p>{/if}
         </section>
         <section>
-          <h3>Mise à jour</h3>
+          <h3>{tr('Update')}</h3>
           <p class="hint">
-            NoteCore fonctionne entièrement hors ligne. Au démarrage, il demande à GitHub
-            le numéro de la dernière version : aucune note n'est envoyée. Le téléchargement
-            et l'installation restent à votre main.
+            {tr('NoteCore works entirely offline. At startup, it asks GitHub for the latest version number: no note is sent. Downloading and installing remain your decision.')}
           </p>
-          {@render toggle('Vérifier au démarrage', updateAuto, (v) => void saveUpdateAuto(v))}
+          {@render toggle(tr('Check at startup'), updateAuto, (v) => void saveUpdateAuto(v))}
           <div class="actions">
             <button class="action" disabled={updateBusy} onclick={() => void runUpdateCheck()}>
               <Icon name="download" size={16} />
-              <span><strong>{updateBusy ? 'Vérification…' : 'Rechercher une mise à jour'}</strong><small>Compare avec la dernière version publiée</small></span>
+              <span><strong>{updateBusy ? tr('Checking…') : tr('Check for updates')}</strong><small>{tr('Compares with the latest published version')}</small></span>
             </button>
             {#if $updateInfo}
               <button class="action" disabled={$updateApplying} onclick={() => void runUpdateInstall()}>
                 <Icon name="upload" size={16} />
-                <span><strong>{$updateApplying ? `Installation… ${$updateProgress ?? '…'} %` : `Installer la version ${$updateInfo.latest}`}</strong><small>Télécharge, vérifie et installe</small></span>
+                <span><strong>{$updateApplying ? tr('Installing… {n}%', { n: $updateProgress ?? '…' }) : tr('Install version {version}', { version: $updateInfo.latest })}</strong><small>{tr('Downloads, verifies and installs')}</small></span>
               </button>
             {/if}
           </div>
@@ -545,12 +573,12 @@
         </section>
       {:else}
         <section>
-          <h3>Guide</h3>
-          <p class="hint">Cinq écrans pour découvrir l'essentiel, avec une note d'exemple à essayer.</p>
-          <button class="btn" onclick={() => { close(); openGuide(); }}>Ouvrir le guide</button>
+          <h3>{tr('Guide')}</h3>
+          <p class="hint">{tr('Five screens covering the essentials, with a sample note to try.')}</p>
+          <button class="btn" onclick={() => { close(); openGuide(); }}>{tr('Open the guide')}</button>
         </section>
         <section>
-          <h3>Raccourcis</h3>
+          <h3>{tr('Shortcuts')}</h3>
           <dl class="keys">
             {#each shortcuts as [label, keys] (label)}
               <div>
