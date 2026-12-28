@@ -96,11 +96,18 @@ export function bare(line: string): string {
 export function excerpt(content: string, max = 90): string {
   // Le début suffit : inutile de lire toute la note pour deux lignes de liste.
   const lines = content.slice(0, max * 20).split('\n');
-  const out = readBlocks(lines).map((b, i) => {
-    if (b.kind === 'table') return /^[\s|:-]+$/.test(lines[i]) ? '' : splitCells(lines[i]).map(bare).join(' ');
-    return isProse(b) ? bare(lines[i].slice(b.prefix)) : '';
-  });
-  const flat = out.join(' ').replace(/\s+/g, ' ').trim();
+  const blocks = readBlocks(lines);
+  const text = (titles: boolean): string =>
+    blocks
+      .map((b, i) => {
+        if (b.kind === 'table') return /^[\s|:-]+$/.test(lines[i]) ? '' : splitCells(lines[i]).map(bare).join(' ');
+        return isProse(b) && (titles || b.kind !== 'heading') ? bare(lines[i].slice(b.prefix)) : '';
+      })
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  // Un intertitre collé au texte se lit mal ; seul, il vaut mieux que rien.
+  const flat = text(false) || text(true);
   if (flat.length <= max) return flat;
   return `${flat.slice(0, max).trimEnd()}…`;
 }
