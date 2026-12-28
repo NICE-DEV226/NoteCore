@@ -32,6 +32,7 @@ jobs:
   linux:
     name: Linux x64 (.deb, .tar.gz)
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
@@ -49,8 +50,8 @@ jobs:
 
       - name: Installer les bibliothèques de compilation
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y --no-install-recommends \
             pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
 
       # Wails interroge « webkit2gtk-4.0 », absent des distributions récentes :
@@ -103,6 +104,7 @@ jobs:
   windows:
     name: Windows x64 (installateur, exécutable)
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     env:
       # La cible Windows n'utilise pas de cgo : le WebView2Loader est en Go pur.
       CGO_ENABLED: "0"
@@ -129,8 +131,8 @@ jobs:
 
       - name: Installer NSIS
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends nsis
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y --no-install-recommends nsis
 
       - name: Installer la CLI Wails
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
@@ -166,6 +168,7 @@ jobs:
   arch:
     name: Arch Linux (.pkg.tar.zst)
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
@@ -214,6 +217,7 @@ jobs:
   darwin:
     name: macOS (.app universel arm64 + Intel)
     runs-on: macos-15
+    timeout-minutes: 20
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
@@ -268,6 +272,7 @@ jobs:
     needs: [tests, linux, windows, darwin, arch]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
