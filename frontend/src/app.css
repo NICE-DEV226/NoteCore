@@ -3,7 +3,7 @@
  *
  * Trois règles :
  *  1. L'encre du logo habille la barre latérale ; le reste est du papier.
- *  2. La couleur désigne une matière (`data-cover`), jamais une décoration.
+ *  2. La couleur désigne un dossier (`data-cover`), jamais une décoration.
  *  3. L'accent, le petit carré du logo, marque l'action principale, la
  *     sélection et le focus. Une seule action pleine par zone.
  * Deux thèmes via <html data-theme="…">, appliqués avant le premier rendu.
@@ -46,41 +46,15 @@
   --radius-lg: 12px;
 
   /*
-   * Mouvement : trois durées, une courbe, un ressort. `quick` répond au
-   * pointeur, `move` déplace un élément, `scene` relie deux vues.
+   * Mouvement : `quick` répond au pointeur, `move` fait apparaître un élément.
    */
   --quick: 120ms;
   --move: 220ms;
-  --scene: 280ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  --spring: var(--ease);
 }
-@supports (transition-timing-function: linear(0, 1)) {
-  :root {
-    /* Ressort amorti à 82 % : dépasse d'un centième, puis se pose. */
-    --spring: linear(0, 0.087, 0.267, 0.463, 0.635, 0.77, 0.868, 0.933, 0.973, 0.996, 1.007, 1.011, 1.011, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1.001, 1);
-  }
-}
-
-/* La couverture devient l'en-tête de la liste (utils/motion.ts). */
-::view-transition-group(notebook) {
-  animation-duration: var(--scene);
-  animation-timing-function: var(--ease);
-}
-::view-transition-old(notebook),
-::view-transition-new(notebook) {
-  height: 100%;
-  object-fit: cover;
-  object-position: top left;
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 160ms;
-}
-
-/* --- couleurs de matière (utils/covers.ts, notes.FolderColors) ------------
+/* --- couleurs des dossiers (utils/covers.ts, notes.FolderColors) ------------
  * Calculées, pas choisies à l'œil : les clartés sont étalées pour que deux
- * cahiers restent distincts avec un daltonisme. scripts/test-covers.ts vérifie
+ * dossiers restent distincts avec un daltonisme. scripts/test-covers.ts vérifie
  * cet écart et le contraste du texte ; à relancer après tout changement. */
 [data-cover='bleu'] { --cover: oklch(0.49 0.145 256); --on-cover: oklch(0.99 0 0); }
 [data-cover='rouge'] { --cover: oklch(0.48 0.175 29); --on-cover: oklch(0.99 0 0); }
@@ -91,7 +65,7 @@
 [data-cover='orange'] { --cover: oklch(0.745 0.142 60); --on-cover: oklch(0.22 0.03 260); }
 [data-cover='rose'] { --cover: oklch(0.69 0.17 6); --on-cover: oklch(0.22 0.03 260); }
 
-/* Le carré du logo, à la couleur de la matière. */
+/* Le carré du logo, à la couleur du dossier. */
 .square {
   flex-shrink: 0;
   display: inline-block;
@@ -395,7 +369,7 @@ h3 {
   font-weight: 600;
 }
 
-/* Étiquette de note : du texte, la couleur est réservée aux matières. */
+/* Étiquette de note : du texte, la couleur est réservée aux dossiers. */
 .tag-text {
   color: var(--text-faint);
   white-space: nowrap;
