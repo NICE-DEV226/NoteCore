@@ -196,7 +196,7 @@
     { value: 'edit', label: tr('Edit'), icon: 'edit', hint: tr('Write the note') },
     { value: 'split', label: tr('Markdown'), icon: 'columns', hint: tr('Source text on the left, formatted note on the right') },
     { value: 'preview', label: tr('Preview'), icon: 'eye', hint: tr('Read the formatted note') },
-    { value: 'mindmap', label: tr('Mind map'), icon: 'mindmap', hint: tr('See the outline as a diagram') }
+    { value: 'mindmap', label: tr('Mind map'), icon: 'mindmap', hint: tr('See the headings and lists as a diagram') }
   ];
 
   function setMode(next: EditorMode): void {
@@ -673,7 +673,7 @@
           <div class="pane write" class:mapview={mode === 'mindmap'}>
             {#if mode === 'mindmap'}
               {#key note.id}
-                <MindmapView content={note.content} />
+                <MindmapView content={note.content} title={note.title} />
               {/key}
             {:else}
               {#key `${note.id} ${mode} ${$display.latex} ${$display.spellcheck}`}
