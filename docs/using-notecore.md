@@ -34,7 +34,7 @@ On macOS, use `Cmd` instead of `Ctrl`.
 
 ## Link notes
 
-- **Make a link**: type `[[`, then a few letters of the title. `Enter` picks the note. Or select words and press `Ctrl L`.
+- **Make a link**: type `[[`, then a few letters of the title. `Enter` picks the note. It works in table cells too. Or select words and press `Ctrl L`.
 - **A note that does not exist yet**: finish the title anyway. The first time you open the link, NoteCore offers to create the note.
 - **Who links here**: under the text, *Linked from* names the notes that lead to this one.
 - **Rename freely**: the links to a note follow its new title.
