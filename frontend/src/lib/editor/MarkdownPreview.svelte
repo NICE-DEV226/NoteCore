@@ -339,6 +339,13 @@
     margin: 1.2em 0;
   }
 
+  /* La case tient lieu de puce, comme dans l'éditeur. */
+  .md-preview :global(li:has(> label.md-task)) {
+    list-style: none;
+  }
+  .md-preview :global(li > label.md-task) {
+    margin-left: -1.4em;
+  }
   .md-preview :global(label.md-task) {
     display: inline-flex;
     align-items: center;
