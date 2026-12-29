@@ -24,6 +24,7 @@
     undoable
   } from '../stores/review';
   import { covers, notes, selectNote } from '../stores/workspace';
+  import { resolveNoteByTitle } from '../wiki';
   import type { ReviewRating } from '../api/types';
   import { tr, trn } from '../i18n.ts';
 
@@ -57,6 +58,17 @@
     const id = card?.noteId;
     closeReview();
     if (id) void selectNote(id);
+  }
+
+  /** Un lien vers une note quitte la séance, comme le titre de la carte. */
+  function onLink(e: MouseEvent): void {
+    const title = (e.target as HTMLElement).closest<HTMLElement>('.md-wikilink')?.dataset.wikilink;
+    if (!title) return;
+    e.preventDefault();
+    const target = resolveNoteByTitle(title, $notes);
+    if (!target) return;
+    closeReview();
+    void selectNote(target.id);
   }
 
   const behave = modal(closeReview, (e) => {
@@ -109,7 +121,8 @@
     {/if}
 
     {#if card}
-      <article class="card">
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <article class="card" onclick={onLink}>
         <button class="source" onclick={openNote} title={tr('Leave the session and open this note')}>
           <i class="square" data-cover={folderId ? $covers.get(folderId) : undefined}></i>
           <span>{card.noteTitle || tr('Untitled')}</span>
@@ -255,6 +268,14 @@
     background: var(--code-bg);
     font-family: var(--font-mono);
     font-size: 0.85em;
+  }
+  .text :global(a) {
+    color: var(--accent-text);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  .text :global(.md-wikilink) {
+    text-decoration-style: dotted;
   }
   /* Le trou : un espace à compléter, puis la réponse mise en évidence. */
   .text :global(.blank) {
