@@ -227,8 +227,9 @@ check('cocher la bonne case dans l’aperçu', [toggleNthTask(TASKS, 0), toggleN
 
 check('extrait dans la liste : aucun symbole', excerpt('# Titre\n- **un** {{c1::deux::aide}}\nQ ? :: R\n```\ncode\n```\n| a | b |\n|---|---|\n| *c* | 5 = 5 |'), 'un deux Q ? R a b c 5 = 5');
 check('extrait d’une note qui n’a que des titres', excerpt('# Un\n## **Deux**'), 'Un Deux');
-check('extrait de recherche', snippetParts('le {{c1::«noyau»::aide}} et **ceci** :: cela').map((p) => p.text).join(''), 'le noyau et ceci cela');
-check('extrait trop long : le terme reste surligné', snippetParts(`«noyau» ${'mot '.repeat(20)}`, 12), [{ text: 'noyau', hit: true }, { text: ' mot mo…', hit: false }]);
+check('extrait de recherche', snippetParts('le {{c1::\x02noyau\x03::aide}} et **ceci** :: cela').map((p) => p.text).join(''), 'le noyau et ceci cela');
+check('extrait trop long : le terme reste surligné', snippetParts(`\x02noyau\x03 ${'mot '.repeat(20)}`, 12), [{ text: 'noyau', hit: true }, { text: ' mot mo…', hit: false }]);
+check('des guillemets ne sont pas un résultat', snippetParts('un « mot » et \x02noyau\x03').filter((p) => p.hit).map((p) => p.text), ['noyau']);
 check('nombre de mots', countWords('- [ ] un mot ::  deux\n| a | b |\n---'), 5);
 
 process.exit(ok ? 0 : 1);

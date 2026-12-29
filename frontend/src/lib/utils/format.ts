@@ -64,8 +64,8 @@ export interface SnippetPart {
 
 /**
  * Découpe l'extrait renvoyé par le moteur de recherche (cahier des charges §3.3,
- * ADR-003). Le backend encadre déjà les termes trouvés de guillemets
- * français « » ; on en fait des fragments surlignables, sans jamais
+ * ADR-003). Le backend encadre les termes trouvés des caractères de
+ * contrôle 2 et 3 ; on en fait des fragments surlignables, sans jamais
  * interpréter le contenu comme du HTML.
  */
 export function snippetParts(raw: string, max = 160): SnippetPart[] {
@@ -75,7 +75,7 @@ export function snippetParts(raw: string, max = 160): SnippetPart[] {
     .replace(/\s::\s/g, ' ')
     .replace(/[#`>*]+|==/g, '').replace(/\s+/g, ' ').trim();
   const parts: SnippetPart[] = [];
-  const re = /«([^»]*)»/g;
+  const re = /\x02([^\x03]*)\x03/g;
   let last = 0;
   let match: RegExpExecArray | null;
   while ((match = re.exec(flat)) !== null) {
