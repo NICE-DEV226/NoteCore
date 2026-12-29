@@ -6,7 +6,7 @@ The files below are published on the [releases](https://github.com/NICE-DEV226/N
 sha256sum -c SHA256SUMS --ignore-missing   # Linux; on Windows: Get-FileHash <file>
 ```
 
-Releases after 0.7.2 also carry a signature from the maintainer, `SHA256SUMS.sig`. The app refuses to install an update without it. To check it yourself, from the repository:
+Releases since 0.8.0 also carry a signature from the maintainer, `SHA256SUMS.sig`. The app refuses to install an update without it. To check it yourself, from the repository:
 
 ```bash
 ssh-keygen -Y verify -f <(echo "notecore $(cat backend/internal/bindings/release_key.pub)") \
@@ -15,7 +15,7 @@ ssh-keygen -Y verify -f <(echo "notecore $(cat backend/internal/bindings/release
 
 Installing, updating or uninstalling NoteCore **never touches your notes**: they live in a [separate folder](#where-your-notes-are).
 
-In the file names below, `<version>` is for example `v0.7.2` (`0.7.2` for the Arch package).
+In the file names below, `<version>` is for example `v0.8.0` (`0.8.0` for the Arch package).
 
 ## Windows 10 / 11
 
