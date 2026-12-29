@@ -631,6 +631,9 @@
       outline: none;
       text-align: left;
       vertical-align: top;
+      /* Un mot ne se coupe pas : le tableau défile s'il est trop large. */
+      overflow-wrap: normal;
+      word-break: normal;
       cursor: text;
     }
     .cm-table th {
