@@ -9,8 +9,7 @@ You read the note while you write it: Markdown symbols stay in the file, the edi
 | Edit | Write the note |
 | Markdown | Source text on the left, formatted note on the right |
 | Preview | Read the formatted note |
-| Brainstorm | Arrange ideas as an outline |
-| Mind map | See that outline as a diagram |
+| Mind map | See the lists of the note as a diagram |
 
 | Shortcut | Action |
 | --- | --- |
