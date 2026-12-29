@@ -32,6 +32,7 @@ check(tall.nodes.every((n) => n.y >= 0 && n.y + n.h <= tall.h), 'a tall parent p
 check(!tall.nodes.some((a, i) => tall.nodes.some((b, j) => i < j && cross(a, b))), 'and nothing overlaps');
 
 check(wrap('one two').length === 1 && wrap('x'.repeat(200)).length === 3, 'labels wrap, then stop');
+check(!wrap(`${'x'.repeat(29)}\u00a0: b`).includes(':'), 'a colon stays with its word');
 check(wrap('x'.repeat(200))[2].endsWith('…'), 'a cut label says so');
 
 if (failed > 0) process.exit(1);

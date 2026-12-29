@@ -68,7 +68,8 @@ const MAX_LINES = 3;
 export function wrap(text: string): string[] {
   const out: string[] = [];
   let line = '';
-  for (let word of text.split(/\s+/)) {
+  // Espaces ordinaires seulement : « mot : » garde son espace insécable.
+  for (let word of text.split(/[ \t]+/)) {
     if (line && line.length + 1 + word.length > PER_LINE) {
       out.push(line);
       line = '';
