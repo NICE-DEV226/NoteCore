@@ -784,6 +784,8 @@ export const FR: Record<string, string> = {
   'Some changes are not saved yet.': 'Des modifications ne sont pas encore enregistrées.',
   'Update applied. Your previous data is kept in {path}.': 'Mise à jour appliquée. Vos données précédentes sont conservées dans {path}.',
   '“{title}” is already there.': '« {title} » est déjà là.',
+  'Links updated in {n} note.': 'Liens mis à jour dans {n} note.',
+  'Links updated in {n} notes.': 'Liens mis à jour dans {n} notes.',
   '“{title}” created.': '« {title} » créée.',
   'Note moved to the trash — you can restore it from “Trash”.': 'Note déplacée à la corbeille — restauration possible depuis « Corbeille ».',
   '“{title}” restored.': '« {title} » restaurée.',

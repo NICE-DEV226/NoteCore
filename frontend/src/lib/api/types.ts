@@ -109,7 +109,10 @@ export interface RestorePreview {
 /** Champs modifiables d'une note. */
 export type NotePatch = Partial<
   Pick<Note, 'title' | 'content' | 'folderId' | 'isPinned' | 'tags'>
->;
+> & {
+  /** Ne pas dater la note d'aujourd'hui : l'application la corrige, personne n'y travaille. */
+  keepDate?: boolean;
+};
 
 /** États de sauvegarde exposés à l'interface (ARCHITECTURE.md §5). */
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';

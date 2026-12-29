@@ -490,17 +490,17 @@ export const mockApi: NoteCoreApi = {
     return { ...note };
   },
 
-  async updateNote(id, patch: NotePatch) {
+  async updateNote(id, { keepDate, ...patch }: NotePatch) {
     await delay();
     const idx = seed.notes.findIndex((n) => n.id === id);
     if (idx === -1) throw new Error('note introuvable');
     const prev = seed.notes[idx];
-    const next = { ...prev, ...patch, updatedAt: minutesAgo(0) };
+    const next = { ...prev, ...patch, updatedAt: keepDate ? prev.updatedAt : minutesAgo(0) };
     if ((patch.title !== undefined && patch.title !== prev.title) ||
         (patch.content !== undefined && patch.content !== prev.content)) {
       noteVersions.push({
         id: newId('ver'), noteId: id,
-        title: next.title, content: next.content, createdAt: next.updatedAt,
+        title: next.title, content: next.content, createdAt: minutesAgo(0),
       });
     }
     seed.notes[idx] = next;

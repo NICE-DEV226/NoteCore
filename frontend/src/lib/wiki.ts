@@ -4,7 +4,8 @@
  * contenu, aucune requête supplémentaire n'est nécessaire.
  *
  * Sémantique : la cible est le TITRE de la note, comparé sans tenir
- * compte de la casse et des espaces de bord. `[[titre|alias]]` affiche
+ * compte de la casse ni des espaces. Renommer une note réécrit les liens
+ * vers elle (stores/workspace.ts). `[[titre|alias]]` affiche
  * l'alias. Un doublon de titre se résout vers la note la plus
  * récemment modifiée — déterministe, et cohérent entre le lien et le
  * backlink (les deux passent par la même fonction de résolution).
@@ -18,10 +19,9 @@ export interface WikiLink {
   label: string;
 }
 
-// [[cible]] ou [[cible|alias]] — pas de saut de ligne ni de crochet dans
-// la cible (un titre contenant « ] » ne peut pas être lié, limitation
-// assumée et documentée).
-const WIKI_RE = /\[\[([^\][|\n]+?)(?:\|([^\][\n]*?))?\]\]/g;
+// [[cible]] ou [[cible|alias]] — pas de saut de ligne ni de crochet dans la
+// cible : `linkName` les retire du titre. Dans un tableau, la barre s'écrit « \| ».
+const WIKI_RE = /\[\[([^\][|\n]+?)(?:\\?\|([^\][\n]*?))?\]\]/g;
 
 /** Toutes les cibles `[[…]]` d'un contenu, dans l'ordre, sans doublon. */
 export function extractWikiLinks(content: string): WikiLink[] {
@@ -36,27 +36,45 @@ export function extractWikiLinks(content: string): WikiLink[] {
   return out;
 }
 
-/**
- * Résout une cible vers une note : titre identique insensible à la
- * casse, à quantité d'espaces de bord près. En cas d'homonymes, la note
- * la plus récemment modifiée gagne.
- */
-export function resolveNoteByTitle(target: string, notes: Note[]): Note | null {
-  const wanted = target.trim().toLowerCase();
-  if (!wanted) return null;
-  let best: Note | null = null;
+/** Titre tel qu'il s'écrit dans un lien : sans les signes qui fermeraient le lien. */
+export function linkName(title: string): string {
+  return title.replace(/[[\]|\s]+/g, ' ').trim();
+}
+
+/** Ce qui se compare : ni la casse, ni les espaces, ni les signes retirés ne comptent. */
+const key = (title: string): string => linkName(title).toLowerCase();
+
+/** Notes par titre. En cas d'homonymes, la plus récemment modifiée gagne. */
+function byTitle(notes: Note[]): Map<string, Note> {
+  const index = new Map<string, Note>();
   for (const n of notes) {
-    if (n.title.trim().toLowerCase() !== wanted) continue;
-    if (!best || n.updatedAt > best.updatedAt) best = n;
+    const k = key(n.title);
+    const known = index.get(k);
+    if (k && (!known || n.updatedAt > known.updatedAt)) index.set(k, n);
   }
-  return best;
+  return index;
+}
+
+/** La note que désigne un lien, ou `null`. */
+export function resolveNoteByTitle(target: string, notes: Note[]): Note | null {
+  return byTitle(notes).get(key(target)) ?? null;
+}
+
+// Une note est remplacée, jamais modifiée sur place : ses liens restent valables
+// tant que l'objet existe. Sans cela, chaque frappe relirait toutes les notes.
+const known = new WeakMap<Note, WikiLink[]>();
+function linksOf(note: Note): WikiLink[] {
+  let links = known.get(note);
+  if (!links) known.set(note, (links = note.content.includes('[[') ? extractWikiLinks(note.content) : []));
+  return links;
 }
 
 /** Liens sortants de `note` : cibles résolues vers les notes visées. */
 export function outgoingLinks(note: Note, notes: Note[]): { link: WikiLink; note: Note }[] {
   const out: { link: WikiLink; note: Note }[] = [];
-  for (const link of extractWikiLinks(note.content)) {
-    const target = resolveNoteByTitle(link.target, notes);
+  const index = byTitle(notes);
+  for (const link of linksOf(note)) {
+    const target = index.get(key(link.target));
     if (target) out.push({ link, note: target });
   }
   return out;
@@ -69,13 +87,18 @@ export function outgoingLinks(note: Note, notes: Note[]): { link: WikiLink; note
  * texte : « [[ Ma note ]] » et « [[ma note]] » comptent pour la même.
  */
 export function backlinksFor(note: Note, notes: Note[]): Note[] {
-  const out: Note[] = [];
-  for (const n of notes) {
-    if (n.id === note.id) continue;
-    const hit = extractWikiLinks(n.content).some(
-      (l) => resolveNoteByTitle(l.target, notes)?.id === note.id
-    );
-    if (hit) out.push(n);
-  }
-  return out;
+  const wanted = key(note.title);
+  // Un homonyme plus récent reçoit les liens à sa place.
+  if (byTitle(notes).get(wanted)?.id !== note.id) return [];
+  return notes.filter((n) => n.id !== note.id && linksOf(n).some((l) => key(l.target) === wanted));
+}
+
+/** Le texte, une fois la note `from` renommée `to`. L'alias d'un lien reste. */
+export function renameLinks(content: string, from: string, to: string): string {
+  const wanted = key(from);
+  const name = linkName(to);
+  if (!wanted || !name) return content;
+  return content.replace(WIKI_RE, (link: string, target: string) =>
+    key(target) === wanted ? `[[${name}${link.slice(2 + target.length)}` : link
+  );
 }

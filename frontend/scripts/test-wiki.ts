@@ -1,4 +1,4 @@
-import { extractWikiLinks, resolveNoteByTitle, outgoingLinks, backlinksFor } from '../src/lib/wiki.ts';
+import { extractWikiLinks, resolveNoteByTitle, outgoingLinks, backlinksFor, linkName, renameLinks } from '../src/lib/wiki.ts';
 import type { Note } from '../src/lib/api/types.ts';
 
 const note = (id: string, title: string, content: string, updatedAt = '2026-01-01T00:00:00Z'): Note => ({
@@ -31,7 +31,14 @@ const checks: [string, boolean][] = [
   ['lien mort exclu des sortants', outgoingLinks(c, all).map((o) => o.note.id).join(',') === 'a'],
   ['backlinks de b', backlinksFor(b, all).map((n) => n.id).join(',') === 'a'],
   ['backlinks insensible à la casse', backlinksFor(a, all).map((n) => n.id).includes('c')],
-  ['self-lien ignoré', backlinksFor(e, all).length === 0]
+  ['self-lien ignoré', backlinksFor(e, all).length === 0],
+  ['homonyme : seul le plus récent reçoit le lien', [dup1, dup2].map((d) => backlinksFor(d, [...all, note('f', 'F', '[[doublon]]')]).length).join() === '0,1'],
+  ['alias échappé dans un tableau', extractWikiLinks('| [[A\\|b]] |')[0].target === 'A'],
+  ['titre avec crochets et barre', linkName('Notes [v2] | fin') === 'Notes v2 fin' && resolveNoteByTitle('Notes v2 fin', [note('g', 'Notes [v2] | fin', '')])?.id === 'g'],
+  ['renommer : lien, alias, casse, tableau', renameLinks('[[Graphes]] [[graphes|le]] [[ Graphes ]] | [[Graphes\\|x]] |', 'Graphes', 'Arbres') === '[[Arbres]] [[Arbres|le]] [[Arbres]] | [[Arbres\\|x]] |'],
+  ['renommer ne touche pas les autres', renameLinks('[[Graphes 2]] Graphes [x](Graphes)', 'Graphes', 'Arbres') === '[[Graphes 2]] Graphes [x](Graphes)'],
+  ['renommer avec un « $ »', renameLinks('[[A]]', 'A', '5 $& $1') === '[[5 $& $1]]'],
+  ['titre vidé : rien ne change', renameLinks('[[A]]', 'A', '  ') === '[[A]]']
 ];
 
 let ok = true;

@@ -764,7 +764,7 @@
   <VersionHistory
     noteId={note.id}
     onclose={() => (versionsOpen = false)}
-    onrestored={() => void reloadData()}
+    onrestored={() => void reloadData().then(flushSave)}
   />
 {/if}
 
