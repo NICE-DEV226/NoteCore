@@ -1,22 +1,16 @@
-import { isOutline, parseOutline, serializeOutline } from '../src/lib/editor/outline.ts';
+import { buildTree, checkboxState, parseOutline, taskText, type OutlineTree } from '../src/lib/editor/outline.ts';
 
 let id = 0;
-const roundTrip = (text: string) => serializeOutline(parseOutline(text, () => ++id));
+/** « a(b c(d)) » : l'arbre en une ligne. */
+const show = (list: OutlineTree[]): string => list.map((t) => t.node.text + (t.children.length ? `(${show(t.children)})` : '')).join(' ');
+const tree = (text: string): string => show(buildTree(parseOutline(text, () => ++id)));
 
 const checks: [string, boolean][] = [
-  ['un plan reste identique', roundTrip('- a\n  - b\n- c') === '- a\n  - b\n- c'],
-  ['fins de ligne Windows : aucune ligne perdue', roundTrip('- a\r\n  - b\r\n- c') === '- a\n  - b\n- c'],
-  ['puce vide sans espace final', roundTrip('- a\n-') === '- a\n- '],
-  ['retour chariot seul : aucune ligne perdue', roundTrip('- a\r- b') === '- a\n- b'],
-  ['séparateur Unicode (texte collé) conservé', roundTrip('- a\u2028b') === '- a\u2028b'],
-  ['plan reconnu', isOutline('- a\n  - [ ] b\n- c\n')],
-  ['plan reconnu : *, +, tabulations, vide', isOutline('* a\n\t+ b') && isOutline('') && isOutline('- a\n- ')],
-  ['titre refusé', !isOutline('# Cours\n- a')],
-  ['tableau refusé', !isOutline('| a | b |\n|---|---|')],
-  ['bloc de code refusé', !isOutline('```py\n    return 1\n```')],
-  ['liste numérotée refusée', !isOutline('1. premier\n2. second')],
-  ['paragraphe refusé', !isOutline('du texte libre')],
-  ['ligne vide entre deux puces refusée', !isOutline('- a\n\n- b')]
+  ['les niveaux suivent le décalage', tree('- a\n  - b\n    - c\n- d') === 'a(b(c)) d'],
+  ['fins de ligne Windows : aucune ligne perdue', tree('- a\r\n  - b\r\n- c') === 'a(b) c'],
+  ['puces *, + et tabulations', tree('* a\n\t+ b') === 'a(b)'],
+  ['séparateur Unicode (texte collé) conservé', tree('- a\u2028b') === 'a\u2028b'],
+  ['cases à cocher', checkboxState('[ ] a') === 'todo' && checkboxState('[x] a') === 'done' && taskText('[x] a') === 'a']
 ];
 
 let ok = true;

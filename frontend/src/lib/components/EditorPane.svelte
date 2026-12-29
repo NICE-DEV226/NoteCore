@@ -24,7 +24,6 @@
   import type { LineStyle, Target } from '../editor/live/edit';
   import type { Span } from '../editor/live/inline';
   import MarkdownPreview from '../editor/MarkdownPreview.svelte';
-  import BrainstormEditor from '../editor/BrainstormEditor.svelte';
   import MindmapView from '../editor/MindmapView.svelte';
   import { EditorHistory } from '../editor/history';
   import {
@@ -197,7 +196,6 @@
     { value: 'edit', label: tr('Edit'), icon: 'edit', hint: tr('Write the note') },
     { value: 'split', label: tr('Markdown'), icon: 'columns', hint: tr('Source text on the left, formatted note on the right') },
     { value: 'preview', label: tr('Preview'), icon: 'eye', hint: tr('Read the formatted note') },
-    { value: 'brainstorm', label: tr('Brainstorm'), icon: 'outline', hint: tr('Arrange ideas as an outline') },
     { value: 'mindmap', label: tr('Mind map'), icon: 'mindmap', hint: tr('See the outline as a diagram') }
   ];
 
@@ -489,7 +487,7 @@
         {#each MODES as m (m.value)}
           <button
             class:active={mode === m.value}
-            class:tool={m.value === 'brainstorm'}
+            class:tool={m.value === 'mindmap'}
             aria-pressed={mode === m.value}
             aria-label={m.label}
             title={`${m.label} — ${m.hint}`}
@@ -587,7 +585,7 @@
       onchange={(e) => void onFilesPicked(e, 'any')}
     />
 
-    <div class="document" class:split={mode === 'split' || mode === 'brainstorm' || mode === 'mindmap'}>
+    <div class="document" class:split={mode === 'split' || mode === 'mindmap'}>
       <div class="head">
         <!-- Le double invisible (data-value) donne au champ la hauteur d'un titre long. -->
         <div class="title" data-value={note.title}>
@@ -672,17 +670,8 @@
 
       <div class="panes">
         {#if editing}
-          <div class="pane write" class:outline={mode === 'brainstorm'} class:mapview={mode === 'mindmap'}>
-            {#if mode === 'brainstorm'}
-              {#key note.id}
-                <BrainstormEditor
-                  content={note.content}
-                  spellcheck={$display.spellcheck}
-                  onChange={(text) => applyContent(text, true)}
-                  oncancel={() => setMode('edit')}
-                />
-              {/key}
-            {:else if mode === 'mindmap'}
+          <div class="pane write" class:mapview={mode === 'mindmap'}>
+            {#if mode === 'mindmap'}
               {#key note.id}
                 <MindmapView content={note.content} />
               {/key}
@@ -869,7 +858,7 @@
   .modes button {
     padding: 0 0.6rem;
   }
-  /* Le plan et la carte sont deux autres façons de voir la même note. */
+  /* La carte est une autre façon de voir la même note. */
   .modes .tool {
     margin-left: 7px;
   }
@@ -1180,16 +1169,6 @@
     padding-left: 2rem;
   }
 
-  /* Mode brainstorm : l'outline occupe tout le volet, le défilement
-     interne à la liste (pas au volet) garde les branches visibles. */
-  .pane.write.outline {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .pane.write.outline :global(.outline) {
-    max-width: none;
-  }
   /* Mode carte mentale : le canevas SVG occupe tout le volet. */
   .pane.write.mapview {
     display: flex;
