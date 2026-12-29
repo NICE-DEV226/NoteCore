@@ -128,6 +128,9 @@
     width: 100%;
     height: 100%;
     cursor: grab;
+    /* Glisser déplace la carte ; sans cela, WebKit sélectionne le texte. */
+    -webkit-user-select: none;
+    user-select: none;
     touch-action: none;
     background:
       radial-gradient(circle, var(--border) 1px, transparent 1px);
