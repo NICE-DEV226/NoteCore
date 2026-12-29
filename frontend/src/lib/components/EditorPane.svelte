@@ -42,7 +42,7 @@
   import { folderPath, pathLabel } from '../utils/folders';
   import { memory, startReview } from '../stores/review';
   import { recall } from '../utils/memory';
-  import { findNotes } from '../wiki';
+  import { backlinksFor, findNotes } from '../wiki';
   import { formatFullDate, formatRelative, countWords } from '../utils/format';
   import { api } from '../api/client';
   import type { Attachment, NoteCards } from '../api/types';
@@ -55,6 +55,7 @@
     reloadData,
     retrySave,
     saveState,
+    selectNote,
     selectedNote,
     updateNote,
     updateSelected,
@@ -76,6 +77,9 @@
 
   /** Notes vers lesquelles celle-ci peut mener. */
   const others = $derived($notes.filter((n) => n.id !== note?.id));
+
+  /** Notes qui mènent à celle-ci, la dernière modifiée d'abord. */
+  const incoming = $derived(note ? backlinksFor(note, $notes).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : []);
 
   /** En aperçu, le texte ne se modifie pas : rien à mettre en forme. */
   const editing = $derived(mode !== 'preview');
@@ -719,6 +723,23 @@
       </div>
     </div>
 
+    {#if incoming.length}
+      <nav class="incoming" aria-label={tr('Notes that lead here')}>
+        <span>{tr('Linked from')}</span>
+        <div>
+          {#each incoming.slice(0, 12) as n (n.id)}
+            <button title={n.title} onclick={() => void selectNote(n.id)}>
+              <span class="square" data-cover={n.folderId ? $covers.get(n.folderId) : undefined}></span>
+              <span class="name">{n.title || tr('Untitled')}</span>
+            </button>
+          {/each}
+        </div>
+        {#if incoming.length > 2}
+          <button onclick={() => (linksOpen = true)}>{tr('See all {n}', { n: incoming.length })}</button>
+        {/if}
+      </nav>
+    {/if}
+
     <div class="statusbar">
       <div class="details">
         {#if attachNotice}
@@ -1238,6 +1259,50 @@
     display: grid;
     width: var(--w);
     height: 11px;
+  }
+  /* Une seule ligne : un nom qui n'y tient pas entier passe à la suivante, cachée. */
+  .incoming {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.35rem 1rem;
+    border-top: 1px solid var(--border);
+    color: var(--text-faint);
+    font-size: var(--t-sm);
+  }
+  .incoming > span,
+  .incoming > button {
+    flex: none;
+  }
+  .incoming > div {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    min-width: 0;
+    height: 28px;
+    overflow: hidden;
+  }
+  .incoming button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 0.5rem;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .incoming button:hover {
+    background: var(--hover);
+  }
+  .incoming .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .missing {
     margin: 0;
