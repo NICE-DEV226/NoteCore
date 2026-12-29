@@ -18,17 +18,21 @@
   let svgEl = $state<SVGSVGElement | null>(null);
 
   const MARGIN = 32;
+  /** Hauteur des boutons, en bas : aucune case ne se cache dessous. */
+  const TOOLS = 56;
 
   /** Montre toute la carte, sans grossir une petite ni rapetisser sous `least`. */
   function fit(least = 0): void {
     const box = svgEl?.getBoundingClientRect();
     if (!box?.width || !box.height) return;
-    const scale = Math.max(least, Math.min(1, box.width / (map.w + MARGIN * 2), box.height / (map.h + MARGIN * 2)));
+    const scale = Math.max(least, Math.min(1, box.width / (map.w + MARGIN * 2), box.height / (map.h + MARGIN * 2 + TOOLS)));
     const w = box.width / scale;
     const h = box.height / scale;
-    // Trop large, la carte part de sa racine ; la racine est à mi-hauteur.
-    view = { x: Math.min(-MARGIN, (map.w - w) / 2), y: map.nodes[0].y + map.nodes[0].h / 2 - h / 2, w, h };
-    if (map.h + MARGIN * 2 <= h) view.y = (map.h - h) / 2;
+    const root = map.nodes[0];
+    // Trop haute, la carte se centre sur sa racine ; trop large, elle en part.
+    const y = map.h + MARGIN * 2 + TOOLS <= h ? (map.h + TOOLS - h) / 2 : root.y + root.h / 2 - h / 2;
+    // Une seule écriture, sans lire `view` : l'effet qui recadre en dépendrait, et annulerait chaque geste.
+    view = { x: Math.min(-MARGIN, (map.w - w) / 2), y, w, h };
   }
 
   $effect(() => fit(0.7));
@@ -128,6 +132,9 @@
     width: 100%;
     height: 100%;
     cursor: grab;
+    /* Glisser déplace la carte ; sans cela, WebKit sélectionne le texte. */
+    -webkit-user-select: none;
+    user-select: none;
     touch-action: none;
     background:
       radial-gradient(circle, var(--border) 1px, transparent 1px);
