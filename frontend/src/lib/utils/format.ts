@@ -64,20 +64,21 @@ export interface SnippetPart {
 
 /**
  * Découpe l'extrait renvoyé par le moteur de recherche (cahier des charges §3.3,
- * ADR-003). Le backend encadre déjà les termes trouvés de guillemets
- * français « » ; on en fait des fragments surlignables, sans jamais
+ * ADR-003). Le backend encadre les termes trouvés des caractères de
+ * contrôle 2 et 3 ; on en fait des fragments surlignables, sans jamais
  * interpréter le contenu comme du HTML.
  */
 export function snippetParts(raw: string, max = 160): SnippetPart[] {
   // Les marqueurs Markdown n'ont pas de sens dans un extrait lu en liste.
   const flat = raw
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/gm, '')
+    .replace(/\[\[|\]\]|-{3,}|(?<=\|)\s*:?-+:?\s*(?=\|)/g, '')
+    .replace(/\|/g, ' ')
     .replace(/\{\{c\d{1,2}::|(?:::[^{}]*)?\}\}/g, '')
     .replace(/\s::\s/g, ' ')
     .replace(/[#`>*]+|==/g, '').replace(/\s+/g, ' ').trim();
-  if (flat.length > max) return [{ text: `${flat.slice(0, max).trimEnd()}…`, hit: false }];
-
   const parts: SnippetPart[] = [];
-  const re = /«([^»]*)»/g;
+  const re = /\x02([^\x03]*)\x03/g;
   let last = 0;
   let match: RegExpExecArray | null;
   while ((match = re.exec(flat)) !== null) {
@@ -86,7 +87,13 @@ export function snippetParts(raw: string, max = 160): SnippetPart[] {
     last = match.index + match[0].length;
   }
   if (last < flat.length) parts.push({ text: flat.slice(last), hit: false });
-  return parts;
+
+  // Couper après le découpage : avant, un marqueur resterait seul et s'afficherait.
+  let left = max;
+  const end = parts.findIndex((p) => (left -= p.text.length) < 0);
+  if (end < 0) return parts;
+  const cut = parts[end];
+  return [...parts.slice(0, end), { ...cut, text: `${cut.text.slice(0, left).trimEnd()}…` }];
 }
 
 /** Une ligne sans ses symboles, telle que l'éditeur la montre. */

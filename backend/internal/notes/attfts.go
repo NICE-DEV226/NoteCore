@@ -145,7 +145,7 @@ func (s *Service) searchAttachmentText(ctx context.Context, match string) ([]Sea
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT n.id, n.title,
 		       a.filename,
-		       snippet(attachments_fts, 1, '«', '»', '…', 12),
+		       snippet(attachments_fts, 1, char(2), char(3), '…', 12),
 		       n.updated_at,
 		       a.id
 		  FROM attachments_fts

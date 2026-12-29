@@ -187,12 +187,13 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		// Extrait par colonne (titre, contenu, étiquettes) : une correspondance
 		// qui ne porte que sur le titre ne doit pas produire un extrait de
 		// contenu sans rapport — on retient le premier extrait qui surligne
-		// réellement le terme cherché.
+		// réellement le terme cherché. Le terme est entouré des caractères de
+		// contrôle 2 et 3, qu'une note ne contient pas ; des guillemets, si.
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT notes.id, notes.title,
-			       snippet(notes_fts, 1, '«', '»', '…', 12),
-			       snippet(notes_fts, 0, '«', '»', '…', 12),
-			       snippet(notes_fts, 2, '«', '»', '…', 12),
+			       snippet(notes_fts, 1, char(2), char(3), '…', 12),
+			       snippet(notes_fts, 0, char(2), char(3), '…', 12),
+			       snippet(notes_fts, 2, char(2), char(3), '…', 12),
 			       notes.updated_at
 			  FROM notes_fts
 			  JOIN notes ON notes.id = notes_fts.note_id
@@ -232,11 +233,11 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 }
 
 // bestSnippet choisit l'extrait le plus parlant : celui qui contient les
-// balises de surlignage «…», dans l'ordre contenu, titre, étiquettes ;
+// marques de surlignage, dans l'ordre contenu, titre, étiquettes ;
 // à défaut, le premier extrait non vide.
 func bestSnippet(snippets [3]string) string {
 	for _, s := range snippets {
-		if strings.Contains(s, "«") {
+		if strings.Contains(s, "\x02") {
 			return s
 		}
 	}

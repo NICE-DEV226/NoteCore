@@ -256,6 +256,28 @@ func TestExtraitRecherche(t *testing.T) {
 	}
 }
 
+// Des guillemets dans le texte ne sont pas une correspondance : l'extrait doit
+// venir du titre, seul endroit où le mot se trouve.
+func TestExtraitEtGuillemets(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	note, err := svc.CreateNote(ctx, "Jointures", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := "Un « autre » sujet."
+	if _, err := svc.UpdateNote(ctx, note.ID, notes.Patch{Content: &content}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.SearchNotes(ctx, "jointures")
+	if err != nil || len(res) != 1 {
+		t.Fatalf("attendu 1 résultat : %+v, %v", res, err)
+	}
+	if want := "\x02Jointures\x03"; res[0].Excerpt != want {
+		t.Errorf("extrait = %q, attendu %q", res[0].Excerpt, want)
+	}
+}
+
 // Le titre par défaut s'applique aux notes sans titre (cahier des charges §3.1).
 func TestTitreDefaut(t *testing.T) {
 	svc := newService(t)
