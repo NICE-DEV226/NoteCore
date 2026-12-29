@@ -15,7 +15,7 @@ depends=('webkit2gtk-4.1' 'gtk3' 'hicolor-icon-theme')
 optdepends=('xdg-utils: open links in the browser')
 makedepends=('go' 'nodejs' 'npm')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('d6e7d9f1f8113bf3914780640f8399d37d9b604b1a2314063a84ca1235f3f609')
+sha256sums=('caf839f6d4bb7a7c3838ff37bff2a97f9f49ce8ce3d9077b63f8c8c07757f7c3')
 # `!lto` : LTO n'apporte rien à un binaire Go lié via cgo. `!debug` :
 # inutile ici, le binaire Go ne se débogue pas avec les symboles séparés.
 options=('!lto' '!debug')
