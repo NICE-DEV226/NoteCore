@@ -321,7 +321,8 @@ func (m *model) suggest(n Note, limit int) []Suggestion {
 		cos := cosine(nv, centroid, nn, cn)
 
 		var tagScore float64
-		var shared []string
+		// Jamais nil : l'interface lirait « null » et s'arrêterait là.
+		shared := []string{}
 		for _, t := range tags {
 			total := m.tagTotal[t]
 			in := m.tagIn[fid][t]
