@@ -79,6 +79,12 @@ func TestSuggestionSansEtiquette(t *testing.T) {
 	if len(got) == 0 || got[0].FolderID != algo.ID {
 		t.Fatalf("« Algorithmique » attendu d'après le seul vocabulaire : %+v", got)
 	}
+	// L'interface parcourt ces listes : « null » viderait la page à ranger.
+	for _, s := range got {
+		if s.Tags == nil || s.Terms == nil || s.Path == nil {
+			t.Errorf("une liste vide doit rester une liste : %+v", s)
+		}
+	}
 }
 
 func TestSuggestionHonnete(t *testing.T) {
