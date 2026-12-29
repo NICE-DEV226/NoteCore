@@ -698,7 +698,7 @@
             {/if}
           </div>
         {/if}
-        {#if mode !== 'edit'}
+        {#if mode === 'split' || mode === 'preview'}
           <div class="pane read">
             <div class="preview-holder">
               <MarkdownPreview content={note.content} onTaskToggle={toggleTask} onWikiLink={(id) => void selectNote(id)} />
