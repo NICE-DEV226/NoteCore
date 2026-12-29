@@ -8,7 +8,7 @@
 import { derived, get, writable } from 'svelte/store';
 import { api } from '../api/client';
 import { refreshReview, scheduleReviewRefresh } from './review';
-import { page, type Page } from './ui';
+import { modeForNote, page, type Page } from './ui';
 import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
 import { coverMap } from '../utils/covers';
@@ -347,6 +347,7 @@ export async function selectNote(id: string): Promise<void> {
   if (id === get(selectedNoteId)) return;
   await flushSave();
   page.set('notes');
+  modeForNote(false);
   selectedNoteId.set(id);
 }
 
@@ -371,6 +372,7 @@ function adoptNewNote(note: Note): void {
   if (view.kind !== 'folder' || view.folderId !== note.folderId) currentView.set({ kind: 'all' });
   searchQuery.set('');
   page.set('notes');
+  modeForNote(true);
   selectedNoteId.set(note.id);
   markSavedIfIdle();
 }
