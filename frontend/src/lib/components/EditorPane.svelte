@@ -175,13 +175,16 @@
     } else editor?.setSpanEnd(span, `](${clean.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(' ', '%20')})`);
   }
 
+  function openNote(title: string): void {
+    const target = resolveNoteByTitle(title, $notes);
+    if (target) void selectNote(target.id);
+    else attachNotice = tr('No note is called “{title}”.', { title });
+  }
+
   function openSpan(span: Span): void {
     panel = null;
-    if (span.type === 'wiki') {
-      const target = resolveNoteByTitle(span.data, $notes);
-      if (target) void selectNote(target.id);
-      else attachNotice = tr('No note is called “{title}”.', { title: span.data });
-    } else if (span.data.startsWith('attachment:')) void openAttachmentViewer(span.data.slice('attachment:'.length));
+    if (span.type === 'wiki') openNote(span.data);
+    else if (span.data.startsWith('attachment:')) void openAttachmentViewer(span.data.slice('attachment:'.length));
     else if (/^(https?:|mailto:)/i.test(span.data)) void api.openExternal(span.data);
   }
 
@@ -704,6 +707,7 @@
                   onspan={(span) => (span ? openPanel({ kind: 'span', span }) : panel?.panel.kind === 'span' && closePanel(false))}
                   oncard={addCard}
                   onlink={startLink}
+                  onnote={openNote}
                 />
               {/key}
             {/if}

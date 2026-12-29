@@ -156,6 +156,15 @@ export class TableWidget extends WidgetType {
   private listen(view: EditorView, dom: HTMLElement): void {
     const cellOf = (e: Event): HTMLElement | null => (e.target as HTMLElement).closest('[data-row]');
 
+    // Un lien s'ouvre d'un clic ; la case se modifie en cliquant à côté.
+    const linkOf = (e: Event): HTMLAnchorElement | null => (e.target as HTMLElement).closest('a');
+    dom.addEventListener('mousedown', (e) => {
+      if (linkOf(e)) e.preventDefault();
+    });
+    dom.addEventListener('click', (e) => {
+      const title = linkOf(e)?.dataset.wikilink;
+      if (title) view.state.facet(services).note(title);
+    });
     dom.addEventListener('focusin', (e) => {
       const cell = cellOf(e);
       if (cell && cell.innerHTML !== cell.dataset.raw) cell.textContent = cell.dataset.raw ?? '';

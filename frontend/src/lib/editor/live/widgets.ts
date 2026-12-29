@@ -11,12 +11,14 @@ export interface Services {
   /** Adresse affichable d'une image jointe, ou `null` si elle est introuvable. */
   image(id: string): Promise<string | null>;
   katex: typeof katex | null;
+  /** Ouvre la note qui porte ce titre. */
+  note(title: string): void;
   undo(): void;
   redo(): void;
 }
 
 export const services = Facet.define<Services, Services>({
-  combine: (v) => v[0] ?? { image: async () => null, katex: null, undo: () => undefined, redo: () => undefined }
+  combine: (v) => v[0] ?? { image: async () => null, katex: null, note: () => undefined, undo: () => undefined, redo: () => undefined }
 });
 
 const element = (tag: string, className: string, text = ''): HTMLElement => {
