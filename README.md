@@ -13,16 +13,25 @@ A desktop app to write notes, find them again and remember what is in them. It w
 
 **[Download](https://github.com/NICE-DEV226/NoteCore/releases/latest)** for Windows, Linux or macOS · [Install step by step](docs/installation.md) · [User guide](docs/using-notecore.md) · [Website](https://notecore-app.vercel.app)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/note-dark.webp">
-  <img alt="A note about network layers in NoteCore. Three words are highlighted as review cards, and a question with its answer sits in the text." src="docs/assets/note-light.webp">
-</picture>
+<a href="docs/assets/demo.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/note-light.webp">
+    <img alt="One minute in NoteCore: a note on photosynthesis is written, linked to another note and given a review card. Then a search, a review, the note filed in the suggested folder, and the memory view one month ahead." src="docs/assets/demo.webp">
+  </picture>
+</a>
+
+One minute in the app, filmed in one take: write, link a note, make a card, search, review, file the note, see what you will still remember. [Open the video](docs/assets/demo.mp4) to pause or go back. It shows version 0.8.2, which comes next.
 
 > NoteCore is in active development. The latest release is 0.8.1: [see what changed](docs/release-notes/v0.8.1.md).
 
 ## Write and see the result
 
 You write in the formatted page itself. The file stays plain Markdown, but its symbols are not displayed. Tables, code, images, LaTeX formulas and attachments up to 10 MiB all live in the note, and PDFs open without leaving the app.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/note-dark.webp">
+  <img alt="A note about network layers in NoteCore. Three words are highlighted as review cards, and a question with its answer sits in the text." src="docs/assets/note-light.webp">
+</picture>
 
 `Ctrl K` finds a note by its title or its content, or runs any command. Notes can link to each other, and the checkboxes of all your notes are gathered on one Tasks page.
 
