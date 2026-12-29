@@ -348,7 +348,7 @@
   }
   .md-preview :global(label.md-task) {
     display: inline-flex;
-    align-items: center;
+    align-items: baseline;
     gap: 0.45em;
   }
 </style>
