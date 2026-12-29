@@ -688,6 +688,8 @@
   }
   ul {
     display: grid;
+    /* Sans ce zéro, un nom long élargit la colonne et pousse les nombres dehors. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 1px;
     margin: 0;
     padding: 0;
