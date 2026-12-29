@@ -23,14 +23,12 @@
 </script>
 
 <Dialog title={tr('Links of this note')} {onclose} width="32rem">
-  <p class="hint">
-    {tr('Type')} <code>{tr('[[note title]]')}</code> {tr('(or')} <code>{tr('[[title|alias]]')}</code>{tr(') in the text to make a link. Links can be clicked in the preview.')}
-  </p>
+  <p class="hint">{tr('To link a note, type two opening brackets in the text, then choose it.')}</p>
 
   <section>
     <h3>{tr('This note leads to')}</h3>
     {#if outgoing.length === 0}
-      <p class="hint">{tr('No other note: there is no link')} <code>[[…]]</code> {tr('in the text.')}</p>
+      <p class="hint">{tr('No link to another note yet.')}</p>
     {:else}
       <div class="actions">
         {#each outgoing as o (o.note.id)}
