@@ -61,14 +61,9 @@
     { id: 'new', kind: 'action', icon: 'plus', label: tr('New note'), hint: 'Ctrl N', run: () => void createNote() },
     { id: 'review', kind: 'action', icon: 'layers', label: tr('Start a review'), run: () => void startReview() },
     { id: 'home', kind: 'action', icon: 'home', label: tr('Go to Home'), run: () => void goTo('home') },
-    {
-      id: 'focus',
-      kind: 'action',
-      icon: 'focus',
-      label: tr('Toggle focus mode'),
-      hint: 'Ctrl \\',
-      run: () => focusMode.update((v) => !v)
-    },
+    ...($selectedNote
+      ? [{ id: 'focus', kind: 'action', icon: 'focus', label: tr('Toggle focus mode'), hint: 'Ctrl \\', run: () => focusMode.update((v) => !v) } satisfies Item]
+      : []),
     {
       id: 'theme',
       kind: 'action',
