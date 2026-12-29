@@ -487,7 +487,6 @@
         {#each MODES as m (m.value)}
           <button
             class:active={mode === m.value}
-            class:tool={m.value === 'mindmap'}
             aria-pressed={mode === m.value}
             aria-label={m.label}
             title={`${m.label} — ${m.hint}`}
@@ -861,19 +860,6 @@
   /* Ni la graisse ni le libellé ne changent : les boutons restent sous la souris. */
   .modes button.active {
     font-weight: inherit;
-  }
-  /* La carte est une autre façon de voir la même note. */
-  .modes .tool {
-    margin-left: 7px;
-  }
-  .modes .tool::before {
-    content: '';
-    position: absolute;
-    width: 1px;
-    height: 16px;
-    margin-left: -1.45rem;
-    transform: translateX(6px);
-    background: var(--border);
   }
 
   /* --- barre de mise en forme ------------------------------------------ */
