@@ -4,6 +4,7 @@ import { EditorView, WidgetType } from '@codemirror/view';
 import type katex from 'katex';
 import { attachmentId, IMAGE_RE, renderText } from '../markdown.ts';
 import { settled } from './core.ts';
+import type { Choice } from './suggest.ts';
 import { tr } from '../../i18n.ts';
 
 /** Ce que l'éditeur demande au reste de l'application. */
@@ -13,12 +14,14 @@ export interface Services {
   katex: typeof katex | null;
   /** Ouvre la note qui porte ce titre. */
   note(title: string): void;
+  /** Notes à proposer après « [[ ». */
+  suggest(query: string): Choice[];
   undo(): void;
   redo(): void;
 }
 
 export const services = Facet.define<Services, Services>({
-  combine: (v) => v[0] ?? { image: async () => null, katex: null, note: () => undefined, undo: () => undefined, redo: () => undefined }
+  combine: (v) => v[0] ?? { image: async () => null, katex: null, note: () => undefined, suggest: () => [], undo: () => undefined, redo: () => undefined }
 });
 
 const element = (tag: string, className: string, text = ''): HTMLElement => {

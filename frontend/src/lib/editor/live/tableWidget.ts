@@ -5,6 +5,7 @@
 import { Transaction } from '@codemirror/state';
 import { EditorView, WidgetType } from '@codemirror/view';
 import { renderText } from '../markdown.ts';
+import { cellList, type CellList } from './cellSuggest.ts';
 import { blocksField, settled } from './core.ts';
 import { addColumn, addRow, dropColumn, dropRow, lineOfRow, readTable, writeRow, writeTable, type Table } from './table.ts';
 import { services } from './widgets.ts';
@@ -16,6 +17,8 @@ interface Place {
 }
 /** Case à reprendre quand le tableau change de forme et se redessine. */
 const waiting = new WeakMap<EditorView, Place>();
+/** Liste de notes de chaque tableau affiché. */
+const lists = new WeakMap<HTMLElement, CellList>();
 
 const cellAt = (dom: HTMLElement, p: Place): HTMLElement | null => dom.querySelector(`[data-row="${p.row}"][data-col="${p.col}"]`);
 
@@ -99,6 +102,10 @@ export class TableWidget extends WidgetType {
     return dom;
   }
 
+  destroy(dom: HTMLElement): void {
+    lists.get(dom)?.close();
+  }
+
   ignoreEvent(): boolean {
     return true;
   }
@@ -153,12 +160,30 @@ export class TableWidget extends WidgetType {
     return bar;
   }
 
+  /** Réécrit dans la note la ligne de la case modifiée. */
+  private write(view: EditorView, dom: HTMLElement, cell: HTMLElement, event: string): void {
+    const { row, col } = placeOf(cell);
+    const table = this.now(view, dom);
+    const raw = flat(cell);
+    if (!table.rows[row] || table.rows[row][col] === raw) return;
+    cell.dataset.raw = raw;
+    const cells = table.rows[row].map((c, i) => (i === col ? raw : c));
+    const line = view.state.doc.line(this.range(view, dom).first + lineOfRow(row));
+    view.dispatch({
+      changes: { from: line.from, to: line.to, insert: writeRow(cells) },
+      annotations: [settled.of(true), Transaction.userEvent.of(event)]
+    });
+  }
+
   private listen(view: EditorView, dom: HTMLElement): void {
     const cellOf = (e: Event): HTMLElement | null => (e.target as HTMLElement).closest('[data-row]');
+    const list = cellList(view, (cell) => this.write(view, dom, cell, 'input.complete'));
+    lists.set(dom, list);
 
     // Un lien s'ouvre d'un clic ; la case se modifie en cliquant à côté.
     const linkOf = (e: Event): HTMLAnchorElement | null => (e.target as HTMLElement).closest('a');
     dom.addEventListener('mousedown', (e) => {
+      list.close();
       if (linkOf(e)) e.preventDefault();
     });
     dom.addEventListener('click', (e) => {
@@ -170,6 +195,7 @@ export class TableWidget extends WidgetType {
       if (cell && cell.innerHTML !== cell.dataset.raw) cell.textContent = cell.dataset.raw ?? '';
     });
     dom.addEventListener('focusout', (e) => {
+      list.close();
       const cell = cellOf(e);
       // Le focus n'a pas encore quitté la case : on attend pour la redessiner.
       if (cell) queueMicrotask(() => paint(cell, cell.dataset.raw ?? ''));
@@ -177,21 +203,17 @@ export class TableWidget extends WidgetType {
     dom.addEventListener('input', (e) => {
       const cell = cellOf(e);
       if (!cell) return;
-      const { row, col } = placeOf(cell);
-      const table = this.now(view, dom);
-      const raw = flat(cell);
-      if (!table.rows[row] || table.rows[row][col] === raw) return;
-      cell.dataset.raw = raw;
-      const cells = table.rows[row].map((c, i) => (i === col ? raw : c));
-      const line = view.state.doc.line(this.range(view, dom).first + lineOfRow(row));
-      view.dispatch({
-        changes: { from: line.from, to: line.to, insert: writeRow(cells) },
-        annotations: [settled.of(true), Transaction.userEvent.of('input.type')]
-      });
+      this.write(view, dom, cell, 'input.type');
+      list.update(cell);
     });
     dom.addEventListener('keydown', (e) => {
       const cell = cellOf(e);
       if (!cell || e.isComposing) return;
+      if (list.key(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const { row, col } = placeOf(cell);
       const table = this.now(view, dom);
       const width = table.align.length;
@@ -207,10 +229,27 @@ export class TableWidget extends WidgetType {
         }
       };
       const key = e.key;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
+      const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+      if (mod && key.toLowerCase() === 'a') {
+        // Laissé au navigateur, « tout sélectionner » sort de la case.
+        document.getSelection()?.selectAllChildren(cell);
+      } else if (mod && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
         const { undo, redo } = view.state.facet(services);
+        const old = cell.dataset.raw ?? '';
+        waiting.set(view, { row, col });
         if (key.toLowerCase() === 'y' || e.shiftKey) redo();
         else undo();
+        // Le texte revient, et le curseur là où il a changé, sans quitter la case.
+        requestAnimationFrame(() => {
+          if (!dom.isConnected) return;
+          waiting.delete(view);
+          const raw = cell.dataset.raw ?? '';
+          if (raw === old && document.activeElement === cell) return;
+          focusCell(dom, { row, col });
+          let same = 0;
+          while (same < Math.min(old.length, raw.length) && old.at(-1 - same) === raw.at(-1 - same)) same++;
+          if (cell.firstChild) document.getSelection()?.collapse(cell.firstChild, raw.length - same);
+        });
       } else if (key === 'Tab') {
         const at = row * width + col + (e.shiftKey ? -1 : 1);
         if (at < 0) leave(false);

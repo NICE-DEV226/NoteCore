@@ -4,7 +4,7 @@ import { blocksField, core, mathOn, settleHeld } from '../src/lib/editor/live/co
 import { apply, backspace, deleteForward, enter, format, hiddenIn, indent, leaveLastBlock, lineStyle } from '../src/lib/editor/live/commands.ts';
 import { isProse } from '../src/lib/editor/live/blocks.ts';
 import { hide } from '../src/lib/editor/live/edit.ts';
-import { pickNote } from '../src/lib/editor/live/suggest.ts';
+import { fillLink, offers, pickNote } from '../src/lib/editor/live/suggest.ts';
 import { nextClozeNumber } from '../src/lib/utils/cards.ts';
 import { addColumn, addRow, dropColumn, dropRow, readTable, writeRow, writeTable } from '../src/lib/editor/live/table.ts';
 
@@ -232,6 +232,19 @@ check('… remplace un titre déjà fermé', pick('- [ ] [[Gra^fe]] fin', 'Graph
 check('… garde l’alias', pick('[[Gra^fe|le graphe]]', 'Graphes'), '[[Graphes^|le graphe]]');
 check('… un titre avec « $ »', pick('[[^', '5 $& $1'), '[[5 $& $1]]^');
 check('rien à proposer hors d’un lien', ['mot^', '[[a]] b^', '`[[a^`', '```\n[[a^\n```', '[[a|b^]]'].map((x) => pick(x, 'X')), [null, null, null, null, null]);
+
+// Dans une case de tableau, sans l'éditeur ; le trait de l'alias y est protégé.
+function pickInCell(sample: string, title: string): string | null {
+  const at = sample.indexOf('^');
+  const text = sample.replace('^', '');
+  const edit = fillLink(text, at, title);
+  if (!edit) return null;
+  const done = text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
+  return `${done.slice(0, edit.caret)}^${done.slice(edit.caret)}`;
+}
+check('choisir une note dans une case', ['voir [[gra^ et', '[[Gra^fe\\|alias]]', '[[^]]', 'mot^'].map((x) => pickInCell(x, 'Graphes')), ['voir [[Graphes]]^ et', '[[Graphes^\\|alias]]', '[[Graphes]]^', null]);
+const some = (): { title: string; place: string }[] => [{ title: 'Graphes [1]', place: 'Maths' }];
+check('le titre tapé est proposé s’il n’existe pas', [offers(some, 'gra'), offers(some, 'graphes 1'), offers(some, '')].map((o) => o.map((c) => c.title)), [['Graphes 1', 'gra'], ['Graphes 1'], ['Graphes 1']]);
 
 // Ouvrir une note ne la modifie pas, quoi qu'elle contienne.
 check('ouvrir ne change rien', EditorState.create({ doc: NOTE, extensions: [core(true)] }).doc.toString() === NOTE && EditorState.create({ doc: '', extensions: core(true) }).facet(mathOn));

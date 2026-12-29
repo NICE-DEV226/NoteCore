@@ -90,7 +90,7 @@
     images.set(id, known);
     return known;
   };
-  const provide = (engine: typeof katex | null): Services => ({ image, katex: engine, note: (title) => onnote(title), undo: () => onundo(), redo: () => onredo() });
+  const provide = (engine: typeof katex | null): Services => ({ image, katex: engine, note: (title) => onnote(title), suggest: (query) => onsuggest(query), undo: () => onundo(), redo: () => onredo() });
 
   /** Commandes qui n'ont de sens que si les symboles sont cachés. */
   const byWord =
