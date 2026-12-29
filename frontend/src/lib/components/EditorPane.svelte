@@ -726,14 +726,16 @@
     {#if incoming.length}
       <nav class="incoming" aria-label={tr('Notes that lead here')}>
         <span>{tr('Linked from')}</span>
-        {#each incoming.slice(0, 6) as n (n.id)}
-          <button title={n.title} onclick={() => void selectNote(n.id)}>
-            <span class="square" data-cover={n.folderId ? $covers.get(n.folderId) : undefined}></span>
-            <span class="name">{n.title || tr('Untitled')}</span>
-          </button>
-        {/each}
-        {#if incoming.length > 6}
-          <button onclick={() => (linksOpen = true)}>{tr('{n} more', { n: incoming.length - 6 })}</button>
+        <div>
+          {#each incoming.slice(0, 12) as n (n.id)}
+            <button title={n.title} onclick={() => void selectNote(n.id)}>
+              <span class="square" data-cover={n.folderId ? $covers.get(n.folderId) : undefined}></span>
+              <span class="name">{n.title || tr('Untitled')}</span>
+            </button>
+          {/each}
+        </div>
+        {#if incoming.length > 2}
+          <button onclick={() => (linksOpen = true)}>{tr('See all {n}', { n: incoming.length })}</button>
         {/if}
       </nav>
     {/if}
@@ -1258,7 +1260,7 @@
     width: var(--w);
     height: 11px;
   }
-  /* Une seule ligne, coupée au bord : le bouton « de plus » montre le reste. */
+  /* Une seule ligne : un nom qui n'y tient pas entier passe à la suivante, cachée. */
   .incoming {
     display: flex;
     align-items: center;
@@ -1268,15 +1270,23 @@
     color: var(--text-faint);
     font-size: var(--t-sm);
   }
-  .incoming > span {
+  .incoming > span,
+  .incoming > button {
     flex: none;
-    margin-right: 0.35rem;
+  }
+  .incoming > div {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    min-width: 0;
+    height: 28px;
+    overflow: hidden;
   }
   .incoming button {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    min-width: 3rem;
+    max-width: 100%;
     height: 28px;
     padding: 0 0.5rem;
     border: none;

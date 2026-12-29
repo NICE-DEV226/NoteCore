@@ -360,7 +360,7 @@ export const FR: Record<string, string> = {
   'Today, {n}%': 'Aujourd\'hui, {n} %',
   'new note': 'nouvelle note',
   'Linked from': 'Citée par',
-  '{n} more': '{n} de plus',
+  'See all {n}': 'Voir les {n}',
   'To link a note, type two opening brackets in the text, then choose it.': 'Pour lier une note, tapez deux crochets ouvrants dans le texte, puis choisissez-la.',
   'No link to another note yet.': 'Aucun lien vers une autre note.',
   'This note leads to': 'Cette note mène à',
