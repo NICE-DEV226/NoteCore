@@ -207,7 +207,11 @@ export class TableWidget extends WidgetType {
         }
       };
       const key = e.key;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
+      const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+      if (mod && key.toLowerCase() === 'a') {
+        // Laissé au navigateur, « tout sélectionner » sort de la case.
+        document.getSelection()?.selectAllChildren(cell);
+      } else if (mod && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
         const { undo, redo } = view.state.facet(services);
         if (key.toLowerCase() === 'y' || e.shiftKey) redo();
         else undo();
