@@ -55,6 +55,9 @@ type Patch struct {
 	FolderID *string // nil = pas de changement ; pointeur vers "" = avancer à la racine
 	IsPinned *bool
 	Tags     *[]string
+	// KeepDate laisse la date de modification : l'application réécrit un lien,
+	// l'utilisateur n'a pas travaillé sur la note.
+	KeepDate bool
 }
 
 // SearchResult est ce que l'interface reçoit : extrait déjà structuré
@@ -351,7 +354,7 @@ func (s *Service) UpdateNote(ctx context.Context, id string, patch Patch) (Note,
 
 	// La date de modification décrit le contenu : épingler une note ou
 	// rejouer une sauvegarde identique ne la fait pas remonter dans « Récentes ».
-	if contentChanged(before, n) {
+	if contentChanged(before, n) && !patch.KeepDate {
 		n.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 

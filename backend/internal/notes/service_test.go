@@ -479,6 +479,37 @@ func TestEpinglageConserveLaDateDeModification(t *testing.T) {
 	}
 }
 
+// Un lien réécrit après un renommage n'est pas un travail sur la note : sa date
+// reste, mais la recherche et l'historique suivent.
+func TestLienReecritConserveLaDate(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	n, err := svc.CreateNote(ctx, "Note", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := "Voir [[Graphes]]"
+	if n, err = svc.UpdateNote(ctx, n.ID, notes.Patch{Content: &body}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1100 * time.Millisecond) // les dates ont la précision de la seconde
+
+	body = "Voir [[Arbres]]"
+	got, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Content: &body, KeepDate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.UpdatedAt != n.UpdatedAt || got.Content != body {
+		t.Errorf("date %s → %s, contenu %q", n.UpdatedAt, got.UpdatedAt, got.Content)
+	}
+	if hits, err := svc.SearchNotes(ctx, "arbres"); err != nil || len(hits) != 1 {
+		t.Errorf("la recherche doit trouver le nouveau lien : %+v, %v", hits, err)
+	}
+	if versions, err := svc.ListVersions(ctx, n.ID); err != nil || len(versions) < 2 {
+		t.Errorf("l'historique doit garder l'ancien texte : %+v, %v", versions, err)
+	}
+}
+
 // Corbeille : une note supprimée disparaît de tout mais garde son contenu ;
 // la restauration est complète ; seule la suppression définitive détruit.
 func TestCorbeilleCycleComplet(t *testing.T) {

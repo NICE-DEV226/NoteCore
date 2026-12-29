@@ -129,6 +129,7 @@ class WailsAdapter implements NoteCoreApi {
     if (patch.content !== undefined) wire.content = patch.content;
     if (patch.tags !== undefined) wire.tags = patch.tags;
     if (patch.isPinned !== undefined) wire.isPinned = patch.isPinned;
+    if (patch.keepDate) wire.keepDate = true;
     if (patch.folderId !== undefined) {
       wire.folderId = patch.folderId === null ? '' : patch.folderId;
     }

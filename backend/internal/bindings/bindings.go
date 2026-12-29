@@ -144,6 +144,7 @@ type NotePatch struct {
 	FolderID *string   `json:"folderId,omitempty"`
 	IsPinned *bool     `json:"isPinned,omitempty"`
 	Tags     *[]string `json:"tags,omitempty"`
+	KeepDate bool      `json:"keepDate,omitempty"`
 }
 
 func makePatch(j NotePatch) notes.Patch {
@@ -153,6 +154,7 @@ func makePatch(j NotePatch) notes.Patch {
 		FolderID: j.FolderID,
 		IsPinned: j.IsPinned,
 		Tags:     j.Tags,
+		KeepDate: j.KeepDate,
 	}
 }
 
