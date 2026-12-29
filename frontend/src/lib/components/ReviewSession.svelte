@@ -256,6 +256,14 @@
     font-family: var(--font-mono);
     font-size: 0.85em;
   }
+  .text :global(a) {
+    color: var(--accent-text);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  .text :global(.md-wikilink) {
+    text-decoration-style: dotted;
+  }
   /* Le trou : un espace à compléter, puis la réponse mise en évidence. */
   .text :global(.blank) {
     display: inline-block;
