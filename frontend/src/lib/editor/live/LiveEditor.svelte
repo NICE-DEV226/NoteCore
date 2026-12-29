@@ -39,7 +39,8 @@
     onlook,
     onspan,
     oncard,
-    onlink
+    onlink,
+    onnote
   }: {
     value: string;
     source?: boolean;
@@ -59,6 +60,8 @@
     /** Raccourcis dont la saisie se fait hors du texte. */
     oncard: () => void;
     onlink: () => void;
+    /** Clic sur le lien vers une autre note, dans une case de tableau. */
+    onnote: (title: string) => void;
   } = $props();
 
   let host: HTMLElement;
@@ -83,7 +86,7 @@
     images.set(id, known);
     return known;
   };
-  const provide = (engine: typeof katex | null): Services => ({ image, katex: engine, undo: () => onundo(), redo: () => onredo() });
+  const provide = (engine: typeof katex | null): Services => ({ image, katex: engine, note: (title) => onnote(title), undo: () => onundo(), redo: () => onredo() });
 
   /** Commandes qui n'ont de sens que si les symboles sont cachés. */
   const byWord =
@@ -537,13 +540,15 @@
       font-variant-ligatures: none;
     }
     .cm-link,
-    .cm-wiki {
+    .cm-wiki,
+    .cm-table a {
       color: var(--accent-text);
       text-decoration: underline;
       text-decoration-thickness: 1px;
       text-underline-offset: 0.18em;
     }
-    .cm-wiki {
+    .cm-wiki,
+    .cm-table .md-wikilink {
       text-decoration-style: dotted;
     }
     .cm-tex {
@@ -626,12 +631,18 @@
       outline: none;
       text-align: left;
       vertical-align: top;
+      /* Un mot ne se coupe pas : le tableau défile s'il est trop large. */
+      overflow-wrap: normal;
+      word-break: normal;
       cursor: text;
     }
     .cm-table th {
       background: var(--code-bg);
       font-family: var(--font-ui);
       font-weight: 600;
+    }
+    .cm-table a {
+      cursor: pointer;
     }
     .cm-table [data-row]:focus {
       box-shadow: inset 0 0 0 2px var(--accent);
