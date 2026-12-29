@@ -32,6 +32,13 @@ On macOS, use `Cmd` instead of `Ctrl`.
 - **Templates.** *New folder* can create a whole structure (project, research, team, term…). It is an indented text you edit before confirming, and you can save your own.
 - **Deleting a folder** keeps what is inside: its notes and subfolders move up one level.
 
+## Link notes
+
+- **Make a link**: type `[[`, then a few letters of the title. `Enter` picks the note. Or select words and press `Ctrl L`.
+- **A note that does not exist yet**: finish the title anyway. The first time you open the link, NoteCore offers to create the note.
+- **Who links here**: under the text, *Linked from* names the notes that lead to this one.
+- **Rename freely**: the links to a note follow its new title.
+
 ## Tasks
 
 A checkbox in a note is a task. The **Tasks** page gathers the open ones, note by note. Ticking one there ticks it in the note. The menu entry appears with your first checkbox.
