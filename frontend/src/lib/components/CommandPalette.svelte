@@ -4,7 +4,7 @@
    * note (moteur FTS5 du backend, extraits surlignés) et lancer une action.
    * Les résultats sont annoncés au lecteur d'écran ; flèches, Entrée, Échap.
    */
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { api } from '../api/client';
   import type { SearchHit } from '../api/types';
@@ -42,11 +42,13 @@
   };
 
   let query = $state('');
-  let hits = $state<SearchHit[] | null>(null);
+  let hits = $state.raw<SearchHit[]>([]);
+  /** Ce que `hits` répond : on ne dit « aucun résultat » qu'après avoir cherché. */
+  let searched = $state('');
   let active = $state(0);
   let inputEl = $state<HTMLInputElement | null>(null);
   let listEl = $state<HTMLUListElement | null>(null);
-  let seq = 0;
+  let busy = false;
 
   function close(): void {
     paletteOpen.set(false);
@@ -98,7 +100,7 @@
 
     const byId = new Map($notes.map((n) => [n.id, n]));
     // Au-delà, on précise sa recherche plutôt que de faire défiler.
-    for (const h of (hits ?? []).slice(0, 40)) {
+    for (const h of hits.slice(0, 40)) {
       const n = byId.get(h.noteId);
       if (!n) continue;
       out.push({
@@ -127,24 +129,20 @@
     return out;
   });
 
-  // Recherche backend, débouncée et protégée des réponses en retard.
+  /** Une recherche à la fois : la suivante part avec le dernier texte tapé. */
+  async function search(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    for (let q = query.trim(); q && q !== searched; q = query.trim()) {
+      hits = await api.searchNotes(q).catch(() => []);
+      searched = q;
+    }
+    busy = false;
+  }
   $effect(() => {
     const q = query.trim();
     active = 0;
-    if (!q) {
-      hits = null;
-      return;
-    }
-    const mine = ++seq;
-    const timer = setTimeout(async () => {
-      try {
-        const res = await api.searchNotes(q);
-        if (mine === seq) hits = res;
-      } catch {
-        if (mine === seq) hits = [];
-      }
-    }, 120);
-    return () => clearTimeout(timer);
+    if (q) void untrack(search);
   });
 
   function move(delta: number): void {
@@ -236,7 +234,9 @@
           {#if item.hint}<kbd>{item.hint}</kbd>{/if}
         </li>
       {:else}
-        <li class="none" role="presentation">{tr('No result for “{query}”.', { query: query.trim() })}</li>
+        <li class="none" role="presentation">
+          {#if searched === query.trim()}{tr('No result for “{query}”.', { query: searched })}{:else}&nbsp;{/if}
+        </li>
       {/each}
     </ul>
   </div>
