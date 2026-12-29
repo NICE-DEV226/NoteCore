@@ -165,6 +165,36 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # The update path nobody can redo by hand on each version: a published
+  # version, still open, replaced by the installer built above.
+  windows-update:
+    name: Windows, update from 0.7.2
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: packaging/windows
+
+      - name: Get the new installer
+        uses: actions/download-artifact@v8
+        with:
+          name: notecore-windows-x64
+          path: new
+
+      - name: Get the published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.7.2 --pattern '*-setup.exe' --dir old
+
+      - name: Update while the old version is open
+        run: |
+          $new = Get-Item new/*-setup.exe
+          packaging/windows/test-update.ps1 -Old (Get-Item old/*.exe) -New $new `
+            -Expected ($new.FullName -replace '-setup\.exe$', '.exe')
+
   arch:
     name: Arch Linux (.pkg.tar.zst)
     runs-on: ubuntu-24.04
@@ -269,7 +299,7 @@ jobs:
 
   publish:
     name: Préparer le release (étiquette v*)
-    needs: [tests, linux, windows, darwin, arch]
+    needs: [tests, linux, windows, windows-update, darwin, arch]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
