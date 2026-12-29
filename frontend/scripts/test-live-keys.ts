@@ -88,6 +88,29 @@ check('taper le Markdown marche toujours', after('|', '**un** et *deux*'), '**un
 check('bloc de code ouvert et refermé', after('|', '```x'), '```\nx|\n```\n');
 check('effacer un bloc de code vide', after('```\n|\n```', backspace), '|');
 const TABLE = '| a |\n|---|\n| b |';
+
+// --- un tableau tapé à la main ----------------------------------------------
+const TYPED = '| A | B |\n|---|---|\n| un | deux |';
+const kindsOf = (s: EditorState): string => s.field(blocksField).map((b) => b.kind).join(' ');
+{
+  let s = typeIn(open('- un\n|'), TYPED);
+  check('tableau tapé : chaque lettre à sa place', show(s), `- un\n${TYPED}|`);
+  check('… et du texte tant qu’on y écrit', kindsOf(s), 'item text text text');
+  s = typeIn(s, '\n');
+  check('… encore à la ligne suivante, vide', kindsOf(s), 'item text text text text');
+  check('une autre ligne s’ajoute', show(typeIn(s, '| c | d |')), `- un\n${TYPED}\n| c | d ||`);
+  check('une ligne ordinaire le termine', kindsOf(typeIn(s, 'fin')), 'item table table table text');
+  check('une ligne vide aussi', kindsOf(typeIn(s, '\nfin')), 'item table table table text text');
+  check('le curseur parti, il se dessine', kindsOf(s.update({ selection: { anchor: 2 } }).state), 'item table table table text');
+}
+check('un tableau déjà là reste dessiné', kindsOf(EditorState.create({ doc: TYPED, selection: { anchor: 4 }, extensions: core(false) })), 'table table table');
+check('une ligne tapée sous un tableau le rejoint', show(typeIn(EditorState.create({ doc: `${TYPED}\n`, selection: { anchor: TYPED.length + 1 }, extensions: core(false) }), '| c | d |')), `${TYPED}\n| c | d ||`);
+{
+  const paste = (s: EditorState, text: string): EditorState => s.update(s.replaceSelection(text), { userEvent: 'input.paste' }).state;
+  const s = paste(open('- un\n|'), TYPED);
+  check('tableau collé : dessiné, le curseur dessous', [show(s), kindsOf(s)], [`- un\n${TYPED}\n|`, 'item table table table text']);
+  check('tableau collé au-dessus d’un texte', show(paste(open('|\nfin'), TYPED)), `${TYPED}\n|fin`);
+}
 const at = (doc: string, anchor: number, head = anchor): EditorState => EditorState.create({ doc, selection: { anchor, head }, extensions: core(false) });
 check('effacer sous un tableau ne l’abîme pas', run(at(`${TABLE}\nx`, TABLE.length + 1), backspace).doc.toString(), `${TABLE}\nx`);
 check('question puis Entrée : la réponse', after('Capitale ?| :: ', '\nRome'), 'Capitale ? :: Rome|');
