@@ -1175,6 +1175,18 @@
   .document.split .pane {
     max-width: none;
   }
+  /* Une seule colonne : le volet prend toute la largeur, pour que sa barre de
+     défilement soit au bord ; le texte reste sous le titre. */
+  .document:not(.split) .panes {
+    --beside: max(1rem, (100cqw - var(--editor-width)) / 2);
+    width: 100cqw;
+  }
+  .document:not(.split) .pane {
+    max-width: none;
+  }
+  .document:not(.split) .preview-holder {
+    padding-inline: calc(var(--beside) + 0.9rem);
+  }
   .document.split .read {
     border-left: 1px solid var(--border);
     padding-left: 2rem;

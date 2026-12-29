@@ -393,7 +393,7 @@
       line-height: var(--editor-line-height);
     }
     .cm-content {
-      padding: 1rem 0 4rem;
+      padding: 1rem var(--beside, 0) 4rem;
       caret-color: var(--text);
       text-align: var(--editor-align);
       tab-size: 2;
