@@ -213,8 +213,21 @@ export class TableWidget extends WidgetType {
         document.getSelection()?.selectAllChildren(cell);
       } else if (mod && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
         const { undo, redo } = view.state.facet(services);
+        const old = cell.dataset.raw ?? '';
+        waiting.set(view, { row, col });
         if (key.toLowerCase() === 'y' || e.shiftKey) redo();
         else undo();
+        // Le texte revient, et le curseur là où il a changé, sans quitter la case.
+        requestAnimationFrame(() => {
+          if (!dom.isConnected) return;
+          waiting.delete(view);
+          const raw = cell.dataset.raw ?? '';
+          if (raw === old && document.activeElement === cell) return;
+          focusCell(dom, { row, col });
+          let same = 0;
+          while (same < Math.min(old.length, raw.length) && old.at(-1 - same) === raw.at(-1 - same)) same++;
+          if (cell.firstChild) document.getSelection()?.collapse(cell.firstChild, raw.length - same);
+        });
       } else if (key === 'Tab') {
         const at = row * width + col + (e.shiftKey ? -1 : 1);
         if (at < 0) leave(false);
