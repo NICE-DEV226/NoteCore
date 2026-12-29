@@ -102,6 +102,8 @@ Two things in the `PKGBUILD` are easy to break:
 
 ## Sign and publish a version
 
+What a version must pass before this step is in [Versions](releases.md).
+
 The app installs an update only if `SHA256SUMS` carries the maintainer's signature. The private key stays on the maintainer's computer: never in the repository, nor in GitHub secrets, where a stolen account would be enough to use it.
 
 **Once**, create the key (choose a passphrase) and put its public half in the app:
