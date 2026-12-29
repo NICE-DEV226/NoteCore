@@ -1,40 +1,71 @@
 name: Site
 
-# Met en ligne la page de présentation (dossier site/) sur GitHub Pages.
-# Uniquement à la demande : ses captures montrent la version en cours, elle se
-# publie donc avec la version qui les contient. Avant la première fois :
-# Settings → Pages → Source : GitHub Actions.
+# Puts the presentation page (site/) on Vercel.
+# - A pull request that changes the page gets a private preview.
+# - Publishing a version puts the page online: its captures always match the
+#   version people download. "Run workflow" on main does it at any other time.
+# Needs the VERCEL_TOKEN secret (docs/building.md).
 on:
+  pull_request:
+    paths: ['site/**', '.github/workflows/site.yml']
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: site
-  cancel-in-progress: false
+  group: site-${{ github.event.pull_request.number || 'online' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Identifiers, not secrets: they give no access without the token.
+  VERCEL_ORG_ID: team_U0rMCm7cfFU9vLFOvq2pIqoq
+  VERCEL_PROJECT_ID: prj_HPs0hqETlP3yWSZgiRekzM4kasVf
+  ONLINE: ${{ (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
 
 jobs:
-  publier:
-    name: Publier
-    if: github.ref == 'refs/heads/main'
+  deploy:
+    name: Deploy
+    # Pull requests from forks do not receive the token.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      pages: write
-      id-token: write
+    timeout-minutes: 10
     environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      name: ${{ github.event_name == 'pull_request' && 'site-preview' || 'site' }}
+      url: ${{ steps.deploy.outputs.url }}
     steps:
-      - name: Récupérer le code
+      - name: Get the code
         uses: actions/checkout@v7
-
-      - name: Déposer la page
-        uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          sparse-checkout: site
 
-      - name: Mettre en ligne
-        id: pages
-        uses: actions/deploy-pages@v5
+      - name: Deploy the page
+        id: deploy
+        working-directory: site
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_TOKEN" ]; then
+            if [ "$ONLINE" = "true" ]; then echo "::error::VERCEL_TOKEN is missing: see docs/building.md"; exit 1; fi
+            echo "::warning::No preview: VERCEL_TOKEN is missing (docs/building.md)"; exit 0
+          fi
+          [ "$ONLINE" = "true" ] && target=production || target=preview
+          npx --yes vercel@65.12.1 deploy --yes --environment "$target" | tee deploy.txt
+          url="$(grep -oE 'https://[a-z0-9.-]+\.vercel\.app' deploy.txt | head -n 1)"
+          if [ "$ONLINE" = "true" ]; then url=https://notecore-app.vercel.app; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Check the page
+        if: env.ONLINE == 'true'
+        run: |
+          set -euo pipefail
+          site=https://notecore-app.vercel.app
+          curl -fsS --retry 5 --retry-all-errors "$site/" -o page.html
+          cmp page.html site/index.html
+          grep -oE '(src|href)="(images|fonts)/[^"]+"|(src|href)="(style\.css|page\.js)"' page.html \
+            | cut -d'"' -f2 | sort -u | while read -r file; do
+              curl -fsS -o /dev/null "$site/$file" && echo "ok $file"
+            done

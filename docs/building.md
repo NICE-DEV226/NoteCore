@@ -118,6 +118,18 @@ Commit `release_key.pub` and keep a copy of the private key somewhere safe. **If
 1. Push the tag `vX.Y.Z`. `release.yml` runs the tests, builds every file and puts them in a draft that users cannot see.
 2. Run `packaging/sign-release.sh vX.Y.Z`. It checks the checksums, signs, makes sure the key is the one in the app, then publishes.
 
+Publishing also puts the presentation page (`site/`) online, on [notecore-app.vercel.app](https://notecore-app.vercel.app).
+
 A draft published by hand without a signature breaks nothing: the app announces the version but will not install it by itself.
 
 To try the packaging without publishing, use *Run workflow* on the Release workflow.
+
+## The presentation page
+
+`site/` is plain HTML, CSS and JavaScript, with nothing to build: `python3 -m http.server --directory site`. The Site workflow sends it to Vercel: a private preview for each pull request that changes it, and online when a version is published or when you run the workflow on `main`.
+
+It needs one secret, `VERCEL_TOKEN`. Create a token on [vercel.com/account/tokens](https://vercel.com/account/tokens), limited to the team that owns the project, then paste it when this command asks for it:
+
+```bash
+gh secret set VERCEL_TOKEN --repo NICE-DEV226/NoteCore
+```
