@@ -74,8 +74,6 @@ export function snippetParts(raw: string, max = 160): SnippetPart[] {
     .replace(/\{\{c\d{1,2}::|(?:::[^{}]*)?\}\}/g, '')
     .replace(/\s::\s/g, ' ')
     .replace(/[#`>*]+|==/g, '').replace(/\s+/g, ' ').trim();
-  if (flat.length > max) return [{ text: `${flat.slice(0, max).trimEnd()}…`, hit: false }];
-
   const parts: SnippetPart[] = [];
   const re = /«([^»]*)»/g;
   let last = 0;
@@ -86,7 +84,13 @@ export function snippetParts(raw: string, max = 160): SnippetPart[] {
     last = match.index + match[0].length;
   }
   if (last < flat.length) parts.push({ text: flat.slice(last), hit: false });
-  return parts;
+
+  // Couper après le découpage : avant, un marqueur resterait seul et s'afficherait.
+  let left = max;
+  const end = parts.findIndex((p) => (left -= p.text.length) < 0);
+  if (end < 0) return parts;
+  const cut = parts[end];
+  return [...parts.slice(0, end), { ...cut, text: `${cut.text.slice(0, left).trimEnd()}…` }];
 }
 
 /** Une ligne sans ses symboles, telle que l'éditeur la montre. */
