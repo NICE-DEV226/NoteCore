@@ -29,7 +29,11 @@
 
   /** Le marqueur de trou devient une pastille ; le reste est du Markdown rendu. */
   function html(md: string): string {
-    return renderMarkdown(md).replace(/\[…\]/g, '<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;</span>');
+    // La carte est une phrase : ni la puce ni la case de sa ligne dans la note.
+    const text = md.includes('\n')
+      ? md.replace(/^(\s*[-*+]\s+)\[[ xX]\]\s+/gm, '$1')
+      : md.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, '');
+    return renderMarkdown(text).replace(/\[…\]/g, '<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;</span>');
   }
 
   const card = $derived($currentCard);
