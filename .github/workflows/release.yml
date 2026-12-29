@@ -180,16 +180,23 @@ jobs:
         run: |
           set -eu
           ver="$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)"
-          curl -sL -o /tmp/notecore-src.tar.gz \
-            "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/v${ver}.tar.gz"
-          sum="$(sha256sum /tmp/notecore-src.tar.gz | cut -d' ' -f1)"
+          src="packaging/aur/notecore-${ver}.tar.gz"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            curl -sfL -o "$src" \
+              "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/v${ver}.tar.gz"
+          else
+            # No tag yet: package this commit. makepkg uses the file it finds
+            # here instead of downloading the last published version.
+            git archive --format=tar.gz --prefix="NoteCore-${ver}/" -o "$src" HEAD
+          fi
+          sum="$(sha256sum "$src" | cut -d' ' -f1)"
           sed -i "s/sha256sums=('.*')/sha256sums=('${sum}')/" packaging/aur/PKGBUILD
           sed -i "s/sha256sums = .*/\tsha256sums = ${sum}/" packaging/aur/.SRCINFO
           grep -n "${sum}" packaging/aur/PKGBUILD packaging/aur/.SRCINFO
 
       # L'AUR ne prend plus de nouveaux paquets : le binaire est donc
       # construit ici avec makepkg dans un conteneur Arch, à partir du
-      # PKGBUILD versionné (qui pointe sur l'archive du tag pkgver).
+      # PKGBUILD versionné et de l'archive préparée ci-dessus.
       - name: Construire le paquet
         run: |
           docker run --rm -v "$PWD:/work" archlinux:base bash -c '
