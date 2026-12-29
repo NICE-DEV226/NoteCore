@@ -230,6 +230,7 @@ check('extrait d’une note qui n’a que des titres', excerpt('# Un\n## **Deux*
 check('extrait de recherche', snippetParts('le {{c1::\x02noyau\x03::aide}} et **ceci** :: cela').map((p) => p.text).join(''), 'le noyau et ceci cela');
 check('extrait trop long : le terme reste surligné', snippetParts(`\x02noyau\x03 ${'mot '.repeat(20)}`, 12), [{ text: 'noyau', hit: true }, { text: ' mot mo…', hit: false }]);
 check('des guillemets ne sont pas un résultat', snippetParts('un « mot » et \x02noyau\x03').filter((p) => p.hit).map((p) => p.text), ['noyau']);
+check('extrait de recherche : ni case, ni lien, ni tableau', snippetParts('- [ ] pain\n1. lait\n| A | B |\n|---|:-:|\n| [[\x02NoteCore\x03]] | git --all |').map((p) => p.text).join(''), 'pain lait A B NoteCore git --all');
 check('nombre de mots', countWords('- [ ] un mot ::  deux\n| a | b |\n---'), 5);
 
 process.exit(ok ? 0 : 1);

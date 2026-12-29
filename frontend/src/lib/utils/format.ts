@@ -71,6 +71,9 @@ export interface SnippetPart {
 export function snippetParts(raw: string, max = 160): SnippetPart[] {
   // Les marqueurs Markdown n'ont pas de sens dans un extrait lu en liste.
   const flat = raw
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/gm, '')
+    .replace(/\[\[|\]\]|-{3,}|(?<=\|)\s*:?-+:?\s*(?=\|)/g, '')
+    .replace(/\|/g, ' ')
     .replace(/\{\{c\d{1,2}::|(?:::[^{}]*)?\}\}/g, '')
     .replace(/\s::\s/g, ' ')
     .replace(/[#`>*]+|==/g, '').replace(/\s+/g, ' ').trim();
