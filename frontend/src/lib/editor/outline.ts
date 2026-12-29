@@ -1,7 +1,6 @@
 /**
- * Outline partagé entre le mode Brainstorm (éditeur) et la vue Mind map :
- * une note = une liste de puces Markdown « - texte » indentées de deux
- * espaces par niveau. Le format reste standard — FTS, versions, export.
+ * Plan lu par la vue Mind map : une note = une liste de puces Markdown
+ * « - texte » indentées de deux espaces par niveau.
  */
 
 export interface OutlineNode {
@@ -24,35 +23,6 @@ export function parseOutline(text: string, nextId: () => number): OutlineNode[] 
   }
   if (out.length === 0) out.push({ id: nextId(), depth: 0, text: '' });
   return out;
-}
-
-export function serializeOutline(nodes: OutlineNode[]): string {
-  return nodes.map((n) => `${'  '.repeat(n.depth)}- ${n.text}`).join('\n');
-}
-
-/** Écritures équivalentes d'un même plan : puces « * »/« + », tabulations, espaces finaux. */
-function normalizeOutline(text: string): string {
-  return text
-    .split(LINE_END)
-    .map((line) =>
-      line
-        .replace(/^\s+/, (indent) => indent.replace(/\t/g, '  '))
-        .replace(/^( *)[-*+](?:\s+|$)/, '$1- ')
-        .trimEnd()
-    )
-    .join('\n')
-    .trimEnd();
-}
-
-/**
- * Le mode Brainstorm réécrit toute la note en puces. Vrai si ce texte y survit
- * sans changer : faux pour un titre, un tableau, un bloc de code, une ligne vide
- * entre deux puces…
- */
-export function isOutline(text: string): boolean {
-  if (!text.trim()) return true;
-  let id = 0;
-  return normalizeOutline(serializeOutline(parseOutline(text, () => ++id))) === normalizeOutline(text);
 }
 
 /** Case à cocher en tête de puce : « [ ] » / « [x] ». */
