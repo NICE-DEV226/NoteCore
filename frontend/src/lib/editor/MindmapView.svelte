@@ -18,17 +18,19 @@
   let svgEl = $state<SVGSVGElement | null>(null);
 
   const MARGIN = 32;
+  /** Hauteur des boutons, en bas : aucune case ne se cache dessous. */
+  const TOOLS = 56;
 
   /** Montre toute la carte, sans grossir une petite ni rapetisser sous `least`. */
   function fit(least = 0): void {
     const box = svgEl?.getBoundingClientRect();
     if (!box?.width || !box.height) return;
-    const scale = Math.max(least, Math.min(1, box.width / (map.w + MARGIN * 2), box.height / (map.h + MARGIN * 2)));
+    const scale = Math.max(least, Math.min(1, box.width / (map.w + MARGIN * 2), box.height / (map.h + MARGIN * 2 + TOOLS)));
     const w = box.width / scale;
     const h = box.height / scale;
     // Trop large, la carte part de sa racine ; la racine est à mi-hauteur.
     view = { x: Math.min(-MARGIN, (map.w - w) / 2), y: map.nodes[0].y + map.nodes[0].h / 2 - h / 2, w, h };
-    if (map.h + MARGIN * 2 <= h) view.y = (map.h - h) / 2;
+    if (map.h + MARGIN * 2 + TOOLS <= h) view.y = (map.h + TOOLS - h) / 2;
   }
 
   $effect(() => fit(0.7));
