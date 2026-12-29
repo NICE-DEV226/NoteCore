@@ -9,7 +9,7 @@
   import Dialog from './Dialog.svelte';
   import MarkdownPreview from '../editor/MarkdownPreview.svelte';
   import { api } from '../api/client';
-  import { flushSave } from '../stores/workspace';
+  import { flushSave, trackTitle } from '../stores/workspace';
   import { formatRelative } from '../utils/format';
   import type { Note, NoteVersion, NoteVersionInfo } from '../api/types';
   import { locale, tr } from '../i18n.ts';
@@ -52,6 +52,7 @@
         error = tr('Some changes could not be saved: the version was not restored.');
         return;
       }
+      trackTitle(noteId);
       const note = await api.restoreNoteVersion(noteId, selected.id);
       onrestored(note);
       onclose();
