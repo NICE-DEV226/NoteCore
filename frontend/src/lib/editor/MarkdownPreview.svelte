@@ -9,7 +9,7 @@
   import { tr } from '../i18n.ts';
 
   /** Contenu Markdown brut de la note. */
-  let { content = '', onTaskToggle, onWikiLink }: { content?: string; onTaskToggle?: (index: number) => void; onWikiLink?: (noteId: string) => void } = $props();
+  let { content = '', onTaskToggle, onWikiLink }: { content?: string; onTaskToggle?: (index: number) => void; onWikiLink?: (title: string) => void } = $props();
 
   // Notes actives pour la résolution des liens [[…]] : le store les
   // contient toutes, aucune requête n'est nécessaire.
@@ -56,13 +56,10 @@
   function onPreviewClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
 
-    // Lien « wiki » [[…]] : résolution par titre, puis ouverture de la note.
     const wiki = t.closest<HTMLAnchorElement>('a.md-wikilink');
     if (wiki) {
       e.preventDefault();
-      const target = wiki.dataset.wikilink ?? '';
-      const note = resolveNoteByTitle(target, allNotes);
-      if (note) onWikiLink?.(note.id);
+      onWikiLink?.(wiki.dataset.wikilink ?? '');
       return;
     }
 

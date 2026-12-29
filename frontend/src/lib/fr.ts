@@ -77,6 +77,8 @@ export const FR: Record<string, string> = {
   'Checkbox': 'Case à cocher',
   'Quote': 'Citation',
   'These words are already part of a card.': 'Ces mots font déjà partie d’une carte.',
+  'Create this note?': 'Créer cette note ?',
+  'Create': 'Créer',
   'No note is called “{title}”.': 'Aucune note ne s’appelle « {title} ».',
   'Edit': 'Éditer',
   'Write the note': 'Écrire la note',

@@ -12,7 +12,7 @@ import { modeForNote, page, type Page } from './ui';
 import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
 import { coverMap } from '../utils/covers';
-import { backlinksFor, linkName, renameLinks } from '../wiki';
+import { backlinksFor, linkName, renameLinks, resolveNoteByTitle } from '../wiki';
 import type {
   Folder,
   FolderSpec,
@@ -387,11 +387,21 @@ export async function selectNote(id: string): Promise<void> {
   selectedNoteId.set(id);
 }
 
+/** Lien vers une note qui n'existe pas : l'interface propose de la créer. */
+export const missingNote = writable<string | null>(null);
+
+/** Suit un lien, par le titre qu'il porte. */
+export async function openTitle(title: string): Promise<void> {
+  const target = resolveNoteByTitle(title, get(notes));
+  if (target) await selectNote(target.id);
+  else missingNote.set(title);
+}
+
 /** Renvoie la note créée, ou `null` si la création a échoué. */
-export async function createNote(folderId: string | null = null): Promise<Note | null> {
+export async function createNote(folderId: string | null = null, title = ''): Promise<Note | null> {
   await flushSave();
   try {
-    const note = await api.createNote({ folderId });
+    const note = await api.createNote({ folderId, title });
     adoptNewNote(note);
     return note;
   } catch {
