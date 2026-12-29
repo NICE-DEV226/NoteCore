@@ -1,8 +1,7 @@
 <script lang="ts">
   /**
    * Vue mind map : rend le même outline Markdown (listes indentées)
-   * en arbre SVG. Lecture seule — l'édition reste dans le mode
-   * Brainstorm ou l'éditeur classique.
+   * en arbre SVG. Lecture seule : la note s'écrit dans l'éditeur.
    */
   import { buildTree, checkboxState, parseOutline, taskText, type OutlineNode } from './outline';
   import Icon from '../components/Icon.svelte';
@@ -163,7 +162,7 @@
     <div class="empty">
       <Icon name="sparkles" size={30} />
       <p>{tr('The map is drawn from the bullets of the note.')}</p>
-      <p class="sub">{tr('Switch to Brainstorm to structure your ideas.')}</p>
+      <p class="sub">{tr('Write a list in the note: each indented bullet becomes a branch.')}</p>
     </div>
   {:else}
     <svg
