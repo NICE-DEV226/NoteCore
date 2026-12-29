@@ -230,11 +230,11 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Barres de défilement discrètes. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
-}
+/*
+ * Barres de défilement discrètes. Sans `scrollbar-width` ni `scrollbar-color` :
+ * elles annulent les règles ci-dessous, et WebKitGTK dessine alors ses propres
+ * barres, posées sur le contenu et visibles à travers les fenêtres.
+ */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
