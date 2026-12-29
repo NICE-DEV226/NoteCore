@@ -1,95 +1,93 @@
-# Installer NoteCore
+# Installing NoteCore
 
-Les fichiers ci-dessous sont publiés sur la page des [releases](https://github.com/NICE-DEV226/NoteCore/releases), avec un fichier `SHA256SUMS` :
+The files below are published on the [releases](https://github.com/NICE-DEV226/NoteCore/releases) page, with a `SHA256SUMS` file to check them:
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing   # Linux ; sous Windows : Get-FileHash <fichier>
+sha256sum -c SHA256SUMS --ignore-missing   # Linux; on Windows: Get-FileHash <file>
 ```
 
-Les versions publiées après la 0.7.2 portent aussi une signature du mainteneur, `SHA256SUMS.sig`. L'application refuse d'installer une mise à jour qui ne la porte pas. Pour la vérifier vous-même, depuis le dépôt :
+Releases after 0.7.2 also carry a signature from the maintainer, `SHA256SUMS.sig`. The app refuses to install an update without it. To check it yourself, from the repository:
 
 ```bash
 ssh-keygen -Y verify -f <(echo "notecore $(cat backend/internal/bindings/release_key.pub)") \
   -I notecore -n notecore-release -s SHA256SUMS.sig < SHA256SUMS
 ```
 
-Installer, mettre à jour ou désinstaller NoteCore **ne touche jamais à vos notes** : elles vivent dans un dossier à part (voir « [Où sont vos notes](#où-sont-vos-notes) »).
+Installing, updating or uninstalling NoteCore **never touches your notes**: they live in a [separate folder](#where-your-notes-are).
 
-Dans les noms de fichiers ci-dessous, `<version>` vaut par exemple `v0.7.2` (`0.7.2` pour le paquet Arch).
+In the file names below, `<version>` is for example `v0.7.2` (`0.7.2` for the Arch package).
 
 ## Windows 10 / 11
 
-| Fichier | Usage |
+| File | Use |
 | --- | --- |
-| `notecore-<version>-windows-x64-setup.exe` | **Recommandé.** Installateur sans droits administrateur : installe pour l'utilisateur dans `%LOCALAPPDATA%\Programs\NoteCore`, crée les raccourcis (menu Démarrer, bureau) et un désinstallateur (Paramètres → Applications). |
-| `notecore-<version>-windows-x64.exe` | Exécutable autonome, sans installation (clé USB, poste verrouillé). |
+| `notecore-<version>-windows-x64-setup.exe` | **Recommended.** Installs for the current user, without administrator rights, in `%LOCALAPPDATA%\Programs\NoteCore`. Adds shortcuts and an uninstaller (Settings → Apps). |
+| `notecore-<version>-windows-x64.exe` | Standalone, nothing to install (USB stick, locked-down computer). |
 
-NoteCore s'affiche avec le runtime **WebView2** (déjà présent sous Windows 11 et sur la plupart des Windows 10 à jour). L'installateur le détecte et ne le télécharge que s'il manque ; l'exécutable autonome le fait à son premier lancement. Dans ce seul cas, une connexion est nécessaire — une fois.
+NoteCore needs the **WebView2** runtime, already present on Windows 11 and most up-to-date Windows 10. The installer downloads it only if it is missing; the standalone file does so on first launch. That is the only time a connection is needed.
 
-> Les exécutables ne sont pas signés numériquement : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Cliquez sur **Informations complémentaires**, puis **Exécuter quand même**, après avoir vérifié l'empreinte.
+> The files are not digitally signed, so Windows SmartScreen may show “Windows protected your PC”. Check the checksum, then click **More info** and **Run anyway**.
 
 ## Linux
 
-| Distribution | Commande |
+| Distribution | Command |
 | --- | --- |
-| Arch, Manjaro | `sudo pacman -U notecore-<version>-1-x86_64.pkg.tar.zst`, ou `makepkg -si` dans `packaging/aur` pour compiler vous-même |
-| Debian, Ubuntu et dérivés (22.04+) | `sudo apt install ./notecore-<version>-linux-amd64.deb` |
-| Toutes les autres | `tar xzf notecore-<version>-linux-x64.tar.gz && cd notecore-<version>-linux-x64 && ./install.sh` |
+| Arch, Manjaro | `sudo pacman -U notecore-<version>-1-x86_64.pkg.tar.zst`, or `makepkg -si` in `packaging/aur` to build it yourself |
+| Debian, Ubuntu and derivatives (22.04+) | `sudo apt install ./notecore-<version>-linux-amd64.deb` |
+| All others | `tar xzf notecore-<version>-linux-x64.tar.gz && cd notecore-<version>-linux-x64 && ./install.sh` |
 
-`install.sh` installe **pour l'utilisateur courant**, sans `sudo`, dans `~/.local` ; `./install.sh --system` installe pour tous (`/usr/local`) et `./install.sh --uninstall` désinstalle. Il vérifie d'abord la présence de **WebKitGTK 4.1** et de **GTK 3** et, s'ils manquent, affiche la commande exacte pour votre distribution (pacman, apt, dnf, zypper).
+`install.sh` installs **for the current user**, without `sudo`, in `~/.local`. `./install.sh --system` installs for everyone (`/usr/local`). It first checks that **WebKitGTK 4.1** and **GTK 3** are there and, if not, prints the exact command for your distribution (pacman, apt, dnf, zypper).
 
-Désinstaller : `sudo apt remove notecore` (deb), `sudo pacman -R notecore` (Arch), `./install.sh --uninstall` (archive).
+To uninstall: `sudo apt remove notecore` (deb), `sudo pacman -R notecore` (Arch), `./install.sh --uninstall` (archive).
 
 ## macOS
 
-`notecore-<version>-macos-universal.zip` contient l'application pour les Mac Apple Silicon et Intel. Décompressez-la dans *Applications*.
+`notecore-<version>-macos-universal.zip` contains the app for Apple Silicon and Intel Macs. Unzip it into *Applications*.
 
-> L'application n'est pas signée : macOS bloque le premier lancement. Ouvrez alors *Réglages Système → Confidentialité et sécurité* et choisissez **Ouvrir quand même**.
+> The app is not signed, so macOS blocks the first launch. Open *System Settings → Privacy & Security* and choose **Open Anyway**.
 
-## Mettre à jour
+## Update
 
-**Installez la nouvelle version par-dessus l'ancienne : il n'est pas nécessaire de désinstaller.** Vos notes ne sont pas touchées (elles sont hors du dossier d'installation) ; si le schéma de la base évolue, une copie de sécurité est écrite avant la migration et son chemin s'affiche au lancement.
+**Install the new version over the old one; there is no need to uninstall.** Your notes are not touched. If the new version has to change the database, it first writes a copy next to it and shows you where on launch.
 
-| Installation | Pour mettre à jour |
+| Installed with | To update |
 | --- | --- |
-| Windows, installateur | Fermez NoteCore, lancez le nouvel installateur |
-| Windows, exécutable autonome | Remplacez le fichier |
+| Windows installer | Close NoteCore and run the new installer |
+| Windows standalone file | Replace the file |
 | Debian / Ubuntu | `sudo apt install ./notecore-<version>-linux-amd64.deb` |
-| Archive Linux | Relancez `./install.sh` de la nouvelle archive |
-| macOS | Remplacez l'application par la nouvelle |
-| Arch | `sudo pacman -U` avec le nouveau paquet, ou `makepkg -si` dans `packaging/aur` (mettez d'abord le dépôt à jour : `git pull`) |
+| Linux archive | Run `./install.sh` from the new archive |
+| macOS | Replace the app with the new one |
+| Arch | `sudo pacman -U` with the new package, or `git pull` then `makepkg -si` in `packaging/aur` |
 
-## À partir des sources
+## First launch
 
-Voir [procedure-build.md](procedure-build.md).
+A short **guide** shows the essentials and can create a sample note. Open it again from Settings → Help. To build from source, see [Building NoteCore](building.md).
 
-Au premier lancement, un **guide de prise en main** présente l'essentiel et peut créer une note d'exemple ; il se rouvre depuis Paramètres → Aide.
+## Where your notes are
 
-## Où sont vos notes
+One local SQLite database (WAL mode):
 
-Base locale SQLite, en mode WAL :
+| System | Location |
+| --- | --- |
+| Linux | `~/.config/NoteCore/notecore.db` |
+| macOS | `~/Library/Application Support/NoteCore/notecore.db` |
+| Windows | `%APPDATA%\NoteCore\notecore.db` |
 
-| Système | Emplacement                                          |
-| ------- | ---------------------------------------------------- |
-| Linux   | `~/.config/NoteCore/notecore.db`                     |
-| macOS   | `~/Library/Application Support/NoteCore/notecore.db` |
-| Windows | `%APPDATA%\NoteCore\notecore.db`                     |
+**Export.** A note becomes a UTF-8 Markdown file. Its attachments go into a `<title>-assets/` folder beside it, with relative links, so the document reads well without NoteCore. Several notes make a versioned archive with a JSON manifest.
 
-**Export.** Une note part en fichier Markdown UTF-8 ; ses pièces jointes sont écrites dans un dossier frère `<titre>-assets/` et les références sont réécrites en chemins relatifs, de sorte que le document reste lisible sans NoteCore. Plusieurs notes produisent une archive versionnée accompagnée d'un manifeste JSON.
+**Backup and restore.** A backup is a consistent copy of the database. Before a restore, NoteCore reads the backup in a temporary place, checks it, shows you what it contains and asks for confirmation. It also keeps a copy of your current data.
 
-**Sauvegarde et restauration.** Une sauvegarde est une copie cohérente de la base (checkpoint SQLite préalable), accompagnée de métadonnées de format et de la version de schéma. Une restauration est relue dans une zone temporaire, validée, présentée en aperçu des conflits, puis appliquée par remplacement atomique ou import explicite — jamais en écrasant silencieusement des données.
+**Attachments** are stored in the database, so they are backed up, restored and deleted with their note.
 
-**Mise à niveau.** Installer une version plus récente conserve vos notes : la base vit hors du dossier d'installation, donc remplacer le binaire ne touche à rien. Si la nouvelle version doit migrer le schéma de la base, une copie de celle-ci est écrite à côté — avant la moindre écriture — et son chemin est affiché au lancement. Rien n'est perdu, même si une migration venait à échouer.
+**Review cards.** The text of a card stays in the note; the database only keeps your progress. Deleting a note deletes its cards.
 
-**Réseau.** Aucun compte, aucune télémétrie, aucune synchronisation : vos notes ne quittent jamais l'ordinateur sans vous. NoteCore ne contacte Internet que dans ces cas :
+## Network
 
-- **au démarrage**, il demande à GitHub le numéro de la dernière version (désactivable dans Paramètres → Données), ou quand vous le demandez dans ces mêmes paramètres ;
-- **si vous installez une mise à jour**, il la télécharge depuis GitHub et vérifie sa signature ;
-- **si vous cliquez sur une image distante** ou un lien dans une note ;
-- **sous Windows, à la première installation**, pour récupérer WebView2 s'il manque.
+NoteCore has no account and no telemetry. It goes online only:
 
-Le **partage sur le réseau local**, que vous lancez vous-même, reste entre vos appareils : un serveur éphémère (un fichier, un téléchargement, 10 minutes, jeton aléatoire) ou la réception d'un envoi, limitée aux adresses de votre réseau local. Sous Windows, le pare-feu peut demander l'autorisation la première fois (réseaux privés).
+- **at startup**, to ask GitHub for the latest version number (turn it off in Settings → Data), or when you ask from the same page;
+- **when you install an update**, to download it from GitHub and check its signature;
+- **when you click a remote image** or a link in a note;
+- **on Windows, at first install**, to get WebView2 if it is missing.
 
-**Pièces jointes.** Les octets vivent dans la base (table `attachments`), donc sauvegardés et restaurés avec le reste, et supprimés avec leur note. Aucune copie externe, aucun service tiers.
-
-**Cartes de révision.** Le texte d'une carte reste dans la note ; la base ne conserve que l'état d'apprentissage (tables `cards` et `review_log`), sauvegardé et restauré avec le reste. Supprimer une note supprime ses cartes. La planification est calculée localement.
+**Sharing over the local network**, which you start yourself, stays between your devices: a temporary server for one file, one download, 10 minutes, with a random address. Receiving only accepts addresses on your local network. On Windows, the firewall may ask for permission the first time (private networks).

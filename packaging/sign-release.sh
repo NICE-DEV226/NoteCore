@@ -5,7 +5,7 @@
 #   packaging/sign-release.sh v0.8.0
 #
 # Clé : ~/.ssh/notecore-release, ou NOTECORE_RELEASE_KEY. Voir
-# docs/procedure-build.md, « Signer et publier une version ».
+# docs/building.md, « Sign and publish a version ».
 set -euo pipefail
 
 tag="${1:?usage : packaging/sign-release.sh vX.Y.Z}"
