@@ -15,6 +15,6 @@ pkgbase = notecore
 	options = !lto
 	options = !debug
 	source = notecore-0.8.1.tar.gz::https://github.com/NICE-DEV226/NoteCore/archive/refs/tags/v0.8.1.tar.gz
-	sha256sums = caf839f6d4bb7a7c3838ff37bff2a97f9f49ce8ce3d9077b63f8c8c07757f7c3
+	sha256sums = 95a90a32801b3aa087c9ed95b08c409f3c4b1e2e5c8ba5afb2c509ba1d700585
 
 pkgname = notecore
