@@ -9,6 +9,7 @@
   import { get } from 'svelte/store';
   import Icon from './Icon.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import Dialog from './Dialog.svelte';
   import VersionHistory from './VersionHistory.svelte';
   import NoteLinks from './NoteLinks.svelte';
   import Home from './Home.svelte';
@@ -41,7 +42,7 @@
   import { folderPath, pathLabel } from '../utils/folders';
   import { memory, startReview } from '../stores/review';
   import { recall } from '../utils/memory';
-  import { resolveNoteByTitle } from '../wiki';
+  import { findNotes } from '../wiki';
   import { formatFullDate, formatRelative, countWords } from '../utils/format';
   import { api } from '../api/client';
   import type { Attachment, NoteCards } from '../api/types';
@@ -49,10 +50,11 @@
     deleteNote,
     exportSelectedNote,
     flushSave,
+    missingNote,
+    openTitle,
     reloadData,
     retrySave,
     saveState,
-    selectNote,
     selectedNote,
     updateNote,
     updateSelected,
@@ -71,6 +73,9 @@
   let linksOpen = $state(false);
 
   const note = $derived($selectedNote);
+
+  /** Notes vers lesquelles celle-ci peut mener. */
+  const others = $derived($notes.filter((n) => n.id !== note?.id));
 
   /** En aperçu, le texte ne se modifie pas : rien à mettre en forme. */
   const editing = $derived(mode !== 'preview');
@@ -174,15 +179,17 @@
     } else editor?.setSpanEnd(span, `](${clean.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(' ', '%20')})`);
   }
 
-  function openNote(title: string): void {
-    const target = resolveNoteByTitle(title, $notes);
-    if (target) void selectNote(target.id);
-    else attachNotice = tr('No note is called “{title}”.', { title });
+  /** Crée la note qu'un lien attendait, à côté de celle qui la cite. */
+  async function createMissing(title: string): Promise<void> {
+    missingNote.set(null);
+    if (!(await createNote(note?.folderId ?? null, title))) return;
+    await tick();
+    editor?.focus();
   }
 
   function openSpan(span: Span): void {
     panel = null;
-    if (span.type === 'wiki') openNote(span.data);
+    if (span.type === 'wiki') void openTitle(span.data);
     else if (span.data.startsWith('attachment:')) void openAttachmentViewer(span.data.slice('attachment:'.length));
     else if (/^(https?:|mailto:)/i.test(span.data)) void api.openExternal(span.data);
   }
@@ -695,7 +702,8 @@
                   onspan={(span) => (span ? openPanel({ kind: 'span', span }) : panel?.panel.kind === 'span' && closePanel(false))}
                   oncard={addCard}
                   onlink={startLink}
-                  onnote={openNote}
+                  onnote={(title) => void openTitle(title)}
+                  onsuggest={(query) => findNotes(query, others).map((n) => ({ title: n.title, place: pathLabel(folderPath($folders, n.folderId)) }))}
                 />
               {/key}
             {/if}
@@ -704,7 +712,7 @@
         {#if mode === 'split' || mode === 'preview'}
           <div class="pane read">
             <div class="preview-holder">
-              <MarkdownPreview content={note.content} onTaskToggle={toggleTask} onWikiLink={(id) => void selectNote(id)} />
+              <MarkdownPreview content={note.content} onTaskToggle={toggleTask} onWikiLink={(title) => void openTitle(title)} />
             </div>
           </div>
         {/if}
@@ -736,7 +744,7 @@
     <CaretPanel
       panel={panel.panel}
       box={panel.box}
-      notes={$notes.filter((n) => n.id !== note?.id)}
+      notes={others}
       onclose={closePanel}
       oncard={(line) => editor?.insertBlock(line)}
       onlink={addLink}
@@ -758,6 +766,16 @@
     onconfirm={() => void onDelete()}
     oncancel={() => (pendingDelete = false)}
   />
+{/if}
+
+{#if $missingNote}
+  <Dialog title={tr('Create this note?')} onclose={() => missingNote.set(null)} width="27rem">
+    <p class="missing">{tr('No note is called “{title}”.', { title: $missingNote })}</p>
+    {#snippet footer()}
+      <button class="btn" onclick={() => missingNote.set(null)}>{tr('Cancel')}</button>
+      <button class="btn primary" data-autofocus onclick={() => void createMissing($missingNote)}>{tr('Create')}</button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 {#if versionsOpen && note}
@@ -1220,6 +1238,10 @@
     display: grid;
     width: var(--w);
     height: 11px;
+  }
+  .missing {
+    margin: 0;
+    color: var(--text-soft);
   }
   .cards-chip:hover {
     background: var(--accent-soft);

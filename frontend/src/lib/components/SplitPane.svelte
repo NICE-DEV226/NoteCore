@@ -8,7 +8,7 @@
   import Icon from './Icon.svelte';
   import MarkdownPreview from '../editor/MarkdownPreview.svelte';
   import EmptyState from './EmptyState.svelte';
-  import { notes, selectNote, splitNote, splitNoteId } from '../stores/workspace';
+  import { notes, openTitle, splitNote, splitNoteId } from '../stores/workspace';
   import { formatRelative } from '../utils/format';
   import { tr } from '../i18n.ts';
 
@@ -42,7 +42,7 @@
 
   {#if note}
     <div class="body">
-      <MarkdownPreview content={note.content} onWikiLink={(id) => void selectNote(id)} />
+      <MarkdownPreview content={note.content} onWikiLink={(title) => void openTitle(title)} />
     </div>
   {:else}
     <EmptyState

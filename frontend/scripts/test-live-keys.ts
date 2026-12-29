@@ -4,6 +4,7 @@ import { blocksField, core, mathOn, settleHeld } from '../src/lib/editor/live/co
 import { apply, backspace, deleteForward, enter, format, hiddenIn, indent, leaveLastBlock, lineStyle } from '../src/lib/editor/live/commands.ts';
 import { isProse } from '../src/lib/editor/live/blocks.ts';
 import { hide } from '../src/lib/editor/live/edit.ts';
+import { pickNote } from '../src/lib/editor/live/suggest.ts';
 import { nextClozeNumber } from '../src/lib/utils/cards.ts';
 import { addColumn, addRow, dropColumn, dropRow, readTable, writeRow, writeTable } from '../src/lib/editor/live/table.ts';
 
@@ -215,6 +216,22 @@ for (let round = 0; round < 150 && !raw; round++) {
   }
 }
 check(`écrire au hasard dans une vraie note (${moves} gestes)`, raw, '');
+
+// --- « [[ » propose les notes : `^` est le curseur ---
+function pick(sample: string, title: string): string | null {
+  const at = sample.indexOf('^');
+  const s = EditorState.create({ doc: sample.replace('^', ''), selection: { anchor: at }, extensions: core(false) });
+  const spec = pickNote(s, at, title);
+  if (!spec) return null;
+  const done = s.update(spec).state;
+  return `${done.sliceDoc(0, done.selection.main.head)}^${done.sliceDoc(done.selection.main.head)}`;
+}
+check('choisir une note ferme le lien', pick('Voir [[gra^', 'Graphes'), 'Voir [[Graphes]]^');
+check('… au milieu d’une phrase', pick('Voir [[^ et [[Autre]]', 'Graphes'), 'Voir [[Graphes]]^ et [[Autre]]');
+check('… remplace un titre déjà fermé', pick('- [ ] [[Gra^fe]] fin', 'Graphes'), '- [ ] [[Graphes]]^ fin');
+check('… garde l’alias', pick('[[Gra^fe|le graphe]]', 'Graphes'), '[[Graphes^|le graphe]]');
+check('… un titre avec « $ »', pick('[[^', '5 $& $1'), '[[5 $& $1]]^');
+check('rien à proposer hors d’un lien', ['mot^', '[[a]] b^', '`[[a^`', '```\n[[a^\n```', '[[a|b^]]'].map((x) => pick(x, 'X')), [null, null, null, null, null]);
 
 // Ouvrir une note ne la modifie pas, quoi qu'elle contienne.
 check('ouvrir ne change rien', EditorState.create({ doc: NOTE, extensions: [core(true)] }).doc.toString() === NOTE && EditorState.create({ doc: '', extensions: core(true) }).facet(mathOn));

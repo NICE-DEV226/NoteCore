@@ -18,6 +18,7 @@
   import { activeTypes, clearTypes, hide, linkTo, styleOf, type LineStyle, type Target } from './edit';
   import type { Span, SpanType } from './inline';
   import { enterTable } from './tableWidget';
+  import { suggestNotes, type Choice } from './suggest';
   import { services, type Services } from './widgets';
 
   export interface Look {
@@ -40,7 +41,8 @@
     onspan,
     oncard,
     onlink,
-    onnote
+    onnote,
+    onsuggest
   }: {
     value: string;
     source?: boolean;
@@ -62,6 +64,8 @@
     onlink: () => void;
     /** Clic sur le lien vers une autre note, dans une case de tableau. */
     onnote: (title: string) => void;
+    /** Notes à proposer pour ce début de titre. */
+    onsuggest: (query: string) => Choice[];
   } = $props();
 
   let host: HTMLElement;
@@ -150,6 +154,7 @@
         autocorrect: spellcheck ? 'on' : 'off',
         autocapitalize: 'sentences'
       }),
+      suggestNotes((query) => onsuggest(query)),
       Prec.high(keymap.of(source ? keys : [...keys, ...whileHidden])),
       keymap.of(standardKeymap),
       EditorView.domEventHandlers({
@@ -587,6 +592,51 @@
       font-weight: 400;
       font-style: normal;
       letter-spacing: 0;
+    }
+
+    /* --- notes proposées après « [[ » --- */
+    .cm-tooltip.cm-tooltip-autocomplete {
+      z-index: 60;
+      padding: 0.3rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow-md);
+    }
+    .cm-tooltip.cm-tooltip-autocomplete > ul {
+      min-width: 16rem;
+      max-width: min(26rem, 90vw);
+      max-height: 17rem;
+      font-family: var(--font-ui);
+      font-size: var(--t-sm);
+      letter-spacing: 0;
+    }
+    .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      height: 30px;
+      padding: 0 0.5rem;
+      border-radius: var(--radius-sm);
+      color: var(--text);
+    }
+    .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+      background: var(--hover);
+      color: var(--text);
+    }
+    .cm-completionLabel {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cm-completionDetail {
+      flex: 1;
+      min-width: 4rem;
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-faint);
+      font-style: normal;
+      text-align: right;
     }
 
     /* --- images, formules, tableaux --- */
