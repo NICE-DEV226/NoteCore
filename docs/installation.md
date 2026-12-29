@@ -15,7 +15,7 @@ ssh-keygen -Y verify -f <(echo "notecore $(cat backend/internal/bindings/release
 
 Installing, updating or uninstalling NoteCore **never touches your notes**: they live in a [separate folder](#where-your-notes-are).
 
-In the file names below, `<version>` is for example `v0.8.0` (`0.8.0` for the Arch package).
+In the file names below, `<version>` is for example `v0.8.1` (`0.8.1` for the Arch package).
 
 ## Windows 10 / 11
 

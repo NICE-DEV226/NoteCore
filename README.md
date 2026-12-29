@@ -18,7 +18,7 @@ A desktop app to write notes, find them again and remember what is in them. It w
   <img alt="A note about network layers in NoteCore. Three words are highlighted as review cards, and a question with its answer sits in the text." src="docs/assets/note-light.webp">
 </picture>
 
-> NoteCore is in active development. The latest release is 0.8.0: [see what changed](docs/release-notes/v0.8.0.md).
+> NoteCore is in active development. The latest release is 0.8.1: [see what changed](docs/release-notes/v0.8.1.md).
 
 ## Write and see the result
 
