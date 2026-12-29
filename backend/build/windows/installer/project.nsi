@@ -124,12 +124,38 @@ Function .onInstSuccess
     ${EndIf}
 FunctionEnd
 
+# Until 0.7.2, the app starts this installer first and closes afterwards. A
+# silent installer skips a file in use without a word, then starts the old
+# version again: wait until the file is free. With the assistant, NSIS shows
+# its own "try again" message instead.
+Function waitForClose
+    ${IfNot} ${Silent}
+        Return
+    ${EndIf}
+    StrCpy $1 0
+    ${While} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        ClearErrors
+        FileOpen $0 "$INSTDIR\${PRODUCT_EXECUTABLE}" a
+        ${IfNot} ${Errors}
+            FileClose $0
+            Return
+        ${EndIf}
+        IntOp $1 $1 + 1
+        ${If} $1 > 120 # one minute
+            SetErrorLevel 2
+            Abort
+        ${EndIf}
+        Sleep 500
+    ${EndWhile}
+FunctionEnd
+
 Section
     !insertmacro wails.setShellContext
 
     !insertmacro wails.webview2runtime
 
     SetOutPath $INSTDIR
+    Call waitForClose
 
     !insertmacro wails.files
 
