@@ -107,9 +107,9 @@
       {/each}
     </svg>
     <div class="tools">
-      <button onclick={() => zoomBy(0.8)} aria-label={tr('Zoom out')} title={tr('Zoom out')}><Icon name="zoom-out" size={14} /></button>
+      <button onclick={() => zoomBy(1.25)} aria-label={tr('Zoom out')} title={tr('Zoom out')}><Icon name="zoom-out" size={14} /></button>
       <button onclick={() => fit()} aria-label={tr('Fit')} title={tr('Fit the map')}><Icon name="focus" size={14} /></button>
-      <button onclick={() => zoomBy(1.25)} aria-label={tr('Zoom in')} title={tr('Zoom in')}><Icon name="zoom-in" size={14} /></button>
+      <button onclick={() => zoomBy(0.8)} aria-label={tr('Zoom in')} title={tr('Zoom in')}><Icon name="zoom-in" size={14} /></button>
     </div>
     <p class="hint">{tr('Wheel: zoom · drag: move')}</p>
   {/if}
