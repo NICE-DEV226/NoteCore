@@ -858,6 +858,10 @@
   .modes button {
     padding: 0 0.6rem;
   }
+  /* Ni la graisse ni le libellé ne changent : les boutons restent sous la souris. */
+  .modes button.active {
+    font-weight: inherit;
+  }
   /* La carte est une autre façon de voir la même note. */
   .modes .tool {
     margin-left: 7px;
@@ -1220,13 +1224,12 @@
   }
 
   /* La place manque : les modes gardent leur icône et leur infobulle. */
-  @container editor (max-width: 53rem) {
-    .modes button:not(.active) .seg-label {
+  @container editor (max-width: 46rem) {
+    .seg-label {
       display: none;
     }
   }
   @container editor (max-width: 38rem) {
-    .seg-label,
     .save:not(:has(.retry)) {
       display: none;
     }
