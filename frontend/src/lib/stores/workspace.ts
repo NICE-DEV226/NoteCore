@@ -12,6 +12,7 @@ import { modeForNote, page, type Page } from './ui';
 import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
 import { coverMap } from '../utils/covers';
+import { backlinksFor, linkName, renameLinks } from '../wiki';
 import type {
   Folder,
   FolderSpec,
@@ -266,7 +267,42 @@ function markSavedIfIdle(): void {
 
 /** Force l'écriture immédiate. `false` : des modifications restent non écrites. */
 export function flushSave(): Promise<boolean> {
+  followRename();
   return saveQueue.flush();
+}
+
+/** Titre en cours de changement : l'ancien, et les notes qui y mènent. */
+let renaming: { id: string; from: string; linked: string[] } | null = null;
+
+/** À appeler avant de changer un titre : `flushSave` corrigera les liens. */
+export function trackTitle(id: string): void {
+  if (renaming?.id === id) return;
+  followRename();
+  const note = get(notes).find((n) => n.id === id);
+  // La note elle-même en est : elle peut se citer.
+  if (note) renaming = { id, from: note.title, linked: [id, ...backlinksFor(note, get(notes)).map((n) => n.id)] };
+}
+
+/**
+ * Le nouveau titre est fini : les liens le suivent. Pas à chaque lettre :
+ * « Algo » deviendrait un instant le titre d'une autre note, et prendrait ses liens.
+ */
+function followRename(): void {
+  if (!renaming) return;
+  const { id, from, linked } = renaming;
+  const title = get(notes).find((n) => n.id === id)?.title ?? '';
+  // Titre effacé, pas encore remplacé : les liens attendent la suite.
+  if (!linkName(title) && get(selectedNoteId) === id) return;
+  renaming = null;
+  let changed = 0;
+  for (const n of get(notes).filter((n) => linked.includes(n.id))) {
+    const content = renameLinks(n.content, from, title);
+    if (content === n.content) continue;
+    notes.update((list) => list.map((x) => (x.id === n.id ? { ...x, content } : x)));
+    saveQueue.schedule(n.id, { content, keepDate: n.id !== id });
+    changed++;
+  }
+  if (changed) announce(trn(changed, 'Links updated in {n} note.', 'Links updated in {n} notes.'));
 }
 
 // ---------------------------------------------------------------------------
@@ -420,10 +456,12 @@ export function updateSelected(patch: NotePatch): void {
  */
 export function updateNote(id: string, patch: NotePatch): void {
   if (!get(notes).some((n) => n.id === id)) return;
+  if (patch.title !== undefined) trackTitle(id);
   notes.update((list) => list.map((n) => (n.id === id ? { ...n, ...patch } : n)));
   // Seuls les champs modifiés : renvoyer aussi le dossier ferait échouer sans
   // fin une écriture en attente, si ce dossier est supprimé entre-temps.
-  saveQueue.schedule(id, patch);
+  // Une vraie modification date la note, même si un lien corrigé attendait.
+  saveQueue.schedule(id, { ...patch, keepDate: undefined });
 }
 
 export async function togglePin(id: string): Promise<void> {
