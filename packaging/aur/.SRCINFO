@@ -1,6 +1,6 @@
 pkgbase = notecore
 	pkgdesc = Offline Markdown notes with spaced repetition
-	pkgver = 0.7.2
+	pkgver = 0.8.0
 	pkgrel = 1
 	url = https://github.com/NICE-DEV226/NoteCore
 	arch = x86_64
@@ -14,7 +14,7 @@ pkgbase = notecore
 	optdepends = xdg-utils: open links in the browser
 	options = !lto
 	options = !debug
-	source = notecore-0.7.2.tar.gz::https://github.com/NICE-DEV226/NoteCore/archive/refs/tags/v0.7.2.tar.gz
+	source = notecore-0.8.0.tar.gz::https://github.com/NICE-DEV226/NoteCore/archive/refs/tags/v0.8.0.tar.gz
 	sha256sums = d6e7d9f1f8113bf3914780640f8399d37d9b604b1a2314063a84ca1235f3f609
 
 pkgname = notecore
