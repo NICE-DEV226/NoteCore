@@ -466,7 +466,11 @@
     {/if}
   {:else}
     <div class="topbar">
-      {#if $listCollapsed && !$focusMode}
+      {#if $focusMode}
+        <button class="btn sm" title={tr('Leave focus mode (Ctrl+\\)')} onclick={() => focusMode.set(false)}>
+          <Icon name="panel-left" size={14} /> {tr('Leave focus mode')}
+        </button>
+      {:else if $listCollapsed}
         <button class="icon-btn" title={tr('Show the note list')} aria-label={tr('Show the note list')} onclick={() => listCollapsed.set(false)}>
           <Icon name="panel-left" />
         </button>
@@ -500,15 +504,11 @@
           </button>
         {/each}
       </div>
-      <button
-        class="icon-btn"
-        aria-pressed={$focusMode}
-        title={tr('Focus mode (Ctrl+\\)')}
-        aria-label={tr('Focus mode')}
-        onclick={() => focusMode.update((v) => !v)}
-      >
-        <Icon name="focus" />
-      </button>
+      {#if !$focusMode}
+        <button class="icon-btn" title={tr('Focus mode (Ctrl+\\)')} aria-label={tr('Focus mode')} onclick={() => focusMode.set(true)}>
+          <Icon name="focus" />
+        </button>
+      {/if}
       <button
         class="icon-btn"
         title={tr('Share this note offline (file or local network)')}

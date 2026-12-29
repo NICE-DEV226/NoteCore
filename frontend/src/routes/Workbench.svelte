@@ -24,7 +24,7 @@
   import { onMount } from 'svelte';
   import { guideOpen, initGuide } from '../lib/stores/guide';
   import { reviewOpen } from '../lib/stores/review';
-  import { createNote, flushSave, transferNotice } from '../lib/stores/workspace';
+  import { createNote, flushSave, selectedNote, transferNotice } from '../lib/stores/workspace';
   import { api } from '../lib/api/client';
   import { focusMode, folderPicker, importOpen, page, paletteOpen, settingsOpen, shareDialog, templateDialog } from '../lib/stores/ui';
   import { splitNoteId, splitOpen } from '../lib/stores/workspace';
@@ -55,6 +55,8 @@
     if (msg) applyMsg = msg;
   }
 
+  /** La concentration porte sur une note : sans note ouverte, l'application reste entière. */
+  const focused = $derived($focusMode && $selectedNote !== null);
   const showList = $derived(!$listCollapsed && $page === 'notes');
 
   function handleShortcut(event: KeyboardEvent): void {
@@ -82,7 +84,7 @@
         break;
       case '\\':
         event.preventDefault();
-        focusMode.update((v) => !v);
+        if ($selectedNote) focusMode.update((v) => !v);
         break;
       case ',':
         event.preventDefault();
@@ -105,7 +107,7 @@
 
 <main
   class="workbench"
-  class:focus={$focusMode}
+  class:focus={focused}
   class:rail={$sidebarRail}
   class:no-list={!showList}
 >
@@ -118,13 +120,6 @@
     {/if}
   </div>
 </main>
-
-{#if $focusMode}
-  <button class="leave-focus" onclick={() => focusMode.set(false)} title={tr('Leave focus mode (Ctrl+\\)')}>
-    <Icon name="panel-left" size={14} />
-    {tr('Leave focus mode')}
-  </button>
-{/if}
 
 {#if $paletteOpen}
   <CommandPalette />
@@ -225,31 +220,6 @@
   .workbench.focus > :global(aside.sidebar),
   .workbench.focus > :global(section.note-list) {
     display: none;
-  }
-
-  .leave-focus {
-    position: fixed;
-    top: 0.6rem;
-    left: 0.8rem;
-    z-index: 50;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text-soft);
-    font: inherit;
-    font-size: 0.76rem;
-    cursor: pointer;
-    opacity: 0.55;
-    transition: opacity var(--quick) var(--ease);
-  }
-  .leave-focus:hover,
-  .leave-focus:focus-visible {
-    opacity: 1;
-    color: var(--text);
   }
 
   /* Message de résultat des opérations d'export / sauvegarde. */
