@@ -301,7 +301,7 @@ export const FR: Record<string, string> = {
   'View': 'Voir',
   '{n} note to sort': '{n} note à classer',
   '{n} notes to sort': '{n} notes à classer',
-  'With a suggested folder': 'Avec un dossier proposé',
+  '{n} with a suggested folder': '{n} avec un dossier proposé',
   'Sort': 'Classer',
   'Name': 'Nom',
   'Due': 'À revoir',

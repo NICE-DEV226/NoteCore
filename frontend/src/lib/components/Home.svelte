@@ -9,7 +9,7 @@
   import Icon from './Icon.svelte';
   import MemoryRows from './MemoryRows.svelte';
   import MemoryTimeline from './MemoryTimeline.svelte';
-  import { covers, createNote, folders, folderTree, goTo, inboxCount, notes, openView, selectNote } from '../stores/workspace';
+  import { covers, createNote, folders, folderTree, goTo, inboxCount, inboxSuggestions, notes, openView, selectNote } from '../stores/workspace';
   import { openTasks } from '../stores/tasks';
   import { templateDialog } from '../stores/ui';
   import { mastery, memory, reviewStats, startReview } from '../stores/review';
@@ -25,6 +25,8 @@
   const today = todayRaw.charAt(0).toUpperCase() + todayRaw.slice(1);
 
   const recent = $derived([...$notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5));
+  /** Notes à ranger pour lesquelles un dossier est vraiment proposé. */
+  const suggested = $derived($notes.filter((n) => !n.folderId && $inboxSuggestions.get(n.id)?.length).length);
   const pinned = $derived($notes.filter((n) => n.isPinned && !recent.some((r) => r.id === n.id)).slice(0, 5));
 
   const due = $derived($reviewStats?.due ?? 0);
@@ -153,7 +155,7 @@
               <div class="task">
                 <div>
                   <strong>{trn($inboxCount, '{n} note to sort', '{n} notes to sort')}</strong>
-                  <span>{tr('With a suggested folder')}</span>
+                  {#if suggested > 0}<span>{tr('{n} with a suggested folder', { n: suggested })}</span>{/if}
                 </div>
                 <button class="btn sm" onclick={() => openView({ kind: 'inbox' })}>{tr('Sort')}</button>
               </div>
