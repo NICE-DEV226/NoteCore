@@ -356,6 +356,7 @@ export const FR: Record<string, string> = {
   'remembered if you don’t review until then': 'en mémoire si vous ne révisez pas d\'ici là',
   'Move forward in time': 'Avancer dans le temps',
   'Today, {n}%': 'Aujourd\'hui, {n} %',
+  'new note': 'nouvelle note',
   'Type': 'Écrivez',
   '[[note title]]': '[[titre de la note]]',
   '(or': '(ou',

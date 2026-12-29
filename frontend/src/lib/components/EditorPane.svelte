@@ -41,7 +41,7 @@
   import { folderPath, pathLabel } from '../utils/folders';
   import { memory, startReview } from '../stores/review';
   import { recall } from '../utils/memory';
-  import { resolveNoteByTitle } from '../wiki';
+  import { findNotes, resolveNoteByTitle } from '../wiki';
   import { formatFullDate, formatRelative, countWords } from '../utils/format';
   import { api } from '../api/client';
   import type { Attachment, NoteCards } from '../api/types';
@@ -71,6 +71,9 @@
   let linksOpen = $state(false);
 
   const note = $derived($selectedNote);
+
+  /** Notes vers lesquelles celle-ci peut mener. */
+  const others = $derived($notes.filter((n) => n.id !== note?.id));
 
   /** En aperçu, le texte ne se modifie pas : rien à mettre en forme. */
   const editing = $derived(mode !== 'preview');
@@ -696,6 +699,7 @@
                   oncard={addCard}
                   onlink={startLink}
                   onnote={openNote}
+                  onsuggest={(query) => findNotes(query, others).map((n) => ({ title: n.title, place: pathLabel(folderPath($folders, n.folderId)) }))}
                 />
               {/key}
             {/if}
@@ -736,7 +740,7 @@
     <CaretPanel
       panel={panel.panel}
       box={panel.box}
-      notes={$notes.filter((n) => n.id !== note?.id)}
+      notes={others}
       onclose={closePanel}
       oncard={(line) => editor?.insertBlock(line)}
       onlink={addLink}
