@@ -11,7 +11,7 @@
 
 A desktop app to write notes, find them again and remember what is in them. It works offline, without an account, and your notes stay on your computer in a format you can take anywhere.
 
-**[Download](https://github.com/NICE-DEV226/NoteCore/releases/latest)** for Windows, Linux or macOS · [Install step by step](docs/installation.md) · [User guide](docs/using-notecore.md)
+**[Download](https://github.com/NICE-DEV226/NoteCore/releases/latest)** for Windows, Linux or macOS · [Install step by step](docs/installation.md) · [User guide](docs/using-notecore.md) · [Website](https://notecore-app.vercel.app)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/note-dark.webp">
