@@ -18,10 +18,47 @@ export const settled = Annotation.define<boolean>();
 /** Texte remplacé par l'application (annulation, version restaurée) : déjà enregistré. */
 export const foreign = Annotation.define<boolean>();
 
-export const blocksField = StateField.define<Block[]>({
+/** Les lignes telles qu'elles sont écrites. */
+const readField = StateField.define<Block[]>({
   create: (state) => readBlocks(state.doc.toJSON(), state.facet(mathOn)),
   update: (blocks, tr) =>
     tr.docChanged || tr.startState.facet(mathOn) !== tr.state.facet(mathOn) ? readBlocks(tr.state.doc.toJSON(), tr.state.facet(mathOn)) : blocks
+});
+
+const caretLine = (state: EditorState): number => state.doc.lineAt(state.selection.main.head).number - 1;
+
+/**
+ * Première ligne du tableau en train d'être tapé, ou `null`. Dessiné dès que
+ * « |---| » se lit, il chassait le curseur et la suite s'écrivait ailleurs : il
+ * reste donc du texte jusqu'à ce que le curseur en sorte.
+ */
+const draftField = StateField.define<number | null>({
+  create: () => null,
+  update(draft, tr) {
+    if (!tr.docChanged && !tr.selection) return draft;
+    const blocks = tr.state.field(readField);
+    const at = caretLine(tr.state);
+    if (blocks[at].kind === 'table') {
+      if (draft !== null) return blocks[at].start;
+      const byHand = (tr.isUserEvent('input.type') || tr.isUserEvent('delete') || tr.annotation(Transaction.userEvent) === 'input') && tr.docChanged;
+      return byHand && tr.startState.field(readField)[caretLine(tr.startState)].kind !== 'table' ? blocks[at].start : null;
+    }
+    // Entrée vient d'ouvrir la ligne suivante : une rangée peut encore venir.
+    const above = at > 0 ? blocks[at - 1] : null;
+    const next = draft !== null && tr.docChanged && above?.kind === 'table' && tr.state.doc.line(at + 1).length === 0;
+    return next ? above.start : null;
+  }
+});
+
+export const blocksField = StateField.define<Block[]>({
+  create: (state) => state.field(readField),
+  update(blocks, tr) {
+    const read = tr.state.field(readField);
+    const draft = tr.state.field(draftField);
+    if (read === tr.startState.field(readField) && draft === tr.startState.field(draftField)) return blocks;
+    if (draft === null) return read;
+    return read.map((b, i) => (b.kind === 'table' && b.start === draft ? readLine(tr.state.doc.line(i + 1).text, i) : b));
+  }
 });
 
 export const setTyping = StateEffect.define<Typing | null>();
@@ -292,8 +329,19 @@ function place(tr: Transaction): Transaction | readonly TransactionSpec[] {
   return to === at ? tr : [tr, { selection: { anchor: to }, sequential: true }];
 }
 
+/** Un tableau collé se dessine aussitôt : le curseur passe dessous. */
+function below(tr: Transaction): Transaction | readonly TransactionSpec[] {
+  if (!tr.docChanged || !(tr.isUserEvent('input.paste') || tr.isUserEvent('input.drop'))) return tr;
+  const { doc } = tr.state;
+  const b = tr.state.field(blocksField)[caretLine(tr.state)];
+  if (b.kind !== 'table') return tr;
+  const end = doc.line(b.end + 1).to;
+  const last = end === doc.length;
+  return [tr, { ...(last ? { changes: { from: end, insert: '\n' } } : {}), selection: { anchor: end + 1 }, sequential: true }];
+}
+
 /** `source` : les symboles sont visibles, le texte se modifie donc sans règle. */
 export function core(math: boolean, source = false): Extension {
-  const rules = [EditorState.transactionFilter.of(settle), EditorState.transactionFilter.of(place)];
-  return [mathOn.of(math), blocksField, typingField, heldField, source ? [] : rules];
+  const rules = [EditorState.transactionFilter.of(settle), EditorState.transactionFilter.of(place), EditorState.transactionFilter.of(below)];
+  return [mathOn.of(math), readField, draftField, blocksField, typingField, heldField, source ? [] : rules];
 }
