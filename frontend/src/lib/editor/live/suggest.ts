@@ -39,6 +39,8 @@ export function pickNote(state: EditorState, pos: number, title: string): Transa
 
 export function suggestNotes(find: (query: string) => Choice[]): Extension {
   const source = (context: CompletionContext): CompletionResult | null => {
+    // On écrit dans une case de tableau : le curseur du texte est resté ailleurs.
+    if (context.view && !context.view.hasFocus) return null;
     const link = linkAt(context.state, context.pos);
     if (!link) return null;
     const option = (title: string, detail: string): Completion => ({
