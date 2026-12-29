@@ -69,6 +69,20 @@ function linksOf(note: Note): WikiLink[] {
   return links;
 }
 
+const plain = (text: string): string => key(text.normalize('NFD').replace(/\p{M}/gu, ''));
+
+/** Notes dont le titre contient `query`, sans égard aux accents : celles qui commencent ainsi d'abord, puis les plus récentes. */
+export function findNotes(query: string, notes: Note[], max = 8): Note[] {
+  const wanted = plain(query);
+  const rank = (title: string): number => (title.startsWith(wanted) ? 0 : title.includes(` ${wanted}`) ? 1 : 2);
+  return notes
+    .map((note) => ({ note, title: plain(note.title) }))
+    .filter(({ title }) => title && title.includes(wanted))
+    .sort((a, b) => rank(a.title) - rank(b.title) || b.note.updatedAt.localeCompare(a.note.updatedAt))
+    .slice(0, max)
+    .map(({ note }) => note);
+}
+
 /** Liens sortants de `note` : cibles résolues vers les notes visées. */
 export function outgoingLinks(note: Note, notes: Note[]): { link: WikiLink; note: Note }[] {
   const out: { link: WikiLink; note: Note }[] = [];

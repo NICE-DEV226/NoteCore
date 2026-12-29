@@ -1,4 +1,4 @@
-import { extractWikiLinks, resolveNoteByTitle, outgoingLinks, backlinksFor, linkName, renameLinks } from '../src/lib/wiki.ts';
+import { extractWikiLinks, resolveNoteByTitle, outgoingLinks, backlinksFor, findNotes, linkName, renameLinks } from '../src/lib/wiki.ts';
 import type { Note } from '../src/lib/api/types.ts';
 
 const note = (id: string, title: string, content: string, updatedAt = '2026-01-01T00:00:00Z'): Note => ({
@@ -38,6 +38,8 @@ const checks: [string, boolean][] = [
   ['renommer : lien, alias, casse, tableau', renameLinks('[[Graphes]] [[graphes|le]] [[ Graphes ]] | [[Graphes\\|x]] |', 'Graphes', 'Arbres') === '[[Arbres]] [[Arbres|le]] [[Arbres]] | [[Arbres\\|x]] |'],
   ['renommer ne touche pas les autres', renameLinks('[[Graphes 2]] Graphes [x](Graphes)', 'Graphes', 'Arbres') === '[[Graphes 2]] Graphes [x](Graphes)'],
   ['renommer avec un « $ »', renameLinks('[[A]]', 'A', '5 $& $1') === '[[5 $& $1]]'],
+  ['proposer : début du titre, puis début de mot, puis milieu', findNotes('gra', [note('1', 'Paragraphe', ''), note('2', 'Les graphes', ''), note('3', 'Graphes', '')]).map((n) => n.id).join('') === '321'],
+  ['proposer : sans accents, plus récentes d’abord', findNotes('etude', [note('1', 'Étude A', ''), note('2', 'Étude B', '', '2026-02-01T00:00:00Z')]).map((n) => n.id).join('') === '21'],
   ['titre vidé : rien ne change', renameLinks('[[A]]', 'A', '  ') === '[[A]]']
 ];
 

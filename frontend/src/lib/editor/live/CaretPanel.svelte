@@ -8,6 +8,7 @@
   import Icon from '../../components/Icon.svelte';
   import { questionLine } from '../../utils/cards';
   import type { Note } from '../../api/types';
+  import { findNotes, linkName } from '../../wiki';
   import type { Target } from './edit';
   import type { Span } from './inline';
   import { tr, trn } from '../../i18n.ts';
@@ -60,12 +61,7 @@
     });
   });
 
-  const words = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-  const found = $derived.by(() => {
-    const wanted = words(target);
-    if (panel.kind !== 'link' || address(target)) return [];
-    return notes.filter((n) => n.title.trim() && !/[[\]|]/.test(n.title) && words(n.title).includes(wanted)).slice(0, 6);
-  });
+  const found = $derived(panel.kind !== 'link' || address(target) ? [] : findNotes(target, notes, 6));
 
   /** Adresse complète, ou `null` si ce n'en est pas une. */
   function address(text: string): string | null {
@@ -91,7 +87,7 @@
   function addLink(): void {
     const url = address(target);
     if (url) onlink({ url });
-    else if (found[0]) onlink({ note: found[0].title.trim() });
+    else if (found[0]) onlink({ note: linkName(found[0].title) });
     else problem = tr('Neither a web address nor one of your notes.');
   }
 
@@ -148,7 +144,7 @@
     {#if found.length}
       <div class="found">
         {#each found as n (n.id)}
-          <button onclick={() => onlink({ note: n.title.trim() })}><Icon name="file-text" size={14} /> <span>{n.title}</span></button>
+          <button onclick={() => onlink({ note: linkName(n.title) })}><Icon name="file-text" size={14} /> <span>{n.title}</span></button>
         {/each}
       </div>
     {/if}
