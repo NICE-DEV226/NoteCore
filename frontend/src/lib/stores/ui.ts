@@ -14,7 +14,7 @@ const MODE_KEY = 'notecore.editorMode';
 function readMode(): EditorMode {
   try {
     const stored = localStorage.getItem(MODE_KEY);
-    if (stored === 'edit' || stored === 'split' || stored === 'preview' || stored === 'mindmap') return stored;
+    if (stored === 'edit' || stored === 'split' || stored === 'preview') return stored;
   } catch {
     /* stockage indisponible : valeur par défaut */
   }
@@ -24,12 +24,22 @@ function readMode(): EditorMode {
 export const editorMode = writable<EditorMode>(readMode());
 
 editorMode.subscribe((mode) => {
+  // La carte se regarde pour une note donnée ; ce n'est pas une façon d'écrire.
+  if (mode === 'mindmap') return;
   try {
     localStorage.setItem(MODE_KEY, mode);
   } catch {
     /* sans conséquence */
   }
 });
+
+/** Une autre note s'ouvre : la carte se ferme, et une note neuve s'ouvre prête à écrire. */
+export function modeForNote(fresh: boolean): void {
+  editorMode.update((mode) => {
+    if (mode === 'mindmap') mode = readMode();
+    return fresh && mode === 'preview' ? 'edit' : mode;
+  });
+}
 
 /**
  * Ce que montre la zone principale quand aucune note n'est ouverte. Une seule
