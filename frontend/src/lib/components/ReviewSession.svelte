@@ -21,11 +21,13 @@
     reviewBusy,
     reviewError,
     reviewStats,
+    scope,
+    scopeCounts,
     undoAnswer,
     undoable
   } from '../stores/review';
   import { display } from '../stores/display';
-  import { covers, notes, selectNote } from '../stores/workspace';
+  import { covers, folders, notes, selectNote } from '../stores/workspace';
   import { resolveNoteByTitle } from '../wiki';
   import type { ReviewRating } from '../api/types';
   import { tr, trn } from '../i18n.ts';
@@ -47,7 +49,17 @@
   const isCloze = $derived(card?.kind === 'cloze');
   const frontHtml = $derived(card ? html(card.front) : '');
   const backHtml = $derived(card ? html(card.back) : '');
-  const remaining = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
+  /** The note or folder picked for this session; empty for the everyday one. */
+  const about = $derived(
+    $scope.noteId
+      ? $notes.find((n) => n.id === $scope.noteId)?.title || tr('Untitled')
+      : ($folders.find((f) => f.id === $scope.folderId)?.name ?? '')
+  );
+  const remaining = $derived.by(() => {
+    const cards = $scopeCounts ?? $reviewStats;
+    if (!cards) return 0;
+    return cards.due + cards.new + ($scope.since ? ($scopeCounts?.ahead ?? 0) : 0);
+  });
 
   /** Un carré par carte de la séance : il se remplit à la réponse, à moitié si la carte reviendra. */
   const track = $derived([...$answers.map((a) => (a.rating === 1 ? 0.7 : 1)), ...Array<null>(remaining).fill(null)]);
@@ -105,6 +117,7 @@
     </button>
     <div class="progress" aria-live="polite">
       {#if card}
+        {#if about}<span class="about">{about}</span>{/if}
         <span class="track" style:--n={track.length}><MemorySquares values={track} /></span>
         <span>{trn(remaining, '{n} card to go', '{n} cards to go')}</span>
       {/if}
@@ -160,7 +173,7 @@
         </div>
       {/if}
     {:else if !$reviewBusy}
-      <SessionEnd />
+      <SessionEnd {about} />
     {/if}
   </main>
 </div>
@@ -190,6 +203,14 @@
     color: var(--text-soft);
     font-size: var(--t-sm);
     font-variant-numeric: tabular-nums;
+  }
+  .about {
+    overflow: hidden;
+    max-width: 16rem;
+    color: var(--text);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .track {
     display: grid;
