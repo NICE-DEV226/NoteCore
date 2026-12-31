@@ -686,6 +686,26 @@ func TestRechercheTitreDAbord(t *testing.T) {
 	}
 }
 
+// L'extrait d'une étiquette ne montre pas le séparateur de la base.
+func TestRechercheExtraitEtiquettes(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	n, err := svc.CreateNote(ctx, "Route de la soie", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Tags: ptr([]string{"commerce", "asie"})}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.SearchNotes(ctx, "asie")
+	if err != nil || len(res) != 1 {
+		t.Fatalf("asie = %+v (%v)", res, err)
+	}
+	if want := "commerce, \x02asie\x03"; res[0].Excerpt != want {
+		t.Errorf("extrait %q, attendu %q", res[0].Excerpt, want)
+	}
+}
+
 // Opérateurs de recherche : tag:, dossier:, favori — seuls ou combinés
 // au texte libre.
 func TestRechercheOperateurs(t *testing.T) {

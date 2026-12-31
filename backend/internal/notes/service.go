@@ -221,6 +221,7 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		if err := rows.Scan(&r.NoteID, &r.Title, &snippets[0], &snippets[1], &snippets[2], &r.UpdatedAt); err != nil {
 			return nil, lang.Errorf("scanning the search: %w", err)
 		}
+		snippets[2] = strings.ReplaceAll(snippets[2], tagSeparator, ", ")
 		r.Excerpt = bestSnippet(snippets)
 		seen[r.NoteID] = true
 		out = append(out, r)
