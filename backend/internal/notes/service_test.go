@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -773,6 +774,63 @@ func TestRechercheOperateurs(t *testing.T) {
 	res, _ = svc.SearchNotes(ctx, "favori réseau")
 	if len(res) != 0 {
 		t.Errorf("favori+texte incompatible = %+v", res)
+	}
+}
+
+// « #étiquette » : le nom exact, sinon ce qui commence ainsi, car on tape
+// peut-être encore. Ni les accents ni les majuscules ne comptent.
+func TestRechercheDiese(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	for title, tags := range map[string][]string{
+		"membrane": {"cell"},
+		"plants":   {"cells", "Énergie"},
+		"tissue":   {"cell biology", "cell"},
+		"atp":      {"énergie"},
+		"start":    {"start"},
+		"cell":     {}, // le mot seul ne suffit pas
+		"gone":     {"celtic"},
+	} {
+		n, err := svc.CreateNote(ctx, title, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Tags: &tags, Content: ptr("about " + title)}); err != nil {
+			t.Fatal(err)
+		}
+		if title == "gone" {
+			if err := svc.DeleteNote(ctx, n.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for query, want := range map[string]string{
+		"#cell":              "membrane tissue",
+		"#CELL":              "membrane tissue",
+		"#ce":                "membrane plants tissue",
+		"#cell biology":      "tissue",
+		"#cell membrane":     "membrane", // « membrane » n'est pas dans une étiquette
+		"tissue #cell":       "tissue",
+		"#cells #energie":    "plants",
+		"#energie":           "atp plants",
+		"tag:énergie":        "atp plants",
+		"#art":               "", // « start » ne commence pas ainsi
+		"#celtic":            "", // seulement dans la corbeille
+		"#inconnue membrane": "",
+		"#":                  "",
+	} {
+		res, err := svc.SearchNotes(ctx, query)
+		if err != nil {
+			t.Fatalf("%q : %v", query, err)
+		}
+		titles := []string{}
+		for _, r := range res {
+			titles = append(titles, r.Title)
+		}
+		sort.Strings(titles)
+		if got := strings.Join(titles, " "); got != want {
+			t.Errorf("%q : %q, attendu %q", query, got, want)
+		}
 	}
 }
 

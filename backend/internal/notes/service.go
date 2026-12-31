@@ -102,26 +102,33 @@ func (s *Service) ListNotes(ctx context.Context) ([]Note, error) {
 }
 
 // searchFilter porte les opérateurs de recherche reconnus dans la
-// requête : `tag:<étiquette>` (ET entre elles), `dossier:<nom>` (OU
-// entre eux) et le mot isolé `favori`/`épinglé`/`pin`.
+// requête : `#<étiquette>` ou `tag:<étiquette>` (ET entre elles),
+// `dossier:<nom>` (OU entre eux) et le mot isolé `favori`/`épinglé`/`pin`.
 type searchFilter struct {
-	text    string   // termes libres, pour le moteur FTS
-	tags    []string // étiquettes exactes exigées
-	folders []string // noms de dossiers acceptés
-	pinned  bool     // ne garder que les favoris
+	text    string     // termes libres, pour le moteur FTS
+	tags    [][]string // la note porte une étiquette de chaque groupe
+	folders []string   // noms de dossiers acceptés
+	pinned  bool       // ne garder que les favoris
 }
 
 // parseSearchQuery sépare les opérateurs des termes libres. Un opérateur
 // inconnu ou mal formé reste dans le texte : il est cherché tel quel
-// plutôt que d'être avalé en silence.
-func parseSearchQuery(query string) searchFilter {
+// plutôt que d'être avalé en silence. `inUse` : les étiquettes des notes.
+func parseSearchQuery(query string, inUse []string) searchFilter {
 	var f searchFilter
 	var free []string
-	for _, tok := range strings.Fields(query) {
+	words := strings.Fields(query)
+	for i := 0; i < len(words); i++ {
+		tok := words[i]
 		lower := strings.ToLower(tok)
 		switch {
+		case strings.HasPrefix(tok, "#") && len(tok) > 1:
+			names, read := findTag(append([]string{tok[1:]}, words[i+1:]...), inUse, true)
+			f.tags = append(f.tags, names)
+			i += read - 1
 		case strings.HasPrefix(lower, "tag:") && len(tok) > 4:
-			f.tags = append(f.tags, strings.ToLower(tok[4:]))
+			names, _ := findTag([]string{tok[4:]}, inUse, false)
+			f.tags = append(f.tags, names)
 		case (strings.HasPrefix(lower, "dossier:") && len(tok) > 8) ||
 			(strings.HasPrefix(lower, "folder:") && len(tok) > 7):
 			v := tok
@@ -141,11 +148,18 @@ func parseSearchQuery(query string) searchFilter {
 	return f
 }
 
+// placeholders rend « ?,?,? » pour une clause IN de n valeurs.
+func placeholders(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
+
 // SearchNotes cherche dans l'index FTS (titre, contenu, étiquettes),
 // affinée par les opérateurs de parseSearchQuery. Sans résultat, la liste
 // est vide et non nil : nil arriverait en `null` dans l'interface.
 func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult, error) {
-	f := parseSearchQuery(query)
+	inUse, err := s.tagsInUse(ctx)
+	if err != nil {
+		return nil, err
+	}
+	f := parseSearchQuery(query, inUse)
 	if f.text == "" && len(f.tags) == 0 && len(f.folders) == 0 && !f.pinned {
 		return []SearchResult{}, nil
 	}
@@ -154,17 +168,17 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 	// chaque fragment et ses paramètres sont construits ensemble.
 	var filters strings.Builder
 	var args []any
-	for _, tag := range f.tags {
-		// tags_text est joint par \x1f (char(31)) : la recherche est
-		// exacte, une étiquette « art » ne ramène pas « start ».
-		// lower() couvre la casse (les étiquettes ne sont pas
-		// normalisées en base).
-		filters.WriteString(` AND instr(lower(char(31)||notes.tags_text||char(31)), char(31)||?||char(31)) > 0`)
-		args = append(args, tag)
+	for _, names := range f.tags {
+		if len(names) == 0 {
+			return []SearchResult{}, nil // aucune note ne porte cette étiquette
+		}
+		filters.WriteString(` AND notes.id IN (SELECT note_id FROM note_tags JOIN tags ON tags.id = note_tags.tag_id WHERE tags.name IN (` + placeholders(len(names)) + `))`)
+		for _, name := range names {
+			args = append(args, name)
+		}
 	}
 	if len(f.folders) > 0 {
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(f.folders)), ",")
-		filters.WriteString(` AND notes.folder_id IN (SELECT id FROM folders WHERE name IN (` + marks + `) COLLATE NOCASE)`)
+		filters.WriteString(` AND notes.folder_id IN (SELECT id FROM folders WHERE name IN (` + placeholders(len(f.folders)) + `) COLLATE NOCASE)`)
 		for _, name := range f.folders {
 			args = append(args, name)
 		}
@@ -174,7 +188,6 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 	}
 
 	var rows *sql.Rows
-	var err error
 	var match string
 	if f.text != "" {
 		if match, err = ftsExpr(f.text); err != nil {
