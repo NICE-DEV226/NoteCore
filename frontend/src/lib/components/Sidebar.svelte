@@ -10,6 +10,7 @@
   import NoteTemplates from './NoteTemplates.svelte';
   import Brand from './Brand.svelte';
   import Menu from './Menu.svelte';
+  import TagDialog from './TagDialog.svelte';
   import { COVERS, COVER_NAMES } from '../utils/covers';
   import {
     allTags,
@@ -51,6 +52,7 @@
   let creatingParent = $state<string | null>(null);
   let newFolderName = $state('');
   let folderPendingDelete = $state<string | null>(null);
+  let tagToRename = $state<string | null>(null);
   let editingFolderId = $state<string | null>(null);
   let folderEditName = $state('');
   let noteTemplatesOpen = $state(false);
@@ -454,12 +456,18 @@
           <div class="section-head"><h2>{tr('Tags')}</h2></div>
           <ul>
             {#each shownTags as { tag, count } (tag)}
-              <li>
-                <button class="nav-item tag" class:active={tagActive(tag)} aria-current={tagActive(tag) ? 'page' : undefined} onclick={() => openView({ kind: 'tag', tag })}>
+              <li class="node" class:active={tagActive(tag)}>
+                <button class="nav-item tag" aria-current={tagActive(tag) ? 'page' : undefined} onclick={() => openView({ kind: 'tag', tag })}>
                   <span class="hash" aria-hidden="true">#</span>
                   <span class="nav-label">{tag}</span>
                   <span class="count">{count}</span>
                 </button>
+                <span class="row-menu">
+                  <Menu label={tr('Actions on {name}', { name: tag })} class="icon-btn sm" align="end">
+                    {#snippet trigger()}<Icon name="more" size={16} />{/snippet}
+                    <button role="menuitem" onclick={() => (tagToRename = tag)}><Icon name="edit" /> {tr('Rename or merge…')}</button>
+                  </Menu>
+                </span>
               </li>
             {/each}
           </ul>
@@ -531,6 +539,10 @@
     onconfirm={confirmDeleteFolder}
     oncancel={() => (folderPendingDelete = null)}
   />
+{/if}
+
+{#if tagToRename !== null}
+  <TagDialog tag={tagToRename} onclose={() => (tagToRename = null)} />
 {/if}
 
 {#if $restorePreview}
@@ -808,7 +820,8 @@
   }
 
   /* Même ligne que les dossiers : le dièse tombe sous leur repère de couleur. */
-  .tag {
+  .tag,
+  .node .tag {
     padding-left: calc(18px + 0.4rem);
   }
   .hash {

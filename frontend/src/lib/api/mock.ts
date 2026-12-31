@@ -1,5 +1,6 @@
 import type { NoteCoreApi } from './contract';
 import { tr } from '../i18n.ts';
+import { sameTag } from '../tags';
 import type { Folder, FolderSpec, FolderSuggestion, InboxItem, MasteryRow, Note, NotePatch, ReviewCard, SearchHit } from './types';
 
 /**
@@ -633,6 +634,11 @@ export const mockApi: NoteCoreApi = {
     const affected = seed.notes.filter((n) => n.folderId === id);
     for (const n of affected) n.folderId = parent;
     return affected.map((n) => ({ ...n }));
+  },
+
+  async renameTag(from, to) {
+    await delay();
+    for (const n of seed.notes) n.tags = [...new Set(n.tags.map((t) => (sameTag(t, from) ? to : t)))];
   },
 
   async searchNotes(query) {

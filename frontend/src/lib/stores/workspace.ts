@@ -627,6 +627,22 @@ export async function deleteFolder(id: string): Promise<boolean> {
   }
 }
 
+/** Renomme une étiquette partout ; un nom déjà pris fusionne les deux. */
+export async function renameTag(from: string, to: string): Promise<boolean> {
+  try {
+    // Une modification pas encore écrite ramènerait l'ancienne étiquette.
+    if (!(await flushSave())) throw new Error(tr('Some changes are not saved yet.'));
+    await api.renameTag(from, to);
+    await reloadData();
+  } catch (err) {
+    notifyTransfer('error', folderErrorText(err));
+    return false;
+  }
+  const view = get(currentView);
+  if (view.kind === 'tag' && sameTag(view.tag, from)) currentView.set({ kind: 'tag', tag: to });
+  return true;
+}
+
 /** Annonce discrète en bas de la fenêtre (résultat d'une action de l'utilisateur). */
 export function announce(text: string): void {
   notifyTransfer('info', text);
