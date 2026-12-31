@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -221,7 +222,6 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 	defer rows.Close()
 
 	out := []SearchResult{}
-	seen := map[string]bool{}
 	for rows.Next() {
 		var r SearchResult
 		var snippets [3]string
@@ -230,7 +230,6 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		}
 		snippets[2] = strings.ReplaceAll(snippets[2], tagSeparator, ", ")
 		r.Excerpt = bestSnippet(snippets)
-		seen[r.NoteID] = true
 		out = append(out, r)
 	}
 	if err := rows.Err(); err != nil {
@@ -239,19 +238,26 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 	if match == "" {
 		return out, nil
 	}
-	// Puis les notes trouvées par leurs seules pièces jointes. Une note n'est
-	// rendue qu'une fois : l'interface s'en sert comme clé.
 	attHits, err := s.searchAttachmentText(ctx, match, filters.String(), args)
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range attHits {
-		if !seen[r.NoteID] {
-			seen[r.NoteID] = true
-			out = append(out, r)
+	return withFiles(out, attHits), nil
+}
+
+// withFiles place le fichier trouvé juste sous sa note : un cours parle
+// souvent du même sujet que son PDF, et l'un ne doit pas cacher l'autre.
+// Les notes trouvées par leur seul fichier viennent à la fin.
+func withFiles(found, files []SearchResult) []SearchResult {
+	out := make([]SearchResult, 0, len(found)+len(files))
+	for _, n := range found {
+		out = append(out, n)
+		if i := slices.IndexFunc(files, func(f SearchResult) bool { return f.NoteID == n.NoteID }); i >= 0 {
+			out = append(out, files[i])
+			files = slices.Delete(files, i, i+1)
 		}
 	}
-	return out, nil
+	return append(out, files...)
 }
 
 // bestSnippet choisit l'extrait le plus parlant : celui qui contient les

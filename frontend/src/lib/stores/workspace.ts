@@ -129,7 +129,9 @@ export function scheduleSearch(delayMs = 200): void {
     try {
       const hits: SearchHit[] = await api.searchNotes(q);
       if (seq !== searchSeq) return; // réponse obsolète : on ignore
-      remoteSearchHits.set(new Map(hits.map((h) => [h.noteId, h])));
+      // La liste a une ligne par note. L'extrait de la note passe avant celui de son
+      // fichier, qui le suit : à l'envers, le premier reçu est écrit en dernier.
+      remoteSearchHits.set(new Map(hits.reverse().map((h) => [h.noteId, h])));
     } catch {
       if (seq === searchSeq) remoteSearchHits.set(null);
     }
