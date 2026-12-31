@@ -25,6 +25,9 @@ export function modal(
   return (node) => {
     const restoreTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     stack.push(node);
+    // WebKit écrit là où est la sélection, même sans le focus : laissée dans la
+    // note, ce qui se tape dans la boîte s'ajouterait à la note cachée derrière.
+    window.getSelection()?.removeAllRanges();
     (node.querySelector<HTMLElement>('[data-autofocus]') ?? node).focus();
 
     function onKeydown(event: KeyboardEvent): void {
