@@ -14,6 +14,7 @@
   import Icon from './Icon.svelte';
   import { api } from '../api/client';
   import { renderMarkdown } from '../editor/markdown';
+  import { loadPdfjs } from '../utils/pdfjs';
   import { closeViewer, formatBytes, kindOf, KIND_LABELS, stepViewer, viewer, type FileKind } from '../stores/files';
   import { selectNote } from '../stores/workspace';
   import type { ArchiveEntry } from '../api/types';
@@ -156,10 +157,7 @@
   });
 
   async function renderPdf(bytes: Uint8Array, isCancelled: () => boolean): Promise<void> {
-    // Chargé à la demande : le poids de pdf.js ne pèse pas sur le démarrage.
-    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
-    const worker = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
-    pdfjs.GlobalWorkerOptions.workerSrc = worker;
+    const pdfjs = await loadPdfjs();
     const doc = (await pdfjs.getDocument({ data: bytes.slice() }).promise) as unknown as PdfDoc;
     if (isCancelled()) {
       await doc.destroy();

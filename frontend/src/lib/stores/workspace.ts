@@ -28,6 +28,7 @@ import type {
   View
 } from '../api/types';
 import { locale, tr, trn } from '../i18n.ts';
+import { readPdfs } from './pdfs';
 
 /** Délai sans saisie avant écriture (cahier des charges §3.5 : courte période). */
 const AUTOSAVE_DELAY_MS = 800;
@@ -322,6 +323,7 @@ export async function initWorkspace(): Promise<void> {
   void refreshReview();
   void refreshInbox();
   void refreshTrash();
+  readPdfs();
 
   if (safetyCopy) {
     notifyTransfer(
@@ -350,6 +352,7 @@ export async function reloadData(): Promise<void> {
   void refreshReview();
   void refreshInbox();
   void refreshTrash();
+  readPdfs();
 }
 
 /** Relit la corbeille seule (après une mise de côté ou une restauration). */

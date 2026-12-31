@@ -17,6 +17,7 @@
   import Tasks from './Tasks.svelte';
   import Trash from './Trash.svelte';
   import { openAttachmentViewer } from '../stores/files';
+  import { readPdfs } from '../stores/pdfs';
   import EmptyState from './EmptyState.svelte';
   import MemorySquares from './MemorySquares.svelte';
   import Menu from './Menu.svelte';
@@ -396,6 +397,7 @@
       attachNotice = err instanceof Error ? err.message : tr('The attachment could not be added.');
     } finally {
       attachBusy = false;
+      readPdfs();
     }
   }
 
