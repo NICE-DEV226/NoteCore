@@ -1309,4 +1309,9 @@
       display: none;
     }
   }
+  @container editor (max-width: 35rem) {
+    .sep {
+      margin: 0 0.1rem;
+    }
+  }
 </style>
