@@ -282,20 +282,29 @@
 <section class="note-list" aria-label={tr('List of notes')}>
   <header>
     {#if parents}<p class="parents">{parents}</p>{/if}
-    <div class="head-row">
-      <h2>{#if folderId}<i class="square" data-cover={$covers.get(folderId)}></i>{/if}<span>{$viewTitle}</span> <small>{$filteredNotes.length}</small></h2>
-      <button class="icon-btn" aria-pressed={searching} title={tr('Filter this list')} aria-label={tr('Filter this list')} onclick={() => void toggleSearch()}>
-        <Icon name="search" />
-      </button>
-      {#if folderId}
-        <button class="icon-btn" title={tr('New note in this folder')} aria-label={tr('New note in this folder')} onclick={createNoteHere}>
-          <Icon name="plus" size={17} stroke={2} />
+    <!-- À la place du titre : la liste ne bouge pas sous le pointeur entre deux clics. -->
+    {#if $selectedIds.size > 0}
+      <div class="head-row selbar">
+        <strong role="status">{trn($selectedIds.size, '{n} selected', '{n} notes selected')}</strong>
+        <button class="btn sm primary" onclick={moveSelectionTo}>{tr('Move to…')}</button>
+        <button class="icon-btn" title={tr('Cancel')} aria-label={tr('Cancel')} onclick={clearSelection}><Icon name="x" /></button>
+      </div>
+    {:else}
+      <div class="head-row">
+        <h2>{#if folderId}<i class="square" data-cover={$covers.get(folderId)}></i>{/if}<span>{$viewTitle}</span> <small>{$filteredNotes.length}</small></h2>
+        <button class="icon-btn" aria-pressed={searching} title={tr('Filter this list')} aria-label={tr('Filter this list')} onclick={() => void toggleSearch()}>
+          <Icon name="search" />
         </button>
-      {/if}
-      <button class="icon-btn" title={tr('Hide the list')} aria-label={tr('Hide the note list')} onclick={() => listCollapsed.set(true)}>
-        <Icon name="chevron-left" />
-      </button>
-    </div>
+        {#if folderId}
+          <button class="icon-btn" title={tr('New note in this folder')} aria-label={tr('New note in this folder')} onclick={createNoteHere}>
+            <Icon name="plus" size={17} stroke={2} />
+          </button>
+        {/if}
+        <button class="icon-btn" title={tr('Hide the list')} aria-label={tr('Hide the note list')} onclick={() => listCollapsed.set(true)}>
+          <Icon name="chevron-left" />
+        </button>
+      </div>
+    {/if}
   </header>
 
   {#if searching}
@@ -327,14 +336,7 @@
     </div>
   {/if}
 
-  {#if $selectedIds.size > 0}
-    <div class="selbar" role="status">
-      <strong>{trn($selectedIds.size, '{n} selected', '{n} notes selected')}</strong>
-      <span class="grow"></span>
-      <button class="btn sm primary" onclick={moveSelectionTo}>{tr('Move to…')}</button>
-      <button class="btn sm ghost" onclick={clearSelection}>{tr('Cancel')}</button>
-    </div>
-  {:else if $currentView.kind === 'inbox' && $filteredNotes.length > 0}
+  {#if $currentView.kind === 'inbox' && $filteredNotes.length > 0}
     <div class="tidy">
       <p>
         {#if confidentCount > 0}
@@ -702,18 +704,12 @@
     visibility: hidden;
   }
 
-  .selbar {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0.5rem 0.6rem 0;
-    padding: 0.3rem 0.3rem 0.3rem 0.7rem;
-    border-radius: var(--radius);
-    background: var(--accent-soft);
-    font-size: var(--t-sm);
-  }
-  .selbar .grow {
+  .selbar strong {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .tidy {
     display: grid;
