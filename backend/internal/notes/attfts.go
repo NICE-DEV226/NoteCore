@@ -3,6 +3,7 @@ package notes
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -140,13 +141,23 @@ func (s *Service) indexStoredAttachment(ctx context.Context, a Attachment) error
 	return tx.Commit()
 }
 
-// searchAttachmentText cherche dans l'index des pièces jointes et rend
-// des résultats rattachés à leur note (NoteID) avec la pièce jointe
-// identifiée : l'interface peut ouvrir directement l'aperçu. `filters` porte
-// sur la note, comme dans SearchNotes.
+// searchAttachmentText cherche dans l'index des pièces jointes et rend le
+// meilleur passage de chaque note (NoteID), avec la pièce jointe identifiée :
+// l'interface peut ouvrir directement l'aperçu. `filters` porte sur la note,
+// comme dans SearchNotes.
 func (s *Service) searchAttachmentText(ctx context.Context, match, filters string, args []any) ([]SearchResult, error) {
+	best, err := s.bestAttachmentRows(ctx, match, filters, args)
+	if err != nil || len(best) == 0 {
+		return nil, err
+	}
+	// Les extraits coûtent cher : pour ces lignes seulement. Le « + » fait lire
+	// l'index une fois pour toutes, au lieu d'une fois par ligne.
+	args = []any{match}
+	for _, rowid := range best {
+		args = append(args, rowid)
+	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT notes.id, notes.title,
+		SELECT attachments_fts.rowid, notes.id, notes.title,
 		       a.filename,
 		       snippet(attachments_fts, 1, char(2), char(3), '…', 12),
 		       notes.updated_at,
@@ -154,23 +165,52 @@ func (s *Service) searchAttachmentText(ctx context.Context, match, filters strin
 		  FROM attachments_fts
 		  JOIN attachments a ON a.id = attachments_fts.attachment_id
 		  JOIN notes ON notes.id = a.note_id
-		 WHERE attachments_fts MATCH ? AND notes.deleted_at IS NULL`+filters+`
-		 ORDER BY bm25(attachments_fts)
-		 LIMIT 20`,
-		append([]any{match}, args...)...)
+		 WHERE attachments_fts MATCH ? AND +attachments_fts.rowid IN (`+placeholders(len(best))+`)`,
+		args...)
 	if err != nil {
 		return nil, lang.Errorf("searching attachments: %w", err)
 	}
 	defer rows.Close()
 
-	var out []SearchResult
+	out := make([]SearchResult, len(best))
 	for rows.Next() {
-		var r SearchResult
-		if err := rows.Scan(&r.NoteID, &r.Title, &r.AttachmentName, &r.Excerpt, &r.UpdatedAt, &r.AttachmentID); err != nil {
+		var rowid int64
+		r := SearchResult{Kind: "attachment"}
+		if err := rows.Scan(&rowid, &r.NoteID, &r.Title, &r.AttachmentName, &r.Excerpt, &r.UpdatedAt, &r.AttachmentID); err != nil {
 			return nil, lang.Errorf("scanning the attachment search: %w", err)
 		}
-		r.Kind = "attachment"
-		out = append(out, r)
+		out[slices.Index(best, rowid)] = r
 	}
 	return out, rows.Err()
+}
+
+// bestAttachmentRows rend la ligne la mieux classée de chaque note, vingt au
+// plus. Un PDF a une ligne par page : sans cela, un seul livre prendrait tout.
+func (s *Service) bestAttachmentRows(ctx context.Context, match, filters string, args []any) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT attachments_fts.rowid, notes.id
+		  FROM attachments_fts
+		  JOIN attachments a ON a.id = attachments_fts.attachment_id
+		  JOIN notes ON notes.id = a.note_id
+		 WHERE attachments_fts MATCH ? AND notes.deleted_at IS NULL`+filters+`
+		 ORDER BY attachments_fts.rank, attachments_fts.rowid`,
+		append([]any{match}, args...)...)
+	if err != nil {
+		return nil, lang.Errorf("searching attachments: %w", err)
+	}
+	defer rows.Close()
+	var best []int64
+	seen := map[string]bool{}
+	for rows.Next() && len(best) < 20 {
+		var rowid int64
+		var note string
+		if err := rows.Scan(&rowid, &note); err != nil {
+			return nil, lang.Errorf("scanning the attachment search: %w", err)
+		}
+		if !seen[note] {
+			seen[note] = true
+			best = append(best, rowid)
+		}
+	}
+	return best, rows.Err()
 }

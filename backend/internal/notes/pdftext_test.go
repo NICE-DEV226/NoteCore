@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"strings"
 	"testing"
+	"time"
 
 	"notecore/backend/internal/notes"
 )
@@ -56,7 +57,7 @@ func TestTexteDesPDF(t *testing.T) {
 		"membrane":         1, // la première
 		"glucose":          2,
 		"glucose membrane": 3, // celle qui a les deux mots
-		"cours":            0, // seulement dans le nom
+		"cours":            1, // dans le nom seulement
 		"absent":           0,
 		"":                 0,
 	} {
@@ -94,8 +95,9 @@ func TestPDFSupprimePendantLaLecture(t *testing.T) {
 	}
 }
 
-// Un texte trop long est coupé, sans casser la dernière lettre.
-func TestPDFTropLong(t *testing.T) {
+// Une page trop longue est coupée, sans casser la dernière lettre ni décaler
+// les suivantes.
+func TestPDFPageTropLongue(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()
 	n, err := svc.CreateNote(ctx, "Cours", "")
@@ -103,13 +105,40 @@ func TestPDFTropLong(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := addPDF(t, svc, n.ID, "cours.pdf", "application/pdf")
-	if err := svc.SavePDFText(ctx, id, []string{"début", strings.Repeat("é", 3<<20), "fin"}); err != nil {
+	if err := svc.SavePDFText(ctx, id, []string{"", "début" + strings.Repeat(" é", 100_000) + " perdu", "fin"}); err != nil {
 		t.Fatal(err)
 	}
-	if page, err := svc.PDFPage(ctx, id, "debut"); err != nil || page != 1 {
-		t.Errorf("début : page %d (%v)", page, err)
+	for word, want := range map[string]int{"debut": 2, "perdu": 0, "fin": 3} {
+		if page, err := svc.PDFPage(ctx, id, word); err != nil || page != want {
+			t.Errorf("%s : page %d (%v), attendu %d", word, page, err, want)
+		}
 	}
-	if page, _ := svc.PDFPage(ctx, id, "fin"); page != 0 {
-		t.Errorf("fin : page %d, attendu hors de l'index", page)
+}
+
+// Un livre qui répond à chaque page ne cache pas les autres notes, et une
+// recherche d'une lettre reste rapide.
+func TestRechercheDansDeGrosPDF(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	pages := make([]string, 500)
+	for i := range pages {
+		pages[i] = strings.Repeat("une page assez dense avec des mots ", 100)
+	}
+	for _, title := range []string{"Livre", "Autre"} {
+		n, err := svc.CreateNote(ctx, title, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.SavePDFText(ctx, addPDF(t, svc, n.ID, title+".pdf", "application/pdf"), pages); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := time.Now()
+	res, err := svc.SearchNotes(ctx, "a")
+	if err != nil || len(res) != 2 {
+		t.Fatalf("%d résultats (%v), attendu 2", len(res), err)
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("recherche en %v", took)
 	}
 }
