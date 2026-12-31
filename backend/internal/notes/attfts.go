@@ -10,16 +10,16 @@ import (
 )
 
 // Index FTS des pièces jointes texte (schéma 7) : le contenu des
-// fichiers texte devient cherchable comme celui des notes. Les
-// binaires (images, PDF, archives) n'y entrent jamais — on ne devine
-// pas leur texte.
+// fichiers texte devient cherchable comme celui des notes, et celui des
+// PDF une fois lu par l'interface (pdftext.go). Les autres binaires
+// (images, archives) n'y entrent jamais : on ne devine pas leur texte.
 
 // maxIndexedAttachmentBytes borne le texte indexé par pièce jointe :
 // au-delà, le fichier reste attaché et visible, simplement non cherchable.
 const maxIndexedAttachmentBytes = 512 << 10 // 512 Kio
 
-// maxIndexedAttachmentChars borne le texte stocké dans l'index.
-const maxIndexedAttachmentChars = 200_000
+// maxIndexedTextBytes borne le texte stocké dans l'index.
+const maxIndexedTextBytes = 200_000
 
 // attachmentTextExtensions : extensions indexées même quand le type MIME
 // est générique (application/octet-stream) ou absent.
@@ -44,17 +44,17 @@ func indexableAttachment(mime, filename string, size int64) bool {
 	return false
 }
 
-// attachmentText extrait un texte indexable : UTF-8 tolérant, sans octet
-// NUL (certaines bases de données et FTS5 n'aiment pas), borné.
-func attachmentText(data []byte) string {
+// cleanText rend un texte indexable : UTF-8 tolérant, sans octet NUL
+// (certaines bases de données et FTS5 n'aiment pas), d'au plus max octets.
+func cleanText(data []byte, max int) string {
 	clean := strings.Map(func(r rune) rune {
 		if r == 0 || !utf8.ValidRune(r) {
 			return -1
 		}
 		return r
 	}, strings.ToValidUTF8(string(data), "\uFFFD"))
-	if len(clean) > maxIndexedAttachmentChars {
-		clean = clean[:maxIndexedAttachmentChars]
+	if len(clean) > max {
+		clean = strings.ToValidUTF8(clean[:max], "") // une lettre coupée en deux
 	}
 	return clean
 }
@@ -65,7 +65,7 @@ func indexAttachmentInTx(ctx context.Context, tx *sql.Tx, a Attachment, data []b
 	if !indexableAttachment(a.Mime, a.Filename, a.Size) {
 		return nil
 	}
-	text := attachmentText(data)
+	text := cleanText(data, maxIndexedTextBytes)
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
