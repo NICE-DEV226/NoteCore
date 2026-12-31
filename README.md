@@ -22,7 +22,7 @@ A desktop app to write notes, find them again and remember what is in them. It w
 
 One minute in the app, filmed in one take: write, link a note, make a card, search, review, file the note, see what you will still remember. [Open the video](docs/assets/demo.mp4) to pause or go back.
 
-> NoteCore is in active development. The latest release is 0.8.2: [see what changed](docs/release-notes/v0.8.2.md).
+> NoteCore is in active development. The latest release is 0.8.3: [see what changed](docs/release-notes/v0.8.3.md).
 
 ## Write and see the result
 
@@ -33,7 +33,7 @@ You write in the formatted page itself. The file stays plain Markdown, but its s
   <img alt="A note about network layers in NoteCore. Three words are highlighted as review cards, and a question with its answer sits in the text." src="docs/assets/note-light.webp">
 </picture>
 
-`Ctrl K` finds a note by its title or its content, or runs any command. Notes can link to each other, and the checkboxes of all your notes are gathered on one Tasks page.
+`Ctrl K` finds a note by its title, its content, its tags or the text of its PDFs, or runs any command. Notes can link to each other, and the checkboxes of all your notes are gathered on one Tasks page.
 
 ## Remember what you wrote
 
