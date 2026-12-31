@@ -242,7 +242,7 @@ export const FR: Record<string, string> = {
   ', empty or from a template: project, research, team, course.': ', vide ou à partir d\'un modèle : projet, recherche, équipe, matière.',
   'A note without a folder waits in': 'Une note sans dossier attend dans',
   ', with a suggested folder.': ', avec un dossier proposé.',
-  'finds a note by its title or content, and runs every action.': 'retrouve une note par son titre ou son contenu, et lance toutes les actions.',
+  'finds a note by its title or content, or by a tag typed as #tag, and runs every action.': 'retrouve une note par son titre, son contenu ou une #étiquette, et lance toutes les actions.',
   '{n} fonts, light or dark theme, text size: all in the settings.': '{n} polices, thème clair ou sombre, taille du texte : dans les paramètres.',
   'Write a card, NoteCore plans the review.': 'Écrivez une carte, NoteCore planifie la révision.',
   'Select a word, then “Card” to hide it. With nothing selected, “Card” asks for a question and its answer. Everything stays in the note.': 'Choisissez un mot puis « Carte » pour le cacher. Sans rien choisir, « Carte » demande une question et sa réponse. Tout reste dans la note.',

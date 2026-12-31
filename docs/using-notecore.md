@@ -28,6 +28,7 @@ On macOS, use `Cmd` instead of `Ctrl`.
 ## Organize
 
 - **Folders** can be nested. Drag a note onto a folder, or a folder onto another; `Ctrl` or `Shift` + click selects several. With the keyboard: *Move to…* for a note, *Move into…* for a folder.
+- **Search by tag.** Type `#cell` in the palette (`Ctrl K`) or in the search of a list to keep the notes with that tag; `#cell membrane` also looks for the word *membrane* in them. Several tags can be combined, and accents and capitals do not matter.
 - **Unsorted** holds the notes without a folder, each with a suggestion based on the words and tags of the notes you have already filed. *Move* accepts it. Nothing moves without you.
 - **Templates.** *New folder* can create a whole structure (project, research, team, term…). It is an indented text you edit before confirming, and you can save your own.
 - **Deleting a folder** keeps what is inside: its notes and subfolders move up one level.

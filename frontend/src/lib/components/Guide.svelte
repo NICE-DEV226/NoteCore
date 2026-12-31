@@ -120,7 +120,7 @@
             <ul class="points">
               <li><Icon name="folder-plus" size={16} /><span><strong>{tr('New folder')}</strong>{tr(', empty or from a template: project, research, team, course.')}</span></li>
               <li><Icon name="inbox" size={16} /><span>{tr('A note without a folder waits in')} <strong>{tr('Unsorted')}</strong>{tr(', with a suggested folder.')}</span></li>
-              <li><Icon name="search" size={16} /><span><kbd>{mod}</kbd> <kbd>K</kbd> {tr('finds a note by its title or content, and runs every action.')}</span></li>
+              <li><Icon name="search" size={16} /><span><kbd>{mod}</kbd> <kbd>K</kbd> {tr('finds a note by its title or content, or by a tag typed as #tag, and runs every action.')}</span></li>
               <li><Icon name="sliders" size={16} /><span>{tr('{n} fonts, light or dark theme, text size: all in the settings.', { n: FONTS.length })}</span></li>
             </ul>
           {:else if step === 3}
