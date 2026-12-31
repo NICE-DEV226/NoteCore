@@ -284,9 +284,10 @@ func RestoreBackup(db *sql.DB, currentSchemaVersion int, path string) error {
 		}
 	}
 	if hasAttFTS {
+		// Dans l'ordre : le rang d'une ligne est le numéro de page d'un PDF.
 		statements = append(statements,
 			`INSERT INTO attachments_fts(filename, content, note_id, attachment_id)
-				SELECT filename, content, note_id, attachment_id FROM restore_source.attachments_fts`,
+				SELECT filename, content, note_id, attachment_id FROM restore_source.attachments_fts ORDER BY rowid`,
 		)
 	}
 	if hasVersions {

@@ -582,6 +582,42 @@ func TestManifestFolderNames(t *testing.T) {
 
 // Les cartes et leur historique voyagent avec la sauvegarde (ADR-007) : une
 // restauration ne remet pas l'apprentissage à zéro.
+// Un PDF reste cherchable après une restauration, à la bonne page.
+func TestRestoreBackupGardeLeTexteDesPDF(t *testing.T) {
+	db, svc := makeDB(t)
+	ctx := context.Background()
+	n, err := svc.CreateNote(ctx, "Cours", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdf, err := svc.AddAttachment(ctx, n.ID, notes.AttachmentUpload{
+		Filename: "cours.pdf", Mime: "application/pdf", DataBase64: base64.StdEncoding.EncodeToString([]byte("%PDF-1.4")),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SavePDFText(ctx, pdf.ID, []string{"un", "", "trois aquaporine"}); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "pdf.zip")
+	schemaVersion, _ := storage.SchemaVersion(db)
+	if err := CreateBackup(db, schemaVersion, dest); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteAttachment(ctx, pdf.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := RestoreBackup(db, schemaVersion, dest); err != nil {
+		t.Fatalf("restauration : %v", err)
+	}
+	if res, err := svc.SearchNotes(ctx, "aquaporine"); err != nil || len(res) != 1 {
+		t.Errorf("recherche = %+v (%v)", res, err)
+	}
+	if page, err := svc.PDFPage(ctx, pdf.ID, "aquaporine"); err != nil || page != 3 {
+		t.Errorf("page %d (%v), attendu 3", page, err)
+	}
+}
+
 func TestRestoreBackupConserveLesCartes(t *testing.T) {
 	db, svc := makeDB(t)
 	ctx := context.Background()
