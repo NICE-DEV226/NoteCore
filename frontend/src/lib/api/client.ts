@@ -221,6 +221,14 @@ class WailsAdapter implements NoteCoreApi {
     return (raw ?? []).map((p) => this.toNote(p));
   }
 
+  async renameTag(from: string, to: string): Promise<void> {
+    await this.svc.RenameTag(from, to);
+  }
+
+  async deleteTag(tag: string): Promise<void> {
+    await this.svc.DeleteTag(tag);
+  }
+
   async searchNotes(query: string): Promise<SearchHit[]> {
     // Une liste vide côté Go arrive en `null`.
     return ((await this.svc.SearchNotes(query)) as SearchHit[] | null) ?? [];

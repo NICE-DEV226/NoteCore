@@ -10,6 +10,7 @@
   import NoteTemplates from './NoteTemplates.svelte';
   import Brand from './Brand.svelte';
   import Menu from './Menu.svelte';
+  import TagDialog from './TagDialog.svelte';
   import { COVERS, COVER_NAMES } from '../utils/covers';
   import {
     allTags,
@@ -24,6 +25,7 @@
     toggleFolder,
     currentView,
     deleteFolder,
+    deleteTag,
     folderError,
     folders,
     openView,
@@ -42,6 +44,7 @@
   import { noteTasks, openTasks } from '../stores/tasks';
   import { theme, setThemePref } from '../stores/appTheme';
   import { formatFullDate } from '../utils/format';
+  import { sameTag, type TagUse } from '../tags';
   import type { RestorePreview, View } from '../api/types';
   import { tr, trn } from '../i18n.ts';
 
@@ -50,6 +53,8 @@
   let creatingParent = $state<string | null>(null);
   let newFolderName = $state('');
   let folderPendingDelete = $state<string | null>(null);
+  let tagToRename = $state<string | null>(null);
+  let tagPendingDelete = $state<TagUse | null>(null);
   let editingFolderId = $state<string | null>(null);
   let folderEditName = $state('');
   let noteTemplatesOpen = $state(false);
@@ -69,7 +74,7 @@
 
   const inList = $derived($page === 'notes');
   const folderActive = (id: string): boolean => inList && $currentView.kind === 'folder' && $currentView.folderId === id;
-  const tagActive = (tag: string): boolean => inList && $currentView.kind === 'tag' && $currentView.tag === tag;
+  const tagActive = (tag: string): boolean => inList && $currentView.kind === 'tag' && sameTag($currentView.tag, tag);
   /** Les plus utilisées, toujours de A à Z ; celle qu'on regarde reste visible. */
   const FEW_TAGS = 7;
   let everyTag = $state(false);
@@ -138,6 +143,11 @@
     } else {
       setTimeout(() => folderRenameInput?.focus(), 0);
     }
+  }
+
+  function confirmDeleteTag(): void {
+    if (tagPendingDelete) void deleteTag(tagPendingDelete.tag);
+    tagPendingDelete = null;
   }
 
   function confirmDeleteFolder() {
@@ -452,12 +462,19 @@
           <div class="section-head"><h2>{tr('Tags')}</h2></div>
           <ul>
             {#each shownTags as { tag, count } (tag)}
-              <li>
-                <button class="nav-item tag" class:active={tagActive(tag)} aria-current={tagActive(tag) ? 'page' : undefined} onclick={() => openView({ kind: 'tag', tag })}>
+              <li class="node" class:active={tagActive(tag)}>
+                <button class="nav-item tag" aria-current={tagActive(tag) ? 'page' : undefined} onclick={() => openView({ kind: 'tag', tag })}>
                   <span class="hash" aria-hidden="true">#</span>
                   <span class="nav-label">{tag}</span>
                   <span class="count">{count}</span>
                 </button>
+                <span class="row-menu">
+                  <Menu label={tr('Actions on {name}', { name: tag })} class="icon-btn sm" align="end">
+                    {#snippet trigger()}<Icon name="more" size={16} />{/snippet}
+                    <button role="menuitem" onclick={() => (tagToRename = tag)}><Icon name="edit" /> {tr('Rename or merge…')}</button>
+                    <button role="menuitem" class="danger" onclick={() => (tagPendingDelete = { tag, count })}><Icon name="trash" /> {tr('Delete the tag')}</button>
+                  </Menu>
+                </span>
               </li>
             {/each}
           </ul>
@@ -528,6 +545,20 @@
     confirmLabel={tr('Delete the folder')}
     onconfirm={confirmDeleteFolder}
     oncancel={() => (folderPendingDelete = null)}
+  />
+{/if}
+
+{#if tagToRename !== null}
+  <TagDialog tag={tagToRename} onclose={() => (tagToRename = null)} />
+{/if}
+
+{#if tagPendingDelete}
+  <ConfirmDialog
+    title={tr('Delete the tag “{tag}”?', { tag: tagPendingDelete.tag })}
+    message={trn(tagPendingDelete.count, 'It is removed from {n} note. The note itself stays.', 'It is removed from {n} notes. The notes themselves stay.')}
+    confirmLabel={tr('Delete the tag')}
+    onconfirm={confirmDeleteTag}
+    oncancel={() => (tagPendingDelete = null)}
   />
 {/if}
 
@@ -806,7 +837,8 @@
   }
 
   /* Même ligne que les dossiers : le dièse tombe sous leur repère de couleur. */
-  .tag {
+  .tag,
+  .node .tag {
     padding-left: calc(18px + 0.4rem);
   }
   .hash {

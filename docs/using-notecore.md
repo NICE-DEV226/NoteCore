@@ -29,6 +29,8 @@ On macOS, use `Cmd` instead of `Ctrl`.
 
 - **Folders** can be nested. Drag a note onto a folder, or a folder onto another; `Ctrl` or `Shift` + click selects several. With the keyboard: *Move to…* for a note, *Move into…* for a folder.
 - **Unsorted** holds the notes without a folder, each with a suggestion based on the words and tags of the notes you have already filed. *Move* accepts it. Nothing moves without you.
+- **Tags**: under the title of a note, *Add a tag* lists the tags you already use while you type. `Enter` picks one or creates it. Click a tag to see its notes.
+- **Rename, merge or delete a tag**: the `⋯` button next to it in the sidebar. The change applies to every note. Rename it to a name that already exists, and the two tags become one.
 - **Templates.** *New folder* can create a whole structure (project, research, team, term…). It is an indented text you edit before confirming, and you can save your own.
 - **Deleting a folder** keeps what is inside: its notes and subfolders move up one level.
 

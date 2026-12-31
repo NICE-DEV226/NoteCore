@@ -12,6 +12,7 @@ import { modeForNote, page, type Page } from './ui';
 import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
 import { coverMap } from '../utils/covers';
+import { countTags, sameTag } from '../tags';
 import { backlinksFor, linkName, renameLinks, resolveNoteByTitle } from '../wiki';
 import type {
   Folder,
@@ -65,11 +66,9 @@ export const splitNote = derived([notes, splitNoteId], ([$notes, $id]) =>
 );
 
 /** Étiquettes en usage, de A à Z, avec le nombre de notes de chacune. */
-export const allTags = derived(notes, ($notes) => {
-  const counts = new Map<string, number>();
-  for (const n of $notes) for (const t of n.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
-  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => a.tag.localeCompare(b.tag, locale));
-});
+export const allTags = derived(notes, ($notes) =>
+  countTags($notes).sort((a, b) => a.tag.localeCompare(b.tag, locale))
+);
 
 /**
  * Résultats du moteur de recherche du backend (SQLite FTS5 — ADR-003).
@@ -159,7 +158,7 @@ export const filteredNotes = derived(
         list = list.filter((n) => !n.folderId);
         break;
       case 'tag':
-        list = list.filter((n) => (n.tags ?? []).includes($view.tag));
+        list = list.filter((n) => (n.tags ?? []).some((t) => sameTag(t, $view.tag)));
         break;
     }
 
@@ -626,6 +625,31 @@ export async function deleteFolder(id: string): Promise<boolean> {
     folderError.set(folderErrorText(err));
     return false;
   }
+}
+
+/** Renomme une étiquette partout ; un nom déjà pris fusionne les deux. */
+export function renameTag(from: string, to: string): Promise<boolean> {
+  return changeTag(from, to);
+}
+
+/** Retire une étiquette de toutes les notes, qui restent. */
+export function deleteTag(tag: string): Promise<boolean> {
+  return changeTag(tag, null);
+}
+
+async function changeTag(from: string, to: string | null): Promise<boolean> {
+  try {
+    // Une modification pas encore écrite ramènerait l'ancienne étiquette.
+    if (!(await flushSave())) throw new Error(tr('Some changes are not saved yet.'));
+    await (to === null ? api.deleteTag(from) : api.renameTag(from, to));
+    await reloadData();
+  } catch (err) {
+    notifyTransfer('error', folderErrorText(err));
+    return false;
+  }
+  const view = get(currentView);
+  if (view.kind === 'tag' && sameTag(view.tag, from)) currentView.set(to === null ? { kind: 'all' } : { kind: 'tag', tag: to });
+  return true;
 }
 
 /** Annonce discrète en bas de la fenêtre (résultat d'une action de l'utilisateur). */

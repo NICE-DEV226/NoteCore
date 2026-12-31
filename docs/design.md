@@ -56,6 +56,10 @@ People scan it to find a note; they do not read it. So each thing has a fixed pl
 
 A list from A to Z, the same `#` before each, the number of notes on the right. The seven most used show first, the others on demand.
 
+**Typing a tag** lists the ones that exist, with the number of notes of each: two tags for one idea, like `cell` and `cells`, usually come from not remembering the first. A tag that starts like the typed text is selected; otherwise, creating a new one is. The name to create always stays in the list.
+
+**Renaming and merging share one window.** They are the same gesture, and the window says which of the two will happen before you confirm, because a merge cannot be undone.
+
 The former cloud made frequent tags bigger. Measurements go against it: alphabetical order is faster to search, and variable size brings no reliable gain over a list ([Halvey and Keane, 2007](https://archives.iw3c2.org/www2007/htmlposters/poster988/index.html), [Hearst and Rosner, 2008](https://people.ischool.berkeley.edu/~hearst/papers/tagclouds.pdf)).
 
 ## The memory squares

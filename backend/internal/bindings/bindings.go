@@ -359,6 +359,18 @@ func (n *NoteCore) DeleteFolder(id string) ([]notes.Note, error) {
 	return n.svc.DeleteFolder(n.callContext(), id)
 }
 
+// RenameTag renomme une étiquette partout ; un nom déjà pris fusionne les deux.
+func (n *NoteCore) RenameTag(from, to string) error {
+	defer n.scheduleExportSync()
+	return n.svc.RenameTag(n.callContext(), from, to)
+}
+
+// DeleteTag retire une étiquette de toutes les notes.
+func (n *NoteCore) DeleteTag(name string) error {
+	defer n.scheduleExportSync()
+	return n.svc.DeleteTag(n.callContext(), name)
+}
+
 // --- préférences (cahier des charges §3.6) ---------------------------------------
 
 // GetSettings renvoie tous les réglages locaux (table `settings`).

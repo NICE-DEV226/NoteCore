@@ -20,6 +20,7 @@
   import EmptyState from './EmptyState.svelte';
   import MemorySquares from './MemorySquares.svelte';
   import Menu from './Menu.svelte';
+  import TagInput from './TagInput.svelte';
   import LiveEditor, { type Look } from '../editor/live/LiveEditor.svelte';
   import CaretPanel, { type Panel } from '../editor/live/CaretPanel.svelte';
   import type { LineStyle, Target } from '../editor/live/edit';
@@ -38,7 +39,7 @@
   import { toggleNthTask } from '../utils/tasks';
   import { editorMode, focusMode, folderPicker, listCollapsed, openAt, page, shareDialog, type EditorMode } from '../stores/ui';
   import { display } from '../stores/display';
-  import { acceptSuggestion, covers, createNote, currentView, inboxSuggestions, notes, splitNoteId, splitOpen } from '../stores/workspace';
+  import { acceptSuggestion, allTags, covers, createNote, currentView, inboxSuggestions, notes, splitNoteId, splitOpen } from '../stores/workspace';
   import { folderPath, pathLabel } from '../utils/folders';
   import { memory, startReview } from '../stores/review';
   import { recall } from '../utils/memory';
@@ -52,6 +53,7 @@
     flushSave,
     missingNote,
     openTitle,
+    openView,
     reloadData,
     retrySave,
     saveState,
@@ -437,14 +439,8 @@
     });
   }
 
-  function addTag(input: HTMLInputElement) {
-    if (!note) return;
-    const tag = input.value.trim().toLowerCase();
-    if (!tag) return;
-    const current = note.tags ?? [];
-    if (current.includes(tag)) return;
-    updateSelected({ tags: [...current, tag] });
-    input.value = '';
+  function addTag(tag: string) {
+    if (note) updateSelected({ tags: [...(note.tags ?? []), tag] });
   }
 
   function removeTag(tag: string) {
@@ -632,20 +628,16 @@
           <div class="tags">
             {#each note.tags ?? [] as tag (tag)}
               <span class="tag">
-                <span class="tag-text">{tag}</span>
+                <button class="tag-text" title={tr('Show the notes tagged #{tag}', { tag })} onclick={() => openView({ kind: 'tag', tag })}>{tag}</button>
                 <button class="tag-x" title={tr('Remove “{tag}”', { tag })} aria-label={tr('Remove the tag {tag}', { tag })} onclick={() => removeTag(tag)}>
                   <Icon name="x" size={10} stroke={2.4} />
                 </button>
               </span>
             {/each}
-            <input
-              class="tag-input"
-              placeholder={tr('Add a tag')}
-              aria-label={tr('Add a tag')}
-              onkeydown={(e) => {
-                if (e.key === 'Enter') addTag(e.currentTarget);
-              }}
-            />
+            <!-- Un champ par note : un texte commencé ne passe pas à la suivante. -->
+            {#key note.id}
+              <TagInput all={$allTags} has={note.tags ?? []} onadd={addTag} />
+            {/key}
           </div>
         </div>
 
@@ -1067,7 +1059,17 @@
     align-items: center;
   }
   .tag .tag-text {
+    padding: 0;
+    border: none;
+    background: none;
     color: var(--text-soft);
+    font: inherit;
+    cursor: pointer;
+  }
+  .tag .tag-text:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .tag-x {
     display: grid;
@@ -1084,25 +1086,6 @@
   .tag-x:hover {
     background: var(--hover);
     color: var(--text);
-  }
-  .tag-input {
-    width: 9rem;
-    height: 24px;
-    padding: 0 0.4rem;
-    margin-left: -0.4rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    outline: none;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-  }
-  .tag-input::placeholder {
-    color: var(--text-faint);
-  }
-  .tag-input:hover,
-  .tag-input:focus {
-    background: var(--input-bg);
   }
 
   .attachments {
