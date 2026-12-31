@@ -57,7 +57,7 @@ A checkbox in a note is a task. The **Tasks** page gathers the open ones, note b
 - **From a note**: click an attachment (the pill under the title) or an image. In the viewer, `←` `→` move between files, `+` `-` zoom, `Esc` closes.
 - **All files at once**: *Attachments* in the sidebar. Filter by type or by name, and use the note name under a file to go back to its context.
 - **What can be shown**: images, PDF, Markdown, text and code, CSV tables, the contents of a `.zip` archive (list only), audio and video.
-- **Search inside**: the search reads text files and PDFs, by their content or their name. In the palette (`Ctrl K`), a result opens the PDF at the page that was found. A new PDF is read in the background, within seconds. A scanned or protected PDF has no text to read: only its name can be found.
+- **Search inside**: the search reads text files and PDFs, by their content or their name. In the palette (`Ctrl K`), a result opens the PDF at the page that was found. A new PDF is read in the background, within seconds. A scanned or protected PDF has no text to read: only its name can be found. Several words are searched on the same page.
 - **Open with another app**: the *Open* button in the viewer. For your safety, only passive types (documents, images, sound, video, archives) are handed to the system. Read any other file in NoteCore, or save it with *Save*.
 
 ## Share notes without the Internet
