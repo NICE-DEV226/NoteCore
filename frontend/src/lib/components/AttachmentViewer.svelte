@@ -168,6 +168,9 @@
     loading = false;
     await tick(); // le conteneur est affiché : on peut mesurer sa largeur
     await layoutPdf();
+    if (!vs?.find) return;
+    const page = await api.pdfPage(vs.current.id, vs.find).catch(() => 0);
+    if (pdfDoc === doc) pdfEl?.children[page - 1]?.scrollIntoView();
   }
 
   let observer: IntersectionObserver | null = null;
