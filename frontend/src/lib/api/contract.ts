@@ -95,6 +95,8 @@ export interface NoteCoreApi {
 
   /** Renomme une étiquette dans toutes les notes ; un nom déjà pris fusionne les deux. */
   renameTag(from: string, to: string): Promise<void>;
+  /** Retire une étiquette de toutes les notes, qui restent. */
+  deleteTag(tag: string): Promise<void>;
 
   /** Recherche full-text côté moteur (titre, contenu, étiquettes). */
   searchNotes(query: string): Promise<SearchHit[]>;

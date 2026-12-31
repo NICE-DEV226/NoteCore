@@ -226,6 +226,10 @@ class WailsAdapter implements NoteCoreApi {
     await this.svc.RenameTag(from, to);
   }
 
+  async deleteTag(tag: string): Promise<void> {
+    await this.svc.DeleteTag(tag);
+  }
+
   async searchNotes(query: string): Promise<SearchHit[]> {
     return (await this.svc.SearchNotes(query)) as SearchHit[];
   }

@@ -25,6 +25,7 @@
     toggleFolder,
     currentView,
     deleteFolder,
+    deleteTag,
     folderError,
     folders,
     openView,
@@ -43,7 +44,7 @@
   import { noteTasks, openTasks } from '../stores/tasks';
   import { theme, setThemePref } from '../stores/appTheme';
   import { formatFullDate } from '../utils/format';
-  import { sameTag } from '../tags';
+  import { sameTag, type TagUse } from '../tags';
   import type { RestorePreview, View } from '../api/types';
   import { tr, trn } from '../i18n.ts';
 
@@ -53,6 +54,7 @@
   let newFolderName = $state('');
   let folderPendingDelete = $state<string | null>(null);
   let tagToRename = $state<string | null>(null);
+  let tagPendingDelete = $state<TagUse | null>(null);
   let editingFolderId = $state<string | null>(null);
   let folderEditName = $state('');
   let noteTemplatesOpen = $state(false);
@@ -141,6 +143,11 @@
     } else {
       setTimeout(() => folderRenameInput?.focus(), 0);
     }
+  }
+
+  function confirmDeleteTag(): void {
+    if (tagPendingDelete) void deleteTag(tagPendingDelete.tag);
+    tagPendingDelete = null;
   }
 
   function confirmDeleteFolder() {
@@ -466,6 +473,7 @@
                   <Menu label={tr('Actions on {name}', { name: tag })} class="icon-btn sm" align="end">
                     {#snippet trigger()}<Icon name="more" size={16} />{/snippet}
                     <button role="menuitem" onclick={() => (tagToRename = tag)}><Icon name="edit" /> {tr('Rename or merge…')}</button>
+                    <button role="menuitem" class="danger" onclick={() => (tagPendingDelete = { tag, count })}><Icon name="trash" /> {tr('Delete the tag')}</button>
                   </Menu>
                 </span>
               </li>
@@ -543,6 +551,16 @@
 
 {#if tagToRename !== null}
   <TagDialog tag={tagToRename} onclose={() => (tagToRename = null)} />
+{/if}
+
+{#if tagPendingDelete}
+  <ConfirmDialog
+    title={tr('Delete the tag “{tag}”?', { tag: tagPendingDelete.tag })}
+    message={trn(tagPendingDelete.count, 'It is removed from {n} note. The note itself stays.', 'It is removed from {n} notes. The notes themselves stay.')}
+    confirmLabel={tr('Delete the tag')}
+    onconfirm={confirmDeleteTag}
+    oncancel={() => (tagPendingDelete = null)}
+  />
 {/if}
 
 {#if $restorePreview}

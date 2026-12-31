@@ -628,18 +628,27 @@ export async function deleteFolder(id: string): Promise<boolean> {
 }
 
 /** Renomme une étiquette partout ; un nom déjà pris fusionne les deux. */
-export async function renameTag(from: string, to: string): Promise<boolean> {
+export function renameTag(from: string, to: string): Promise<boolean> {
+  return changeTag(from, to);
+}
+
+/** Retire une étiquette de toutes les notes, qui restent. */
+export function deleteTag(tag: string): Promise<boolean> {
+  return changeTag(tag, null);
+}
+
+async function changeTag(from: string, to: string | null): Promise<boolean> {
   try {
     // Une modification pas encore écrite ramènerait l'ancienne étiquette.
     if (!(await flushSave())) throw new Error(tr('Some changes are not saved yet.'));
-    await api.renameTag(from, to);
+    await (to === null ? api.deleteTag(from) : api.renameTag(from, to));
     await reloadData();
   } catch (err) {
     notifyTransfer('error', folderErrorText(err));
     return false;
   }
   const view = get(currentView);
-  if (view.kind === 'tag' && sameTag(view.tag, from)) currentView.set({ kind: 'tag', tag: to });
+  if (view.kind === 'tag' && sameTag(view.tag, from)) currentView.set(to === null ? { kind: 'all' } : { kind: 'tag', tag: to });
   return true;
 }
 

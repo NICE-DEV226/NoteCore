@@ -641,6 +641,11 @@ export const mockApi: NoteCoreApi = {
     for (const n of seed.notes) n.tags = [...new Set(n.tags.map((t) => (sameTag(t, from) ? to : t)))];
   },
 
+  async deleteTag(tag) {
+    await delay();
+    for (const n of seed.notes) n.tags = n.tags.filter((t) => !sameTag(t, tag));
+  },
+
   async searchNotes(query) {
     await delay();
     const q = query.trim().toLowerCase();
