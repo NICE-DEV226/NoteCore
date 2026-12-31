@@ -69,8 +69,8 @@ export async function applyUpdate(): Promise<string | null> {
     const res = await api.applyUpdate();
     return res.message || tr('Update installed.');
   } catch (err) {
-    // Wails rejette avec une chaîne : elle dit quoi faire (signature absente…).
-    return err instanceof Error ? err.message : typeof err === 'string' && err ? err : tr('The update could not be installed.');
+    // Le message du backend dit quoi faire (signature absente…).
+    return err instanceof Error ? err.message : tr('The update could not be installed.');
   } finally {
     stop();
     updateApplying.set(false);
