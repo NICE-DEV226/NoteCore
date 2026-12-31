@@ -66,8 +66,9 @@ func (n *NoteCore) SaveAttachment(id string) (bool, error) {
 		return false, lang.Errorf("unreadable attachment: %w", err)
 	}
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           lang.T("Save the attachment"),
-		DefaultFilename: data.Filename,
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Save the attachment"),
+		DefaultFilename:  data.Filename,
 	})
 	if err != nil {
 		return false, lang.Errorf("save dialog: %w", err)

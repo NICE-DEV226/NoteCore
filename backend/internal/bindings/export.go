@@ -28,7 +28,8 @@ func (n *NoteCore) MarkdownExportDir() (string, error) {
 // et lance une première synchronisation. "" = annulé.
 func (n *NoteCore) ChooseMarkdownExportDir() (string, error) {
 	dir, err := wailsruntime.OpenDirectoryDialog(n.callContext(), wailsruntime.OpenDialogOptions{
-		Title: lang.T("Export notes as Markdown"),
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Export notes as Markdown"),
 	})
 	if err != nil {
 		return "", lang.Errorf("folder dialog: %w", err)
