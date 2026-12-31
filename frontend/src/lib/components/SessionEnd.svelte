@@ -16,8 +16,10 @@
   import { duration } from '../utils/motion';
   import { tr, trn } from '../i18n.ts';
 
-  const answered = $answers.length;
-  const again = $answers.filter((r) => r === 1).length;
+  // Une carte neuve ou ratée revient dans la séance : seule sa dernière réponse compte.
+  const last = new Map($answers.map((a) => [a.card, a.rating]));
+  const answered = last.size;
+  const again = [...last.values()].filter((r) => r === 1).length;
   const now = Date.now();
 
   const rootOf = (folderId: string): string => ancestorIds($folders, folderId).at(-1) ?? folderId;

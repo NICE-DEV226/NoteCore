@@ -22,7 +22,7 @@ export const reviewBusy = writable(false);
 export const reviewError = writable<string | null>(null);
 
 /** Réponses de la séance, dans l'ordre. */
-export const answers = writable<ReviewRating[]>([]);
+export const answers = writable<{ card: ReviewCard['id']; rating: ReviewRating }[]>([]);
 /** Notes dont une carte a été revue, et mémoire au début : le bilan compare les deux. */
 export const reviewedNotes = writable<Set<string>>(new Set());
 export const memoryBefore = writable<MemoryMap | null>(null);
@@ -82,7 +82,7 @@ export async function answerCard(rating: ReviewRating): Promise<void> {
   reviewBusy.set(true);
   try {
     await api.reviewAnswer(card.id, rating);
-    answers.update((list) => [...list, rating]);
+    answers.update((list) => [...list, { card: card.id, rating }]);
     reviewedNotes.update((set) => new Set(set).add(card.noteId));
     undoable.set(true);
     await loadNext();

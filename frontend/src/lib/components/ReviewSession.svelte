@@ -50,7 +50,7 @@
   const remaining = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
 
   /** Un carré par carte de la séance : il se remplit à la réponse, à moitié si la carte reviendra. */
-  const track = $derived([...$answers.map((r) => (r === 1 ? 0.7 : 1)), ...Array<null>(remaining).fill(null)]);
+  const track = $derived([...$answers.map((a) => (a.rating === 1 ? 0.7 : 1)), ...Array<null>(remaining).fill(null)]);
 
   const RATINGS: Array<{ value: ReviewRating; label: string; key: string; interval: 'again' | 'hard' | 'good' | 'easy' }> = [
     { value: 1, label: tr('Again'), key: '1', interval: 'again' },
