@@ -102,13 +102,12 @@ func (s *Service) ListNotes(ctx context.Context) ([]Note, error) {
 }
 
 // searchFilter porte les opérateurs de recherche reconnus dans la
-// requête : `#<étiquette>` ou `tag:<étiquette>` (ET entre elles),
-// `dossier:<nom>` (OU entre eux) et le mot isolé `favori`/`épinglé`/`pin`.
+// requête : `#<étiquette>` ou `tag:<étiquette>` (ET entre elles) et
+// `dossier:<nom>` (OU entre eux).
 type searchFilter struct {
 	text    string     // termes libres, pour le moteur FTS
 	tags    [][]string // la note porte une étiquette de chaque groupe
 	folders []string   // noms de dossiers acceptés
-	pinned  bool       // ne garder que les favoris
 }
 
 // parseSearchQuery sépare les opérateurs des termes libres. Un opérateur
@@ -138,8 +137,6 @@ func parseSearchQuery(query string, inUse []string) searchFilter {
 				v = tok[7:]
 			}
 			f.folders = append(f.folders, v)
-		case lower == "favori" || lower == "épinglé" || lower == "epingle" || lower == "pin":
-			f.pinned = true
 		default:
 			free = append(free, tok)
 		}
@@ -160,7 +157,7 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		return nil, err
 	}
 	f := parseSearchQuery(query, inUse)
-	if f.text == "" && len(f.tags) == 0 && len(f.folders) == 0 && !f.pinned {
+	if f.text == "" && len(f.tags) == 0 && len(f.folders) == 0 {
 		return []SearchResult{}, nil
 	}
 
@@ -182,9 +179,6 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		for _, name := range f.folders {
 			args = append(args, name)
 		}
-	}
-	if f.pinned {
-		filters.WriteString(` AND notes.is_pinned = 1`)
 	}
 
 	var rows *sql.Rows
