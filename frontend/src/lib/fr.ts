@@ -671,7 +671,7 @@ export const FR: Record<string, string> = {
   'Delete this folder?': 'Supprimer ce dossier ?',
   'Nothing is deleted: the notes and subfolders inside move up one level, into the folder that contains it (or to the top level).': 'Rien n\'est supprimé : les notes et les sous-dossiers de ce dossier remontent d\'un niveau, dans le dossier qui le contient (ou à la racine).',
   'Restore this backup?': 'Restaurer cette sauvegarde ?',
-  'The backup “{name}”{details} will replace all your current data. A safety copy of your current data is kept automatically. This cannot be undone.': 'La sauvegarde « {name} »{details} remplacera toutes vos données actuelles. Une copie de sécurité de vos données actuelles est conservée automatiquement. Cette action ne peut pas être annulée.',
+  'The backup “{name}”{details} will replace all your current data. A safety copy of your current data is kept first.': 'La sauvegarde « {name} »{details} remplacera toutes vos données actuelles. Une copie de sécurité de vos données actuelles est d\'abord conservée.',
   'Restore': 'Restaurer',
   'Second pane': 'Volet secondaire',
   'Note shown in the second pane': 'Note affichée dans le volet secondaire',
