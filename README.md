@@ -82,7 +82,7 @@ Have a need or an idea? [Open an issue](https://github.com/NICE-DEV226/NoteCore/
 | Windows 10 and 11 | `…-windows-x64-setup.exe`, no administrator rights needed |
 | Debian, Ubuntu 22.04+ | `…-linux-amd64.deb` |
 | Arch, Manjaro | `…-x86_64.pkg.tar.zst` |
-| Other Linux | `…-linux-x64.tar.gz`, then `./install.sh` |
+| Any other Linux | `…-linux-x86_64.AppImage`, one file to make executable and open |
 | macOS (Apple Silicon and Intel) | `…-macos-universal.zip` |
 
 Windows and macOS show a warning the first time, because the app does not carry a paid certificate. The [installation guide](docs/installation.md) says what to do and how to check the files.
