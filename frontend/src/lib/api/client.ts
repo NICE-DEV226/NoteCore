@@ -32,6 +32,7 @@ import type {
   UpdateInfo,
   UpdateResult
 } from './types';
+import { withErrors, type Transport } from './transport';
 import { tr } from '../i18n.ts';
 
 /**
@@ -57,8 +58,6 @@ declare global {
     };
   }
 }
-
-type Transport = Record<string, (...args: unknown[]) => Promise<unknown>>;
 
 /** Retrouve l'objet bindings Wails par ses méthodes caractéristiques. */
 function discoverWailsTransport(): Transport | null {
@@ -231,7 +230,8 @@ class WailsAdapter implements NoteCoreApi {
   }
 
   async searchNotes(query: string): Promise<SearchHit[]> {
-    return (await this.svc.SearchNotes(query)) as SearchHit[];
+    // Une liste vide côté Go arrive en `null`.
+    return ((await this.svc.SearchNotes(query)) as SearchHit[] | null) ?? [];
   }
 
   async startupReport(): Promise<string> {
@@ -495,7 +495,7 @@ function brokenApi(): NoteCoreApi {
 
 function resolveApi(): NoteCoreApi {
   const transport = discoverWailsTransport();
-  if (transport) return new WailsAdapter(transport);
+  if (transport) return new WailsAdapter(withErrors(transport));
   // Le mock ne sert qu'au développement dans un navigateur (`npm run dev`).
   return import.meta.env.DEV ? mockApi : brokenApi();
 }

@@ -20,13 +20,13 @@ A desktop app to write notes, find them again and remember what is in them. It w
   </picture>
 </a>
 
-One minute in the app, filmed in one take: write, link a note, make a card, search, review, file the note, see what you will still remember. [Open the video](docs/assets/demo.mp4) to pause or go back. It shows version 0.8.2, which comes next.
+One minute in the app, filmed in one take: write, link a note, make a card, search, review, file the note, see what you will still remember. [Open the video](docs/assets/demo.mp4) to pause or go back.
 
-> NoteCore is in active development. The latest release is 0.8.1: [see what changed](docs/release-notes/v0.8.1.md).
+> NoteCore is in active development. The latest release is 0.8.2: [see what changed](docs/release-notes/v0.8.2.md).
 
 ## Write and see the result
 
-You write in the formatted page itself. The file stays plain Markdown, but its symbols are not displayed. Tables, code, images, LaTeX formulas and attachments up to 10 MiB all live in the note, and PDFs open without leaving the app.
+You write in the formatted page itself. The file stays plain Markdown, but its symbols are not displayed. Tables, code, images, LaTeX formulas (turn them on in Settings › Text) and attachments up to 10 MiB all live in the note, and PDFs open without leaving the app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/note-dark.webp">

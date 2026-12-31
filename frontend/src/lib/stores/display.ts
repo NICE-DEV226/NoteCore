@@ -44,7 +44,7 @@ export interface DisplayPrefs {
   density: DensityChoice;
   radius: RadiusChoice;
   spellcheck: boolean;
-  /** Rend les formules $…$ / $$…$$ en notation mathématique (KaTeX) dans l'aperçu. */
+  /** Rend les formules $…$ / $$…$$ en notation mathématique (KaTeX). */
   latex: boolean;
 }
 

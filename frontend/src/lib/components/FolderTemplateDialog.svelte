@@ -82,8 +82,10 @@
     });
   }
 
+  const ready = $derived(!busy && !nameMissing && parsed.errors.length === 0 && toCreate + existing > 0);
+
   async function create(): Promise<void> {
-    if (parsed.errors.length > 0 || nameMissing || busy) return;
+    if (!ready) return;
     busy = true;
     error = '';
     try {
@@ -196,7 +198,7 @@
     <section>
       {#if needsName}
         <h3><label for="tpl-name">{tr('Folder name')}</label></h3>
-        <input class="input" id="tpl-name" bind:this={nameEl} bind:value={name} placeholder={tr('Name of the project, topic, team…')} autocomplete="off" />
+        <input class="input" id="tpl-name" bind:this={nameEl} bind:value={name} placeholder={tr('Name of the project, topic, team…')} autocomplete="off" onkeydown={(e) => e.key === 'Enter' && ready && void create()} />
       {/if}
 
       <h3 class="spaced">{tr('Create in')}</h3>
@@ -243,7 +245,7 @@
     {:else}
       <button class="btn ghost start" onclick={() => (saving = true)} title={tr('Keep this structure to use it again')}>{tr('Save as a template…')}</button>
       <button class="btn" onclick={close}>{tr('Cancel')}</button>
-      <button class="btn primary" disabled={busy || nameMissing || parsed.errors.length > 0 || toCreate + existing === 0} onclick={() => void create()}>
+      <button class="btn primary" disabled={!ready} onclick={() => void create()}>
         {toCreate === 0 && existing > 0 ? tr('Open') : trn(toCreate, 'Create {n} folder', 'Create {n} folders')}
       </button>
     {/if}

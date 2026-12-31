@@ -3,7 +3,7 @@
 # en minuscules selon les conventions de l'AUR.
 _pkgname=NoteCore
 pkgname=notecore
-pkgver=0.8.1
+pkgver=0.8.2
 pkgrel=1
 pkgdesc="Offline Markdown notes with spaced repetition"
 arch=('x86_64')

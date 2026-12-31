@@ -258,6 +258,34 @@ func TestListAllAttachmentsEtArchive(t *testing.T) {
 
 // Index FTS des pièces jointes texte : un .txt devient cherchable, un
 // binaire non, et la suppression retire le contenu de l'index.
+// Trouvée par son texte et par deux pièces jointes, une note ne sort qu'une fois,
+// et les filtres valent aussi pour ses pièces jointes.
+func TestRechercheUneFoisParNote(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	n := addNote(t, svc, "zébrures")
+	if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Content: ptr("zebre.txt"), Tags: ptr([]string{"savane"})}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"un.txt", "deux.txt"} {
+		if _, err := svc.AddAttachment(ctx, n.ID, notes.AttachmentUpload{
+			Filename: name, Mime: "text/plain",
+			DataBase64: base64.StdEncoding.EncodeToString([]byte("un zebre et un lion")),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for query, want := range map[string]int{"zebre": 1, "lion": 1, "lion tag:savane": 1, "lion tag:mer": 0} {
+		res, err := svc.SearchNotes(ctx, query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res) != want {
+			t.Errorf("SearchNotes(%q) = %d résultat(s), attendu %d", query, len(res), want)
+		}
+	}
+}
+
 func TestIndexFTSPiecesJointes(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()

@@ -642,6 +642,50 @@ func TestPurgeCorbeilleParAnciennete(t *testing.T) {
 	}
 }
 
+// L'interface attend une liste : nil deviendrait `null` et la figerait.
+func TestRechercheSansResultat(t *testing.T) {
+	svc := newService(t)
+	for _, query := range []string{"", "introuvable", "tag:introuvable"} {
+		res, err := svc.SearchNotes(context.Background(), query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res == nil || len(res) != 0 {
+			t.Errorf("SearchNotes(%q) = %#v, attendu une liste vide", query, res)
+		}
+	}
+}
+
+// Taper le titre d'une note puis Entrée ouvre cette note, pas une qui la cite.
+func TestRechercheTitreDAbord(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	named, err := svc.CreateNote(ctx, "Acides et bases", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("Un acide donne un proton, une base en prend un. ", 20)
+	if _, err := svc.UpdateNote(ctx, named.ID, notes.Patch{Content: &long}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Dosage", "Laboratoire", "Oral"} {
+		n, err := svc.CreateNote(ctx, title, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.UpdateNote(ctx, n.ID, notes.Patch{Content: ptr("Voir [[Acides et bases]].")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := svc.SearchNotes(ctx, "acides et bases")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 4 || res[0].NoteID != named.ID {
+		t.Errorf("premier résultat = %+v, attendu la note qui porte ce titre", res)
+	}
+}
+
 // Opérateurs de recherche : tag:, dossier:, favori — seuls ou combinés
 // au texte libre.
 func TestRechercheOperateurs(t *testing.T) {
