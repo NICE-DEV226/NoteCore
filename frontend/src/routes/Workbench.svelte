@@ -59,6 +59,16 @@
   const focused = $derived($focusMode && $selectedNote !== null);
   const showList = $derived(!$listCollapsed && $page === 'notes');
 
+  /** Ctrl+A hors d'un champ : le texte qu'on lit, jamais toute l'interface. */
+  function selectAll(event: KeyboardEvent): void {
+    const from = event.target;
+    if (from instanceof HTMLInputElement || from instanceof HTMLTextAreaElement || (from instanceof HTMLElement && from.isContentEditable)) return;
+    event.preventDefault();
+    const dialog = document.querySelector('[aria-modal="true"]');
+    const text = dialog ? dialog.querySelector('.viewer > .body') : document.querySelector('.md-preview');
+    if (text) window.getSelection()?.selectAllChildren(text);
+  }
+
   function handleShortcut(event: KeyboardEvent): void {
     // Échap referme le volet secondaire — le réflexe « annuler le scindage ».
     // Une boîte modale ouverte garde la priorité (ses propres Échap).
@@ -70,6 +80,7 @@
     }
     // Ctrl+B met en gras dans le texte : l'éditeur l'a déjà pris.
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
+    if (event.key.toLowerCase() === 'a') return selectAll(event);
     // Une boîte modale ouverte capture l'attention : on lui laisse la main
     // (la palette referme elle-même sur Ctrl+K).
     if (document.querySelector('[aria-modal="true"]')) return;
