@@ -173,19 +173,11 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		filters.WriteString(` AND notes.is_pinned = 1`)
 	}
 
-	var attHits []SearchResult
 	var rows *sql.Rows
 	var err error
+	var match string
 	if f.text != "" {
-		match, ferr := ftsExpr(f.text)
-		if ferr != nil {
-			return nil, ferr
-		}
-		// Les pièces jointes texte indexées (schéma 7) ne sont cherchées
-		// que sur le texte libre : leurs résultats passent AVANT ceux des
-		// notes pour que, à note identique, l'extrait de note l'emporte.
-		attHits, err = s.searchAttachmentText(ctx, match)
-		if err != nil {
+		if match, err = ftsExpr(f.text); err != nil {
 			return nil, err
 		}
 		// Extrait par colonne (titre, contenu, étiquettes) : une correspondance
@@ -221,7 +213,8 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 	}
 	defer rows.Close()
 
-	out := append([]SearchResult{}, attHits...)
+	out := []SearchResult{}
+	seen := map[string]bool{}
 	for rows.Next() {
 		var r SearchResult
 		var snippets [3]string
@@ -229,10 +222,26 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 			return nil, lang.Errorf("scanning the search: %w", err)
 		}
 		r.Excerpt = bestSnippet(snippets)
+		seen[r.NoteID] = true
 		out = append(out, r)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if match == "" {
+		return out, nil
+	}
+	// Puis les notes trouvées par leurs seules pièces jointes. Une note n'est
+	// rendue qu'une fois : l'interface s'en sert comme clé.
+	attHits, err := s.searchAttachmentText(ctx, match, filters.String(), args)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range attHits {
+		if !seen[r.NoteID] {
+			seen[r.NoteID] = true
+			out = append(out, r)
+		}
 	}
 	return out, nil
 }

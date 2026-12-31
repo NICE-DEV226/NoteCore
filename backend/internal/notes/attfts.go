@@ -140,21 +140,22 @@ func (s *Service) IndexAttachmentTexts(ctx context.Context) error {
 
 // searchAttachmentText cherche dans l'index des pièces jointes et rend
 // des résultats rattachés à leur note (NoteID) avec la pièce jointe
-// identifiée : l'interface peut ouvrir directement l'aperçu.
-func (s *Service) searchAttachmentText(ctx context.Context, match string) ([]SearchResult, error) {
+// identifiée : l'interface peut ouvrir directement l'aperçu. `filters` porte
+// sur la note, comme dans SearchNotes.
+func (s *Service) searchAttachmentText(ctx context.Context, match, filters string, args []any) ([]SearchResult, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT n.id, n.title,
+		SELECT notes.id, notes.title,
 		       a.filename,
 		       snippet(attachments_fts, 1, char(2), char(3), '…', 12),
-		       n.updated_at,
+		       notes.updated_at,
 		       a.id
 		  FROM attachments_fts
 		  JOIN attachments a ON a.id = attachments_fts.attachment_id
-		  JOIN notes n ON n.id = a.note_id
-		 WHERE attachments_fts MATCH ? AND n.deleted_at IS NULL
+		  JOIN notes ON notes.id = a.note_id
+		 WHERE attachments_fts MATCH ? AND notes.deleted_at IS NULL`+filters+`
 		 ORDER BY bm25(attachments_fts)
 		 LIMIT 20`,
-		match)
+		append([]any{match}, args...)...)
 	if err != nil {
 		return nil, lang.Errorf("searching attachments: %w", err)
 	}
