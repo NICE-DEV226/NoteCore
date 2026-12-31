@@ -15,7 +15,7 @@ import (
 // pageBreak sépare les pages dans le texte enregistré.
 const pageBreak = "\f"
 
-// maxPDFTextBytes borne le texte gardé pour un PDF : environ deux mille pages.
+// maxPDFTextBytes borne le texte gardé pour un PDF : plus de mille pages denses.
 const maxPDFTextBytes = 4 << 20
 
 // UnreadPDFs rend les PDF dont le texte n'est pas encore dans l'index, les plus

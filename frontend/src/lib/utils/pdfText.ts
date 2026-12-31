@@ -4,7 +4,7 @@
  */
 type Pdfjs = Pick<typeof import('pdfjs-dist'), 'getDocument'>;
 
-/** Au-delà, la suite n'est pas lue : quelques milliers de pages y tiennent. */
+/** Au-delà, la suite n'est pas lue : plus de mille pages denses y tiennent. */
 const MAX_CHARS = 4_000_000;
 
 /** Un mot coupé en fin de ligne est recollé : « photo-⏎synthèse » se cherche entier. */
