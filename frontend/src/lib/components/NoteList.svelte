@@ -420,7 +420,7 @@
                 <time datetime={note.updatedAt} title={tr('Edited on {date}', { date: formatFullDate(note.updatedAt) })}>{formatShort(note.updatedAt)}</time>
                 <span class="excerpt" class:long={searchingText}>
                   {#if note.folderId !== folderId}<span class="where">{(note.folderId && folderNames.get(note.folderId)) || tr('Unsorted')}</span>{/if}
-                  {#if hit}
+                  {#if hit?.excerpt}
                     {#if hit.kind === 'attachment'}<span class="pj-badge">{tr('Attachment')}</span>{/if}
                     {#each snippetParts(hit.excerpt) as part}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
                   {:else}{excerpt(note.content) || tr('Empty note')}{/if}
