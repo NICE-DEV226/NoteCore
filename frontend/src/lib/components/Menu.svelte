@@ -69,7 +69,7 @@
 <button
   class={cls}
   bind:this={button}
-  title={label}
+  title={open ? undefined : label}
   aria-label={label}
   aria-haspopup="menu"
   aria-expanded={open}
