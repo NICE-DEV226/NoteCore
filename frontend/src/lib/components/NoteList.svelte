@@ -26,7 +26,6 @@
     covers,
     createNote,
     currentView,
-    openView,
     favoritesCount,
     filteredNotes,
     folders,
@@ -49,7 +48,7 @@
   ] as const;
 
   function setFilter(kind: (typeof NOTE_FILTERS)[number]['kind']): void {
-    openView({ kind });
+    currentView.set({ kind }); // les onglets d'une même liste gardent le texte cherché
   }
 
   /** Titre lisible de la vue active (en-tête de section de la liste). */

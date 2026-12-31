@@ -371,9 +371,13 @@ export async function goTo(next: Exclude<Page, 'notes'>): Promise<void> {
   if (next === 'trash') void refreshTrash();
 }
 
-/** Montre une liste (dossier, étiquette, filtre) ; la note ouverte le reste. */
+/**
+ * Montre une liste (dossier, étiquette, filtre) ; la note ouverte le reste. Le
+ * texte cherché dans la liste d'avant s'efface : il viderait la nouvelle.
+ */
 export function openView(view: View): void {
   page.set('notes');
+  searchQuery.set('');
   currentView.set(view);
 }
 
