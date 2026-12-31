@@ -53,6 +53,7 @@
     flushSave,
     missingNote,
     openTitle,
+    openView,
     reloadData,
     retrySave,
     saveState,
@@ -627,7 +628,7 @@
           <div class="tags">
             {#each note.tags ?? [] as tag (tag)}
               <span class="tag">
-                <span class="tag-text">{tag}</span>
+                <button class="tag-text" title={tr('Show the notes tagged #{tag}', { tag })} onclick={() => openView({ kind: 'tag', tag })}>{tag}</button>
                 <button class="tag-x" title={tr('Remove “{tag}”', { tag })} aria-label={tr('Remove the tag {tag}', { tag })} onclick={() => removeTag(tag)}>
                   <Icon name="x" size={10} stroke={2.4} />
                 </button>
@@ -1058,7 +1059,17 @@
     align-items: center;
   }
   .tag .tag-text {
+    padding: 0;
+    border: none;
+    background: none;
     color: var(--text-soft);
+    font: inherit;
+    cursor: pointer;
+  }
+  .tag .tag-text:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .tag-x {
     display: grid;

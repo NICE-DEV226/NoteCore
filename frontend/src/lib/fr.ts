@@ -151,6 +151,7 @@ export const FR: Record<string, string> = {
   'Remove the tag {tag}': 'Retirer l\'étiquette {tag}',
   'Add a tag': 'Ajouter une étiquette',
   'Create “{tag}”': 'Créer « {tag} »',
+  'Show the notes tagged #{tag}': 'Voir les notes avec #{tag}',
   'Attachments': 'Fichiers joints',
   'Read this file': 'Lire ce fichier',
   'Read {name}': 'Lire {name}',
