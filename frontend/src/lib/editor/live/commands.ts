@@ -1,10 +1,10 @@
 /** Les touches de l'éditeur, quand des symboles cachés entourent le curseur. */
-import { EditorSelection, findClusterBreak, Transaction, type EditorState, type StateCommand, type TransactionSpec } from '@codemirror/state';
+import { EditorSelection, findClusterBreak, Transaction, type EditorState, type Line, type StateCommand, type TransactionSpec } from '@codemirror/state';
 import { insertNewlineAndIndent } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
 import { isAtom, type SpanType } from './inline.ts';
 import { blockAt, blocksField, commit, contentStart, lineSpans, mathOn, region, setTyping, settled, typingField } from './core.ts';
-import { isProse } from './blocks.ts';
+import { isProse, type Block } from './blocks.ts';
 import { activeTypes, nextPrefix, renumber, setLineStyle, toggleType, type Edited, type LineStyle } from './edit.ts';
 import { questionBreak } from '../../utils/cards.ts';
 
@@ -118,11 +118,42 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
   return send(erase(at, to, 'delete.forward'));
 };
 
+const LANGUAGES = new Set(
+  ('python py javascript js typescript ts jsx tsx java kotlin scala c cpp c++ csharp c# go golang rust php ruby perl lua swift dart r matlab ' +
+    'julia haskell html xml css scss json yaml yml toml sql graphql bash sh shell zsh powershell dockerfile latex markdown md text txt').split(' ')
+);
+
+/**
+ * « ```python » tapé d'une traite : le bloc s'ouvre au troisième accent, et le
+ * nom du langage tombe dans le code. Entrée le remet sur la ligne d'ouverture.
+ */
+function nameLanguage(state: EditorState, line: Line, block: Block): TransactionSpec | null {
+  const { main } = state.selection;
+  const only = block.kind === 'code' && line.number === block.start + 2 && line.number === block.end;
+  if (!only || !main.empty || main.head !== line.to || !LANGUAGES.has(line.text.toLowerCase())) return null;
+  const fence = state.doc.line(block.start + 1);
+  if (!fence.text.endsWith('```')) return null;
+  return {
+    changes: [
+      { from: fence.to, insert: line.text },
+      { from: line.from, to: line.to }
+    ],
+    selection: { anchor: line.to },
+    annotations: [settled.of(true), Transaction.userEvent.of('input')],
+    scrollIntoView: true
+  };
+}
+
 export const enter: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;
   const line = state.doc.lineAt(main.from);
   const block = blockAt(state, line);
-  if (!isProse(block)) return insertNewlineAndIndent({ state, dispatch });
+  if (!isProse(block)) {
+    const named = nameLanguage(state, line, block);
+    if (!named) return insertNewlineAndIndent({ state, dispatch });
+    dispatch(state.update(named));
+    return true;
+  }
   const start = contentStart(state, line);
   const prefix = nextPrefix(line.text);
 

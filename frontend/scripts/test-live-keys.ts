@@ -87,6 +87,9 @@ check('supprimer après un espace en fin de gras', after('|', bold, 'un ', bold,
 check('supprimer le mot suivant sans toucher au gras', after('|*mot*', bold, italic, 'a ', deleteForward), '***a** |ot*');
 check('taper le Markdown marche toujours', after('|', '**un** et *deux*'), '**un** et *deux*|');
 check('bloc de code ouvert et refermé', after('|', '```x'), '```\nx|\n```\n');
+check('langage tapé après les accents', after('|', '```python\nx'), '```python\nx|\n```\n');
+check('un mot de code qui n’est pas un langage', after('|', '```total\nx'), '```\ntotal\nx|\n```\n');
+check('langage déjà donné', after('```js\n|\n```', 'go\nx'), '```js\ngo\nx|\n```');
 check('effacer un bloc de code vide', after('```\n|\n```', backspace), '|');
 const TABLE = '| a |\n|---|\n| b |';
 
