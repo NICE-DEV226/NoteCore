@@ -88,6 +88,14 @@
     return out;
   }
 
+  /** pdf.js ne parle qu'anglais, et pour des développeurs. */
+  function explain(err: unknown): string {
+    if (!(err instanceof Error)) return tr('This file cannot be read.');
+    if (err.name === 'PasswordException') return tr('This PDF is protected by a password. “Open” shows it with the application of your system.');
+    if (err.name === 'InvalidPDFException') return tr('This file is damaged, or is not a PDF.');
+    return err.message;
+  }
+
   async function destroyPdf(): Promise<void> {
     const d = pdfDoc;
     pdfDoc = null;
@@ -143,7 +151,7 @@
           if (k === 'table') rows = parseTable(decoded);
         }
       } catch (err) {
-        if (!cancelled) error = err instanceof Error ? err.message : tr('This file cannot be read.');
+        if (!cancelled) error = explain(err);
       } finally {
         if (!cancelled) loading = false;
       }

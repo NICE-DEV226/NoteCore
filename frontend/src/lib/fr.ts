@@ -7,6 +7,8 @@ export const FR: Record<string, string> = {
   'Opening your workspace…': 'Ouverture de votre espace de travail…',
   'The link with the application was lost. Restart NoteCore.': 'Le lien avec l\'application est introuvable. Relancez NoteCore.',
   'This file cannot be read.': 'Ce fichier ne peut pas être lu.',
+  'This PDF is protected by a password. “Open” shows it with the application of your system.': 'Ce PDF est protégé par un mot de passe. « Ouvrir » l\'affiche avec l\'application de votre système.',
+  'This file is damaged, or is not a PDF.': 'Ce fichier est abîmé, ou n\'est pas un PDF.',
   'The file could not be opened.': 'L\'ouverture a échoué.',
   'The file could not be saved.': 'L\'enregistrement a échoué.',
   'Reading {name}': 'Lecture de {name}',
