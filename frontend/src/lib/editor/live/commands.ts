@@ -149,6 +149,8 @@ export const enter: StateCommand = ({ state, dispatch }) => {
   const line = state.doc.lineAt(main.from);
   const block = blockAt(state, line);
   if (!isProse(block)) {
+    // « ``` » puis Entrée : le curseur est déjà dans le bloc.
+    if (main.empty && block.kind === 'code' && line.length === 0 && line.number === block.start + 2 && line.number === block.end) return true;
     const named = nameLanguage(state, line, block);
     if (!named) return insertNewlineAndIndent({ state, dispatch });
     dispatch(state.update(named));
