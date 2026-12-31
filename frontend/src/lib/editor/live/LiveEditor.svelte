@@ -9,6 +9,7 @@
   import { drawSelection, EditorView, keymap, placeholder as hint } from '@codemirror/view';
   import { deleteGroupBackward, deleteGroupForward, standardKeymap } from '@codemirror/commands';
   import type katex from 'katex';
+  import { loadKatex } from '../katex';
   import { api } from '../../api/client';
   import { nextClozeNumber } from '../../utils/cards';
   import { duration } from '../../utils/motion';
@@ -214,8 +215,8 @@
     report(editor.state);
     // Le moteur de formules est lourd : chargé seulement si le réglage est actif.
     if (latex && !source) {
-      void Promise.all([import('katex'), import('katex/dist/katex.min.css')])
-        .then(([m]) => view?.setState(start(m.default ?? m)))
+      void loadKatex()
+        .then((m) => view?.setState(start(m)))
         .catch(() => undefined);
     }
     return () => {
