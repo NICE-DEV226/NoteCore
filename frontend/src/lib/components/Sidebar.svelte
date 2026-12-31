@@ -42,6 +42,7 @@
   import { noteTasks, openTasks } from '../stores/tasks';
   import { theme, setThemePref } from '../stores/appTheme';
   import { formatFullDate } from '../utils/format';
+  import { sameTag } from '../tags';
   import type { RestorePreview, View } from '../api/types';
   import { tr, trn } from '../i18n.ts';
 
@@ -69,7 +70,7 @@
 
   const inList = $derived($page === 'notes');
   const folderActive = (id: string): boolean => inList && $currentView.kind === 'folder' && $currentView.folderId === id;
-  const tagActive = (tag: string): boolean => inList && $currentView.kind === 'tag' && $currentView.tag === tag;
+  const tagActive = (tag: string): boolean => inList && $currentView.kind === 'tag' && sameTag($currentView.tag, tag);
   /** Les plus utilisées, toujours de A à Z ; celle qu'on regarde reste visible. */
   const FEW_TAGS = 7;
   let everyTag = $state(false);

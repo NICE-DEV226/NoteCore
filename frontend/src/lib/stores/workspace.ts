@@ -12,6 +12,7 @@ import { modeForNote, page, type Page } from './ui';
 import { SaveQueue } from './saveQueue';
 import { ancestorIds, buildTree, subtreeIds } from '../utils/folders';
 import { coverMap } from '../utils/covers';
+import { countTags, sameTag } from '../tags';
 import { backlinksFor, linkName, renameLinks, resolveNoteByTitle } from '../wiki';
 import type {
   Folder,
@@ -65,11 +66,9 @@ export const splitNote = derived([notes, splitNoteId], ([$notes, $id]) =>
 );
 
 /** Étiquettes en usage, de A à Z, avec le nombre de notes de chacune. */
-export const allTags = derived(notes, ($notes) => {
-  const counts = new Map<string, number>();
-  for (const n of $notes) for (const t of n.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
-  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => a.tag.localeCompare(b.tag, locale));
-});
+export const allTags = derived(notes, ($notes) =>
+  countTags($notes).sort((a, b) => a.tag.localeCompare(b.tag, locale))
+);
 
 /**
  * Résultats du moteur de recherche du backend (SQLite FTS5 — ADR-003).
@@ -159,7 +158,7 @@ export const filteredNotes = derived(
         list = list.filter((n) => !n.folderId);
         break;
       case 'tag':
-        list = list.filter((n) => (n.tags ?? []).includes($view.tag));
+        list = list.filter((n) => (n.tags ?? []).some((t) => sameTag(t, $view.tag)));
         break;
     }
 
