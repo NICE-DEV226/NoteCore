@@ -256,11 +256,9 @@ func TestListAllAttachmentsEtArchive(t *testing.T) {
 	}
 }
 
-// Index FTS des pièces jointes texte : un .txt devient cherchable, un
-// binaire non, et la suppression retire le contenu de l'index.
-// Trouvée par son texte et par deux pièces jointes, une note ne sort qu'une fois,
-// et les filtres valent aussi pour ses pièces jointes.
-func TestRechercheUneFoisParNote(t *testing.T) {
+// Trouvée par son texte et par deux pièces jointes, une note sort une fois, suivie
+// du meilleur de ses fichiers. Les filtres valent aussi pour ses pièces jointes.
+func TestRechercheFichierSousSaNote(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()
 	n := addNote(t, svc, "zébrures")
@@ -275,17 +273,41 @@ func TestRechercheUneFoisParNote(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for query, want := range map[string]int{"zebre": 1, "lion": 1, "lion tag:savane": 1, "lion tag:mer": 0} {
+	other := addNote(t, svc, "zebre des plaines")
+	for query, want := range map[string]string{
+		"zebre":           "note file other",
+		"lion":            "file",
+		"lion tag:savane": "file",
+		"lion tag:mer":    "",
+	} {
 		res, err := svc.SearchNotes(ctx, query)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(res) != want {
-			t.Errorf("SearchNotes(%q) = %d résultat(s), attendu %d", query, len(res), want)
+		var got []string
+		for _, r := range res {
+			switch {
+			case r.Kind == "attachment" && r.NoteID == n.ID:
+				got = append(got, "file")
+			case r.NoteID == n.ID:
+				got = append(got, "note")
+			case r.NoteID == other.ID:
+				got = append(got, "other")
+			}
+		}
+		// Le classement entre les deux notes appartient au moteur.
+		seen := strings.Join(got, " ")
+		if seen == "other note file" {
+			seen = "note file other"
+		}
+		if seen != want {
+			t.Errorf("SearchNotes(%q) = %q, attendu %q", query, seen, want)
 		}
 	}
 }
 
+// Index FTS des pièces jointes texte : un .txt devient cherchable, un
+// binaire non, et la suppression retire le contenu de l'index.
 func TestIndexFTSPiecesJointes(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()

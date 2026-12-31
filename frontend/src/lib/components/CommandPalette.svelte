@@ -121,7 +121,8 @@
       const n = byId.get(h.noteId);
       if (!n) continue;
       out.push({
-        id: `n-${h.noteId}`,
+        // Une note peut sortir deux fois : par son texte, puis par son fichier.
+        id: `n-${h.noteId}-${h.attachmentId ?? ''}`,
         kind: 'note',
         icon: 'notes',
         label: n.title || tr('Untitled'),

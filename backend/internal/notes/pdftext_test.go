@@ -124,7 +124,7 @@ func TestRechercheDansDeGrosPDF(t *testing.T) {
 	for i := range pages {
 		pages[i] = strings.Repeat("une page assez dense avec des mots ", 100)
 	}
-	for _, title := range []string{"Livre", "Autre"} {
+	for _, title := range []string{"Livre", "Roman"} {
 		n, err := svc.CreateNote(ctx, title, "")
 		if err != nil {
 			t.Fatal(err)
