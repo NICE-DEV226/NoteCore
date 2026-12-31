@@ -565,7 +565,7 @@
 {#if $restorePreview}
   <ConfirmDialog
     title={tr('Restore this backup?')}
-    message={tr('The backup “{name}”{details} will replace all your current data. A safety copy of your current data is kept automatically. This cannot be undone.', { name: $restorePreview.name, details: describeBackup($restorePreview) })}
+    message={tr('The backup “{name}”{details} will replace all your current data. A safety copy of your current data is kept first.', { name: $restorePreview.name, details: describeBackup($restorePreview) })}
     confirmLabel={tr('Restore')}
     onconfirm={() => void restoreBackup()}
     oncancel={() => restorePreview.set(null)}
