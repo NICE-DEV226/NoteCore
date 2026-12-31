@@ -231,7 +231,6 @@ var fr = map[string]string{
 	"activity: %w":                                                  "activité : %w",
 	"mastery: %w":                                                   "maîtrise : %w",
 	"memory map: %w":                                                "carte de mémoire : %w",
-	"cards of the note: %w":                                         "cartes de la note : %w",
 	"a password is only available for the NoteCore format":          "le mot de passe n'est disponible que pour le format NoteCore",
 	"unknown sharing scope: %q":                                     "périmètre de partage inconnu : %q",
 	"no note to share":                                              "aucune note à partager",

@@ -629,7 +629,7 @@ func TestRestoreBackupConserveLesCartes(t *testing.T) {
 		t.Fatal(err)
 	}
 	rev := review.New(db)
-	card, err := rev.Next(ctx)
+	card, err := rev.Next(ctx, review.Scope{})
 	if err != nil || card == nil {
 		t.Fatalf("carte attendue : %v %v", card, err)
 	}
