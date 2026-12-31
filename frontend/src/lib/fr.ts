@@ -228,7 +228,7 @@ export const FR: Record<string, string> = {
   'Safe.': 'Sûr.',
   'Verified backups, and Markdown exports you can read anywhere.': 'Sauvegardes vérifiées, exports en Markdown lisible partout.',
   'Write. Saving takes care of itself.': 'Écrivez, l\'enregistrement se fait seul.',
-  'The note looks the way it will read, and the bar above the text formats it. At the top right, see it as a page, an outline or a mind map.': 'La note s\'affiche comme elle se lira, et la barre au-dessus du texte la met en forme. En haut à droite, voyez-la aussi en lecture, en plan ou en carte mentale.',
+  'The note looks the way it will read, and the bar above the text formats it. At the top right, see it as Markdown, as a finished page or as a mind map.': 'La note s\'affiche comme elle se lira, et la barre au-dessus du texte la met en forme. En haut à droite, voyez-la aussi en Markdown, en lecture ou en carte mentale.',
   'Know Markdown? Type it:': 'Vous connaissez le Markdown ? Tapez-le :',
   'and a space make a heading,': 'et une espace font un titre,',
   'a list. The symbols disappear at once.': 'une liste. Les symboles s\'effacent aussitôt.',

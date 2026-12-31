@@ -105,7 +105,7 @@
           {:else if step === 1}
             <h2 id="guide-title">{tr('Write. Saving takes care of itself.')}</h2>
             <p class="lead">
-              {tr('The note looks the way it will read, and the bar above the text formats it. At the top right, see it as a page, an outline or a mind map.')}
+              {tr('The note looks the way it will read, and the bar above the text formats it. At the top right, see it as Markdown, as a finished page or as a mind map.')}
             </p>
             <ul class="points">
               <li><Icon name="type" size={16} /><span>{tr('Know Markdown? Type it:')} <code>#</code> {tr('and a space make a heading,')} <code>-</code> {tr('a list. The symbols disappear at once.')}</span></li>
