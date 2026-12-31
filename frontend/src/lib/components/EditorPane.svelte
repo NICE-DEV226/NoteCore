@@ -570,8 +570,8 @@
           <button role="menuitem" onclick={() => editor?.insertCode()}><Icon name="code-block" /> {tr('Code block')}</button>
           <button role="menuitem" onclick={() => editor?.insertBlock('---\n')}><Icon name="minus" /> {tr('Divider')}</button>
         </Menu>
-        <button class="tool-btn" aria-pressed={look.types.has('cloze')} title={tr('Review card (Ctrl+J): hides the selected words, or adds a question')} onclick={addCard}>
-          <Icon name="cloze" size={15} /> {tr('Card')}
+        <button class="tool-btn" aria-pressed={look.types.has('cloze')} title={tr('Review card (Ctrl+J): hides the selected words, or adds a question')} aria-label={tr('Card')} onclick={addCard}>
+          <Icon name="cloze" size={15} /> <span class="card-label">{tr('Card')}</span>
         </button>
       </div>
     {/if}
@@ -906,11 +906,8 @@
     gap: 1px;
     padding: 0 1rem 0.35rem 0.65rem;
     border-bottom: 1px solid var(--border);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .formatbar::-webkit-scrollbar {
-    display: none;
+    /* Un bouton qui ne tient pas passe à la ligne : coupé, il ne se voyait plus. */
+    flex-wrap: wrap;
   }
   .formatbar :global(.tool-btn) {
     flex-shrink: 0;
@@ -1309,6 +1306,14 @@
     }
     .modes {
       margin-left: auto;
+    }
+    .card-label {
+      display: none;
+    }
+  }
+  @container editor (max-width: 35rem) {
+    .sep {
+      margin: 0 0.1rem;
     }
   }
 </style>
