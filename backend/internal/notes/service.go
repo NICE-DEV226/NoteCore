@@ -191,7 +191,8 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		// Extrait par colonne (titre, contenu, étiquettes) : une correspondance
 		// qui ne porte que sur le titre ne doit pas produire un extrait de
 		// contenu sans rapport — on retient le premier extrait qui surligne
-		// réellement le terme cherché. Le terme est entouré des caractères de
+		// réellement le terme cherché. Le titre pèse dix fois le contenu : une
+		// note passe avant celles qui la citent. Le terme est entouré des caractères de
 		// contrôle 2 et 3, qu'une note ne contient pas ; des guillemets, si.
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT notes.id, notes.title,
@@ -202,7 +203,7 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 			  FROM notes_fts
 			  JOIN notes ON notes.id = notes_fts.note_id
 			 WHERE notes_fts MATCH ? AND notes.deleted_at IS NULL`+filters.String()+`
-			 ORDER BY bm25(notes_fts), notes.updated_at DESC
+			 ORDER BY bm25(notes_fts, 10.0, 1.0, 5.0), notes.updated_at DESC
 			 LIMIT 50`,
 			append([]any{match}, args...)...)
 	} else {
