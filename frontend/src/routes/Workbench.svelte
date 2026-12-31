@@ -239,8 +239,10 @@
     box-shadow: var(--shadow-lg);
     color: var(--text);
     font-size: 0.84rem;
+    overflow-wrap: anywhere;
   }
   .notice :global(svg) {
+    flex: none;
     color: var(--success);
   }
   .notice.is-error {
