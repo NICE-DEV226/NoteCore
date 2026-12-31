@@ -74,6 +74,7 @@ export function snippetParts(raw: string, max = 160): SnippetPart[] {
     .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/gm, '')
     // L'extrait peut commencer dans le nom du lien et finir dans son adresse.
     .replace(/(?:!?\[([^\]\n]*))?\]\([^)\s]*(?:\)|$)/g, '$1')
+    .replace(/!?\[(?=[^[\]\n]*…$)/, '')
     .replace(/\[\[|\]\]|-{3,}|(?<=\|)\s*:?-+:?\s*(?=\|)/g, '')
     .replace(/\|/g, ' ')
     .replace(/\{\{c\d{1,2}::|(?:::[^{}]*)?\}\}/g, '')
