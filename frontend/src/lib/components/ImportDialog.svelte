@@ -80,7 +80,7 @@
   {:else if pendingId}
     <form class="stack" onsubmit={(e) => { e.preventDefault(); void unlock(); }}>
       <p class="lead">{tr('This package is protected. Enter its password.')}</p>
-      <input class="input" type="password" bind:value={passphrase} placeholder={tr('Password')} autocomplete="off" aria-label={tr('Package password')} />
+      <input class="input" type="password" bind:value={passphrase} placeholder={tr('Password')} autocomplete="off" aria-label={tr('Package password')} {@attach (el) => el.focus()} />
       {#if wrong}<p class="message error" role="alert">{tr('Wrong password, or damaged file.')}</p>{/if}
       {#if error}<p class="message error" role="alert">{error}</p>{/if}
       <div class="end">
