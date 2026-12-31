@@ -512,7 +512,7 @@ export const FR: Record<string, string> = {
   'LaTeX formulas': 'Formules LaTeX',
   'Formulas such as': 'Les formules',
   'and': 'et',
-  'are shown in mathematical notation.': 's\'affichent en notation mathématique dans l\'aperçu.',
+  'are shown in mathematical notation.': 's\'affichent en notation mathématique.',
   'These settings never change the content of your notes.': 'Ces réglages ne modifient jamais le contenu de vos notes.',
   'Restore the original settings': 'Rétablir les réglages d\'origine',
   'Pace': 'Rythme',

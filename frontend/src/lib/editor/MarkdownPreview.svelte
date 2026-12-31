@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { renderMarkdown, renderMarkdownMath } from './markdown';
+  import { renderMarkdown, renderMarkdownMath, type FormulaEngine } from './markdown';
+  import { loadKatex } from './katex';
   import { api } from '../api/client';
   import { display } from '../stores/display';
   import { notes } from '../stores/workspace';
   import { resolveNoteByTitle } from '../wiki';
   import type { Note } from '../api/types';
-  import type katex from 'katex';
   import { tr } from '../i18n.ts';
 
   /** Contenu Markdown brut de la note. */
@@ -34,11 +34,11 @@
 
   // KaTeX n'est chargé qu'à la demande (réglage « latex ») : le moteur
   // et ses polices ne pèsent rien tant que l'option est éteinte.
-  let katexMod = $state<typeof katex | null>(null);
+  let katexMod = $state.raw<FormulaEngine | null>(null);
   $effect(() => {
     if (!$display.latex || katexMod) return;
-    void Promise.all([import('katex'), import('katex/dist/katex.min.css')])
-      .then(([m]) => (katexMod = m.default ?? m))
+    void loadKatex()
+      .then((m) => (katexMod = m))
       .catch(() => undefined);
   });
 

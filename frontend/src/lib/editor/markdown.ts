@@ -420,28 +420,33 @@ export function renderMarkdown(source: string): string {
   return out.join('\n');
 }
 
-/** Rendu avec formules LaTeX : le document est découpé sur les segments
- *  `$…$` (inline) et `$$…$$` (display), le reste passe par le moteur
- *  habituel. Le HTML KaTeX produit est du balisage de confiance généré
- *  localement ; une formule invalide retombe sur son source échappée. */
-export function renderMarkdownMath(
-  source: string,
-  katex: { renderToString(tex: string, opts?: Record<string, unknown>): string }
-): string {
-  const MATH_RE = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
-  let out = '';
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = MATH_RE.exec(source)) !== null) {
-    out += renderMarkdown(source.slice(last, m.index));
-    const display = m[1] !== undefined;
-    const tex = (m[1] ?? m[2]).trim();
-    try {
-      out += katex.renderToString(tex, { throwOnError: false, displayMode: display });
-    } catch {
-      out += renderMarkdown(m[0]);
-    }
-    last = m.index + m[0].length;
-  }
-  return out + renderMarkdown(source.slice(last));
+/** Ce dont le rendu des formules a besoin ; KaTeX n'est chargé qu'à la demande. */
+export interface FormulaEngine {
+  renderToString(tex: string, opts?: Record<string, unknown>): string;
+}
+
+// Le code d'abord : un « $ » y est un caractère comme un autre.
+const FORMULA_RE = /(^ {0,3}```\S*[ \t]*\n[\s\S]*?(?:^ {0,3}```\S*[ \t]*$|(?![\s\S]))|`[^`\n]+`)|\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/gm;
+
+/**
+ * Rendu avec formules `$…$` (dans la phrase) et `$$…$$` (centrées). Chacune
+ * laisse un marqueur le temps du rendu habituel : la phrase, la liste ou le
+ * tableau qui la contient reste ainsi d'un seul tenant. Le HTML de KaTeX est
+ * produit localement ; une formule invalide y est signalée en rouge.
+ */
+export function renderMarkdownMath(source: string, katex: FormulaEngine): string {
+  const formulas: { html: string; text: string }[] = [];
+  const text = source.replace(/\r\n?/g, '\n').replace(/[\uE000\uE001]/g, '');
+  const marked = text.replace(FORMULA_RE, (all: string, code: string | undefined, block: string | undefined, inline: string | undefined, at: number) => {
+    if (code !== undefined) return all;
+    const displayMode = block !== undefined;
+    const html = katex.renderToString((block ?? inline ?? '').trim(), { throwOnError: false, displayMode });
+    const mark = `\uE000${formulas.push({ html, text: escapeHtml(all) }) - 1}\uE001`;
+    const alone = displayMode && (at === 0 || text[at - 1] === '\n') && /^[ \t]*(\n|$)/.test(text.slice(at + all.length));
+    return alone ? `\n\n${mark}\n\n` : mark;
+  });
+  // Dans une balise (adresse d'un lien, titre de note), la formule redevient du texte.
+  return renderMarkdown(marked).replace(/<[^>]*>|\uE000(\d+)\uE001/g, (all: string, n: string | undefined) =>
+    n === undefined ? all.replace(/\uE000(\d+)\uE001/g, (_m, i: string) => formulas[+i].text) : formulas[+n].html
+  );
 }
