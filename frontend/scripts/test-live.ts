@@ -232,6 +232,7 @@ check('extrait trop long : le terme reste surligné', snippetParts(`\x02noyau\x0
 check('des guillemets ne sont pas un résultat', snippetParts('un « mot » et \x02noyau\x03').filter((p) => p.hit).map((p) => p.text), ['noyau']);
 check('extrait de recherche : ni case, ni lien, ni tableau', snippetParts('- [ ] pain\n1. lait\n| A | B |\n|---|:-:|\n| [[\x02NoteCore\x03]] | git --all |').map((p) => p.text).join(''), 'pain lait A B NoteCore git --all');
 check('extrait de recherche : un lien se lit par son nom', snippetParts('…plan.pdf](attachment:77) voir [\x02zebra\x03.txt](attachment:01a2-b3) et ![carte](attachment:9) puis [cours](https://exem…').map((p) => p.text).join(''), '…plan.pdf voir zebra.txt et carte puis cours');
+check('extrait de recherche : un lien coupé dans son nom', snippetParts('Dépôts : [NICE/\x02NoteCore\x03…').map((p) => p.text).join(''), 'Dépôts : NICE/NoteCore…');
 check('nombre de mots', countWords('- [ ] un mot ::  deux\n| a | b |\n---'), 5);
 
 process.exit(ok ? 0 : 1);
