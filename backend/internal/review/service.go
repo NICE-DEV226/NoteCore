@@ -110,28 +110,54 @@ func (s *Service) scheduler(set Settings) *fsrs.FSRS {
 func SyncNote(ctx context.Context, q dbtx, noteID, content string, now time.Time) error {
 	drafts := Parse(content)
 
+	inText := make(map[string]bool, len(drafts))
+	for _, d := range drafts {
+		inText[d.Key] = true
+	}
 	existing := map[string]sql.NullString{} // clé → orphaned_at
-	rows, err := q.QueryContext(ctx, `SELECT key, orphaned_at FROM cards WHERE note_id = ?`, noteID)
+	var gone []learned
+	recent := now.Add(-editWindow).UTC().Format(tsFormat)
+	rows, err := q.QueryContext(ctx,
+		`SELECT key, orphaned_at, kind, front, back, reps FROM cards WHERE note_id = ?`, noteID)
 	if err != nil {
 		return lang.Errorf("reading the cards: %w", err)
 	}
 	for rows.Next() {
 		var key string
 		var orphan sql.NullString
-		if err := rows.Scan(&key, &orphan); err != nil {
+		var kind, front, back string
+		var reps int
+		if err := rows.Scan(&key, &orphan, &kind, &front, &back, &reps); err != nil {
 			rows.Close()
 			return lang.Errorf("reading the cards: %w", err)
 		}
 		existing[key] = orphan
+		if Kind(kind) == KindQA && reps > 0 && !inText[key] && (!orphan.Valid || orphan.String >= recent) {
+			gone = append(gone, learned{key, front, back})
+		}
 	}
 	if err := rows.Close(); err != nil {
 		return err
 	}
 
-	stamp := now.UTC().Format(tsFormat)
-	keep := make(map[string]bool, len(drafts))
+	// Une question corrigée garde sa carte : elle change seulement de clé.
+	var added []Draft
 	for _, d := range drafts {
-		keep[d.Key] = true
+		if _, ok := existing[d.Key]; !ok && d.Kind == KindQA {
+			added = append(added, d)
+		}
+	}
+	for key, from := range matchEdited(gone, added) {
+		if _, err := q.ExecContext(ctx,
+			`UPDATE cards SET key = ? WHERE note_id = ? AND key = ?`, key, noteID, from); err != nil {
+			return lang.Errorf("updating a card: %w", err)
+		}
+		existing[key] = existing[from]
+		delete(existing, from)
+	}
+
+	stamp := now.UTC().Format(tsFormat)
+	for _, d := range drafts {
 		if _, ok := existing[d.Key]; ok {
 			if _, err := q.ExecContext(ctx,
 				`UPDATE cards SET front = ?, back = ?, kind = ?, orphaned_at = NULL WHERE note_id = ? AND key = ?`,
@@ -151,7 +177,7 @@ func SyncNote(ctx context.Context, q dbtx, noteID, content string, now time.Time
 		}
 	}
 	for key, orphan := range existing {
-		if keep[key] || orphan.Valid {
+		if inText[key] || orphan.Valid {
 			continue
 		}
 		if _, err := q.ExecContext(ctx,
