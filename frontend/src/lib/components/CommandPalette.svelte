@@ -11,6 +11,7 @@
   import { focusMode, paletteOpen, settingsOpen } from '../stores/ui';
   import { theme, setThemePref } from '../stores/appTheme';
   import {
+    allTags,
     covers,
     createNote,
     openView,
@@ -25,9 +26,9 @@
   import { startReview } from '../stores/review';
   import { openGuide } from '../stores/guide';
   import { importOpen, shareDialog, templateDialog } from '../stores/ui';
-  import { tr } from '../i18n.ts';
+  import { tr, trn } from '../i18n.ts';
 
-  const GROUPS = { note: tr('Notes'), folder: tr('Folders'), action: tr('Actions') } as const;
+  const GROUPS = { note: tr('Notes'), folder: tr('Folders'), tag: tr('Tags'), action: tr('Actions') } as const;
 
   type Item = {
     id: string;
@@ -98,6 +99,21 @@
       return [...out, ...actions];
     }
 
+    // « # » demande une étiquette : elles passent alors devant les notes.
+    const hash = q.startsWith('#');
+    const name = hash ? q.slice(1) : q;
+    const tags: Item[] = $allTags
+      .filter(({ tag }) => (hash ? norm(tag).startsWith(name) : norm(tag).includes(name)))
+      .map(({ tag, count }) => ({
+        id: `t-${tag}`,
+        kind: 'tag',
+        icon: 'hash',
+        label: tag,
+        hint: trn(count, '{n} note', '{n} notes'),
+        run: () => openView({ kind: 'tag', tag })
+      }));
+    if (hash) out.push(...tags);
+
     const byId = new Map($notes.map((n) => [n.id, n]));
     // Au-delà, on précise sa recherche plutôt que de faire défiler.
     for (const h of hits.slice(0, 40)) {
@@ -125,6 +141,7 @@
         });
       }
     }
+    if (!hash) out.push(...tags);
     for (const a of actions) if (norm(a.label).includes(q)) out.push(a);
     return out;
   });
@@ -219,19 +236,21 @@
         >
           {#if item.kind === 'action'}
             <Icon name={item.icon} size={16} />
+          {:else if item.kind === 'tag'}
+            <span class="ic hash" aria-hidden="true">#</span>
           {:else}
             <span class="ic"><i class="square" data-cover={item.folderId ? $covers.get(item.folderId) : undefined}></i></span>
           {/if}
           <span class="body">
             <span class="label">{item.label}</span>
-            {#if item.hit}
+            {#if item.hit?.excerpt}
               <span class="sub">
                 {#each snippetParts(item.hit.excerpt, 120) as part}{#if part.hit}<mark>{part.text}</mark
                     >{:else}{part.text}{/if}{/each}
               </span>
             {/if}
           </span>
-          {#if item.hint}<kbd>{item.hint}</kbd>{/if}
+          {#if item.kind === 'tag'}<span class="count">{item.hint}</span>{:else if item.hint}<kbd>{item.hint}</kbd>{/if}
         </li>
       {:else}
         <li class="none" role="presentation">
@@ -319,6 +338,13 @@
     place-items: center;
     width: 16px;
     flex-shrink: 0;
+  }
+  .hash,
+  .count {
+    color: var(--text-soft);
+  }
+  .count {
+    font-size: var(--t-sm);
   }
   .body {
     flex: 1;
