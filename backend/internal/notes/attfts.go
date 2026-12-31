@@ -91,51 +91,53 @@ func unindexNoteAttachmentsInTx(ctx context.Context, tx *sql.Tx, where string, a
 }
 
 // IndexAttachmentTexts indexe les pièces jointes texte existantes qui
-// ne le sont pas encore : appelé une fois au démarrage (migration v7),
-// idempotent — les pièces déjà indexées sont ignorées.
+// ne le sont pas encore : appelé à chaque démarrage (migration v7),
+// idempotent. Les octets ne sont lus que pour elles : une base pleine
+// d'images ne ralentit pas l'ouverture.
 func (s *Service) IndexAttachmentTexts(ctx context.Context) error {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT a.id, a.note_id, a.filename, a.mime, a.size, a.data
-		  FROM attachments a
-		 WHERE NOT EXISTS (
-			SELECT 1 FROM attachments_fts f WHERE f.attachment_id = a.id)`)
+		SELECT id, note_id, filename, mime, size
+		  FROM attachments
+		 WHERE id NOT IN (SELECT attachment_id FROM attachments_fts)`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-
-	type pending struct {
-		a    Attachment
-		data []byte
-	}
-	var batch []pending
+	var pending []Attachment
 	for rows.Next() {
 		var a Attachment
-		var data []byte
-		if err := rows.Scan(&a.ID, &a.NoteID, &a.Filename, &a.Mime, &a.Size, &data); err != nil {
+		if err := rows.Scan(&a.ID, &a.NoteID, &a.Filename, &a.Mime, &a.Size); err != nil {
 			return err
 		}
 		if indexableAttachment(a.Mime, a.Filename, a.Size) {
-			batch = append(batch, pending{a, data})
+			pending = append(pending, a)
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	for _, p := range batch {
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if err := indexAttachmentInTx(ctx, tx, p.a, p.data); err != nil {
-			tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
+	for _, a := range pending {
+		if err := s.indexStoredAttachment(ctx, a); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (s *Service) indexStoredAttachment(ctx context.Context, a Attachment) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var data []byte
+	if err := tx.QueryRowContext(ctx, `SELECT data FROM attachments WHERE id = ?`, a.ID).Scan(&data); err != nil {
+		return err
+	}
+	if err := indexAttachmentInTx(ctx, tx, a, data); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // searchAttachmentText cherche dans l'index des pièces jointes et rend
