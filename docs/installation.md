@@ -34,11 +34,14 @@ NoteCore needs the **WebView2** runtime, already present on Windows 11 and most 
 | --- | --- |
 | Arch, Manjaro | `sudo pacman -U notecore-<version>-1-x86_64.pkg.tar.zst`, or `makepkg -si` in `packaging/aur` to build it yourself |
 | Debian, Ubuntu and derivatives (22.04+) | `sudo apt install ./notecore-<version>-linux-amd64.deb` |
-| All others | `tar xzf notecore-<version>-linux-x64.tar.gz && cd notecore-<version>-linux-x64 && ./install.sh` |
+| All others (from 2022) | `chmod +x notecore-<version>-linux-x86_64.AppImage`, then open it |
+| All others, with an installer | `tar xzf notecore-<version>-linux-x64.tar.gz && cd notecore-<version>-linux-x64 && ./install.sh` |
+
+The **AppImage** installs nothing: it is one file that carries everything it needs, about 95 MB. Put it where you like. Your notes are in the same place as with the other packages, so you can switch from one to the other. One limit: it does not play MP4 videos or M4A sounds in its own window; **Open** hands them to your usual player.
 
 `install.sh` installs **for the current user**, without `sudo`, in `~/.local`. `./install.sh --system` installs for everyone (`/usr/local`). It first checks that **WebKitGTK 4.1** and **GTK 3** are there and, if not, prints the exact command for your distribution (pacman, apt, dnf, zypper).
 
-To uninstall: `sudo apt remove notecore` (deb), `sudo pacman -R notecore` (Arch), `./install.sh --uninstall` (archive).
+To uninstall: `sudo apt remove notecore` (deb), `sudo pacman -R notecore` (Arch), `./install.sh --uninstall` (archive), or delete the file (AppImage).
 
 ## macOS
 
@@ -55,6 +58,7 @@ To uninstall: `sudo apt remove notecore` (deb), `sudo pacman -R notecore` (Arch)
 | Windows installer | Close NoteCore and run the new installer |
 | Windows standalone file | Replace the file |
 | Debian / Ubuntu | `sudo apt install ./notecore-<version>-linux-amd64.deb` |
+| AppImage | *Update now* in the app replaces the file, or do it yourself |
 | Linux archive | Run `./install.sh` from the new archive |
 | macOS | Replace the app with the new one |
 | Arch | `sudo pacman -U` with the new package, or `git pull` then `makepkg -si` in `packaging/aur` |

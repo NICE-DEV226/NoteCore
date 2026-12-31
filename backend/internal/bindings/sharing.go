@@ -50,9 +50,10 @@ func (n *NoteCore) ShareToFile(opt ShareOptions) (ShareSaved, error) {
 		filter = wailsruntime.FileFilter{DisplayName: lang.T("Markdown archive (*.zip)"), Pattern: "*.zip"}
 	}
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           lang.T("Save the package to share"),
-		DefaultFilename: pkg.Filename,
-		Filters:         []wailsruntime.FileFilter{filter},
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Save the package to share"),
+		DefaultFilename:  pkg.Filename,
+		Filters:          []wailsruntime.FileFilter{filter},
 	})
 	if err != nil {
 		return ShareSaved{}, lang.Errorf("save dialog: %w", err)
@@ -152,7 +153,8 @@ func (n *NoteCore) runImport(data []byte, passphrase, pendingID string) (ImportR
 // Rien n'est jamais écrasé : voir share.Import.
 func (n *NoteCore) ImportFromFile() (ImportResult, error) {
 	path, err := wailsruntime.OpenFileDialog(n.callContext(), wailsruntime.OpenDialogOptions{
-		Title: lang.T("Import notes"),
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Import notes"),
 		Filters: []wailsruntime.FileFilter{
 			{DisplayName: "Notes (*.notecore, *.md, *.zip, *.txt)", Pattern: "*.notecore;*.md;*.markdown;*.zip;*.txt"},
 		},
@@ -183,7 +185,8 @@ func (n *NoteCore) ImportFromFile() (ImportResult, error) {
 func (n *NoteCore) ImportMarkdownFolder() (ImportResult, error) {
 	defer n.scheduleExportSync()
 	dir, err := wailsruntime.OpenDirectoryDialog(n.callContext(), wailsruntime.OpenDialogOptions{
-		Title: lang.T("Import a folder of Markdown notes"),
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Import a folder of Markdown notes"),
 	})
 	if err != nil {
 		return ImportResult{}, lang.Errorf("import dialog: %w", err)
