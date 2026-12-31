@@ -25,12 +25,14 @@ export interface ViewerState {
   current: AttachmentRef;
   /** Pièces jointes entre lesquelles on navigue (celles de la même note, ou la liste filtrée). */
   siblings: AttachmentRef[];
+  /** Recherche qui a mené ici : un PDF s'ouvre à la page qui y répond. */
+  find?: string;
 }
 
 export const viewer = writable<ViewerState | null>(null);
 
 /** Ouvre la visionneuse sur une pièce jointe connue par son seul identifiant. */
-export async function openAttachmentViewer(id: string, within?: AttachmentRef[]): Promise<void> {
+export async function openAttachmentViewer(id: string, within?: AttachmentRef[], find?: string): Promise<void> {
   let all = get(attachmentIndex);
   let found = all.find((a) => a.id === id);
   if (!found) {
@@ -40,7 +42,7 @@ export async function openAttachmentViewer(id: string, within?: AttachmentRef[])
   }
   if (!found) return;
   const siblings = within && within.some((a) => a.id === id) ? within : all.filter((a) => a.noteId === found!.noteId);
-  viewer.set({ current: found, siblings });
+  viewer.set({ current: found, siblings, find });
 }
 
 export function closeViewer(): void {

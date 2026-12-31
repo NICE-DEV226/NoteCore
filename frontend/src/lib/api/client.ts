@@ -328,6 +328,18 @@ class WailsAdapter implements NoteCoreApi {
     return { entries: r?.entries ?? [], truncated: r?.truncated ?? false };
   }
 
+  async unreadPdfs(): Promise<string[]> {
+    return ((await this.svc.UnreadPDFs()) as string[] | null) ?? [];
+  }
+
+  async savePdfText(id: string, pages: string[]): Promise<void> {
+    await this.svc.SavePDFText(id, pages);
+  }
+
+  async pdfPage(id: string, query: string): Promise<number> {
+    return (await this.svc.PDFPage(id, query)) as number;
+  }
+
   async openAttachment(id: string): Promise<void> {
     await this.svc.OpenAttachment(id);
   }

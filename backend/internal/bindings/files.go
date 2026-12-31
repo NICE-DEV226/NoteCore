@@ -23,6 +23,21 @@ func (n *NoteCore) ListAllAttachments() ([]notes.AttachmentRef, error) {
 	return n.svc.ListAllAttachments(n.callContext())
 }
 
+// UnreadPDFs rend les PDF dont l'interface doit encore lire le texte.
+func (n *NoteCore) UnreadPDFs() ([]string, error) {
+	return n.svc.UnreadPDFs(n.callContext())
+}
+
+// SavePDFText rend un PDF cherchable : le texte de chaque page.
+func (n *NoteCore) SavePDFText(id string, pages []string) error {
+	return n.svc.SavePDFText(n.callContext(), id, pages)
+}
+
+// PDFPage rend la page d'un PDF qui répond le mieux à une recherche, ou 0.
+func (n *NoteCore) PDFPage(id, query string) (int, error) {
+	return n.svc.PDFPage(n.callContext(), id, query)
+}
+
 // ArchiveListing est le contenu d'une archive .zip jointe.
 type ArchiveListing struct {
 	Entries   []notes.ArchiveEntry `json:"entries"`

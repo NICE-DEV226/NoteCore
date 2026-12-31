@@ -870,6 +870,13 @@ export const mockApi: NoteCoreApi = {
     mockReview.retention = retention;
   },
 
+  async unreadPdfs() {
+    return [];
+  },
+  async savePdfText() {},
+  async pdfPage() {
+    return 0;
+  },
   async listAllAttachments() {
     await delay(40);
     return attachments.map((a) => ({

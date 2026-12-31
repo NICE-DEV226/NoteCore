@@ -22,6 +22,7 @@
     selectNote,
     selectedNote
   } from '../stores/workspace';
+  import { openAttachmentViewer } from '../stores/files';
   import { snippetParts } from '../utils/format';
   import { startReview } from '../stores/review';
   import { openGuide } from '../stores/guide';
@@ -126,7 +127,7 @@
         label: n.title || tr('Untitled'),
         folderId: n.folderId,
         hit: h,
-        run: () => void selectNote(h.noteId)
+        run: () => void openHit(h)
       });
     }
     for (const f of $folders) {
@@ -145,6 +146,13 @@
     for (const a of actions) if (norm(a.label).includes(q)) out.push(a);
     return out;
   });
+
+  /** Trouvée par un fichier joint : la note s'ouvre avec ce fichier par-dessus. */
+  async function openHit(hit: SearchHit): Promise<void> {
+    const find = searched;
+    await selectNote(hit.noteId);
+    if (hit.attachmentId) await openAttachmentViewer(hit.attachmentId, undefined, find);
+  }
 
   /** Une recherche à la fois : la suivante part avec le dernier texte tapé. */
   async function search(): Promise<void> {
@@ -243,8 +251,9 @@
           {/if}
           <span class="body">
             <span class="label">{item.label}</span>
-            {#if item.hit?.excerpt}
+            {#if item.hit?.excerpt || item.hit?.attachmentName}
               <span class="sub">
+                {#if item.hit.attachmentName}<span class="from">{item.hit.attachmentName}</span>{/if}
                 {#each snippetParts(item.hit.excerpt, 120) as part}{#if part.hit}<mark>{part.text}</mark
                     >{:else}{part.text}{/if}{/each}
               </span>
@@ -360,6 +369,10 @@
   .sub {
     color: var(--text-soft);
     font-size: var(--t-sm);
+  }
+  .from {
+    margin-right: 0.4rem;
+    color: var(--text);
   }
   .sub :global(mark) {
     background: var(--mark-bg);

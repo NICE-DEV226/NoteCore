@@ -3,6 +3,7 @@ package notes
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -10,16 +11,16 @@ import (
 )
 
 // Index FTS des pièces jointes texte (schéma 7) : le contenu des
-// fichiers texte devient cherchable comme celui des notes. Les
-// binaires (images, PDF, archives) n'y entrent jamais — on ne devine
-// pas leur texte.
+// fichiers texte devient cherchable comme celui des notes, et celui des
+// PDF une fois lu par l'interface (pdftext.go). Les autres binaires
+// (images, archives) n'y entrent jamais : on ne devine pas leur texte.
 
 // maxIndexedAttachmentBytes borne le texte indexé par pièce jointe :
 // au-delà, le fichier reste attaché et visible, simplement non cherchable.
 const maxIndexedAttachmentBytes = 512 << 10 // 512 Kio
 
-// maxIndexedAttachmentChars borne le texte stocké dans l'index.
-const maxIndexedAttachmentChars = 200_000
+// maxIndexedTextBytes borne le texte stocké dans l'index.
+const maxIndexedTextBytes = 200_000
 
 // attachmentTextExtensions : extensions indexées même quand le type MIME
 // est générique (application/octet-stream) ou absent.
@@ -44,17 +45,17 @@ func indexableAttachment(mime, filename string, size int64) bool {
 	return false
 }
 
-// attachmentText extrait un texte indexable : UTF-8 tolérant, sans octet
-// NUL (certaines bases de données et FTS5 n'aiment pas), borné.
-func attachmentText(data []byte) string {
+// cleanText rend un texte indexable : UTF-8 tolérant, sans octet NUL
+// (certaines bases de données et FTS5 n'aiment pas), d'au plus max octets.
+func cleanText(data []byte, max int) string {
 	clean := strings.Map(func(r rune) rune {
 		if r == 0 || !utf8.ValidRune(r) {
 			return -1
 		}
 		return r
 	}, strings.ToValidUTF8(string(data), "\uFFFD"))
-	if len(clean) > maxIndexedAttachmentChars {
-		clean = clean[:maxIndexedAttachmentChars]
+	if len(clean) > max {
+		clean = strings.ToValidUTF8(clean[:max], "") // une lettre coupée en deux
 	}
 	return clean
 }
@@ -65,7 +66,7 @@ func indexAttachmentInTx(ctx context.Context, tx *sql.Tx, a Attachment, data []b
 	if !indexableAttachment(a.Mime, a.Filename, a.Size) {
 		return nil
 	}
-	text := attachmentText(data)
+	text := cleanText(data, maxIndexedTextBytes)
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
@@ -91,60 +92,72 @@ func unindexNoteAttachmentsInTx(ctx context.Context, tx *sql.Tx, where string, a
 }
 
 // IndexAttachmentTexts indexe les pièces jointes texte existantes qui
-// ne le sont pas encore : appelé une fois au démarrage (migration v7),
-// idempotent — les pièces déjà indexées sont ignorées.
+// ne le sont pas encore : appelé à chaque démarrage (migration v7),
+// idempotent. Les octets ne sont lus que pour elles : une base pleine
+// d'images ne ralentit pas l'ouverture.
 func (s *Service) IndexAttachmentTexts(ctx context.Context) error {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT a.id, a.note_id, a.filename, a.mime, a.size, a.data
-		  FROM attachments a
-		 WHERE NOT EXISTS (
-			SELECT 1 FROM attachments_fts f WHERE f.attachment_id = a.id)`)
+		SELECT id, note_id, filename, mime, size
+		  FROM attachments
+		 WHERE id NOT IN (SELECT attachment_id FROM attachments_fts)`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-
-	type pending struct {
-		a    Attachment
-		data []byte
-	}
-	var batch []pending
+	var pending []Attachment
 	for rows.Next() {
 		var a Attachment
-		var data []byte
-		if err := rows.Scan(&a.ID, &a.NoteID, &a.Filename, &a.Mime, &a.Size, &data); err != nil {
+		if err := rows.Scan(&a.ID, &a.NoteID, &a.Filename, &a.Mime, &a.Size); err != nil {
 			return err
 		}
 		if indexableAttachment(a.Mime, a.Filename, a.Size) {
-			batch = append(batch, pending{a, data})
+			pending = append(pending, a)
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	for _, p := range batch {
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if err := indexAttachmentInTx(ctx, tx, p.a, p.data); err != nil {
-			tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
+	for _, a := range pending {
+		if err := s.indexStoredAttachment(ctx, a); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// searchAttachmentText cherche dans l'index des pièces jointes et rend
-// des résultats rattachés à leur note (NoteID) avec la pièce jointe
-// identifiée : l'interface peut ouvrir directement l'aperçu. `filters` porte
-// sur la note, comme dans SearchNotes.
+func (s *Service) indexStoredAttachment(ctx context.Context, a Attachment) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var data []byte
+	if err := tx.QueryRowContext(ctx, `SELECT data FROM attachments WHERE id = ?`, a.ID).Scan(&data); err != nil {
+		return err
+	}
+	if err := indexAttachmentInTx(ctx, tx, a, data); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// searchAttachmentText cherche dans l'index des pièces jointes et rend le
+// meilleur passage de chaque note (NoteID), avec la pièce jointe identifiée :
+// l'interface peut ouvrir directement l'aperçu. `filters` porte sur la note,
+// comme dans SearchNotes.
 func (s *Service) searchAttachmentText(ctx context.Context, match, filters string, args []any) ([]SearchResult, error) {
+	best, err := s.bestAttachmentRows(ctx, match, filters, args)
+	if err != nil || len(best) == 0 {
+		return nil, err
+	}
+	// Les extraits coûtent cher : pour ces lignes seulement. Le « + » fait lire
+	// l'index une fois pour toutes, au lieu d'une fois par ligne.
+	args = []any{match}
+	for _, rowid := range best {
+		args = append(args, rowid)
+	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT notes.id, notes.title,
+		SELECT attachments_fts.rowid, notes.id, notes.title,
 		       a.filename,
 		       snippet(attachments_fts, 1, char(2), char(3), '…', 12),
 		       notes.updated_at,
@@ -152,23 +165,52 @@ func (s *Service) searchAttachmentText(ctx context.Context, match, filters strin
 		  FROM attachments_fts
 		  JOIN attachments a ON a.id = attachments_fts.attachment_id
 		  JOIN notes ON notes.id = a.note_id
-		 WHERE attachments_fts MATCH ? AND notes.deleted_at IS NULL`+filters+`
-		 ORDER BY bm25(attachments_fts)
-		 LIMIT 20`,
-		append([]any{match}, args...)...)
+		 WHERE attachments_fts MATCH ? AND +attachments_fts.rowid IN (`+placeholders(len(best))+`)`,
+		args...)
 	if err != nil {
 		return nil, lang.Errorf("searching attachments: %w", err)
 	}
 	defer rows.Close()
 
-	var out []SearchResult
+	out := make([]SearchResult, len(best))
 	for rows.Next() {
-		var r SearchResult
-		if err := rows.Scan(&r.NoteID, &r.Title, &r.AttachmentName, &r.Excerpt, &r.UpdatedAt, &r.AttachmentID); err != nil {
+		var rowid int64
+		r := SearchResult{Kind: "attachment"}
+		if err := rows.Scan(&rowid, &r.NoteID, &r.Title, &r.AttachmentName, &r.Excerpt, &r.UpdatedAt, &r.AttachmentID); err != nil {
 			return nil, lang.Errorf("scanning the attachment search: %w", err)
 		}
-		r.Kind = "attachment"
-		out = append(out, r)
+		out[slices.Index(best, rowid)] = r
 	}
 	return out, rows.Err()
+}
+
+// bestAttachmentRows rend la ligne la mieux classée de chaque note, vingt au
+// plus. Un PDF a une ligne par page : sans cela, un seul livre prendrait tout.
+func (s *Service) bestAttachmentRows(ctx context.Context, match, filters string, args []any) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT attachments_fts.rowid, notes.id
+		  FROM attachments_fts
+		  JOIN attachments a ON a.id = attachments_fts.attachment_id
+		  JOIN notes ON notes.id = a.note_id
+		 WHERE attachments_fts MATCH ? AND notes.deleted_at IS NULL`+filters+`
+		 ORDER BY attachments_fts.rank, attachments_fts.rowid`,
+		append([]any{match}, args...)...)
+	if err != nil {
+		return nil, lang.Errorf("searching attachments: %w", err)
+	}
+	defer rows.Close()
+	var best []int64
+	seen := map[string]bool{}
+	for rows.Next() && len(best) < 20 {
+		var rowid int64
+		var note string
+		if err := rows.Scan(&rowid, &note); err != nil {
+			return nil, lang.Errorf("scanning the attachment search: %w", err)
+		}
+		if !seen[note] {
+			seen[note] = true
+			best = append(best, rowid)
+		}
+	}
+	return best, rows.Err()
 }

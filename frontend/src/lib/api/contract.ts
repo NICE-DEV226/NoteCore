@@ -209,6 +209,11 @@ export interface NoteCoreApi {
 
   /** Toutes les pièces jointes, avec la note qui les porte. */
   listAllAttachments(): Promise<AttachmentRef[]>;
+  /** Les PDF dont le texte n'est pas encore cherchable. */
+  unreadPdfs(): Promise<string[]>;
+  savePdfText(id: string, pages: string[]): Promise<void>;
+  /** La page d'un PDF qui répond le mieux à une recherche ; 0 si aucune. */
+  pdfPage(id: string, query: string): Promise<number>;
   /** Contenu d'une archive .zip jointe, sans rien extraire. */
   listArchive(id: string): Promise<ArchiveListing>;
   /** Ouvre la pièce jointe avec l'application du système (refusé pour les exécutables). */

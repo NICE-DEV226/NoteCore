@@ -14,6 +14,7 @@
   import Icon from './Icon.svelte';
   import { api } from '../api/client';
   import { renderMarkdown } from '../editor/markdown';
+  import { loadPdfjs } from '../utils/pdfjs';
   import { closeViewer, formatBytes, kindOf, KIND_LABELS, stepViewer, viewer, type FileKind } from '../stores/files';
   import { selectNote } from '../stores/workspace';
   import type { ArchiveEntry } from '../api/types';
@@ -87,6 +88,14 @@
     return out;
   }
 
+  /** pdf.js ne parle qu'anglais, et pour des développeurs. */
+  function explain(err: unknown): string {
+    if (!(err instanceof Error)) return tr('This file cannot be read.');
+    if (err.name === 'PasswordException') return tr('This PDF is protected by a password. “Open” shows it with the application of your system.');
+    if (err.name === 'InvalidPDFException') return tr('This file is damaged, or is not a PDF.');
+    return err.message;
+  }
+
   async function destroyPdf(): Promise<void> {
     const d = pdfDoc;
     pdfDoc = null;
@@ -142,7 +151,7 @@
           if (k === 'table') rows = parseTable(decoded);
         }
       } catch (err) {
-        if (!cancelled) error = err instanceof Error ? err.message : tr('This file cannot be read.');
+        if (!cancelled) error = explain(err);
       } finally {
         if (!cancelled) loading = false;
       }
@@ -156,10 +165,7 @@
   });
 
   async function renderPdf(bytes: Uint8Array, isCancelled: () => boolean): Promise<void> {
-    // Chargé à la demande : le poids de pdf.js ne pèse pas sur le démarrage.
-    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
-    const worker = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
-    pdfjs.GlobalWorkerOptions.workerSrc = worker;
+    const pdfjs = await loadPdfjs();
     const doc = (await pdfjs.getDocument({ data: bytes.slice() }).promise) as unknown as PdfDoc;
     if (isCancelled()) {
       await doc.destroy();
@@ -170,6 +176,9 @@
     loading = false;
     await tick(); // le conteneur est affiché : on peut mesurer sa largeur
     await layoutPdf();
+    if (!vs?.find) return;
+    const page = await api.pdfPage(vs.current.id, vs.find).catch(() => 0);
+    if (pdfDoc === doc) pdfEl?.children[page - 1]?.scrollIntoView();
   }
 
   let observer: IntersectionObserver | null = null;
