@@ -707,8 +707,8 @@ func TestRechercheExtraitEtiquettes(t *testing.T) {
 	}
 }
 
-// Opérateurs de recherche : tag:, dossier:, favori — seuls ou combinés
-// au texte libre.
+// Opérateurs de recherche : tag: et dossier:, seuls ou combinés au texte
+// libre.
 func TestRechercheOperateurs(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()
@@ -728,7 +728,7 @@ func TestRechercheOperateurs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateNote(ctx, b.ID, notes.Patch{Tags: ptr([]string{"important"}), IsPinned: ptr(true)}); err != nil {
+	if _, err := svc.UpdateNote(ctx, b.ID, notes.Patch{Tags: ptr([]string{"important"}), IsPinned: ptr(true), Content: ptr("une épingle, pin en anglais")}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -755,25 +755,20 @@ func TestRechercheOperateurs(t *testing.T) {
 		t.Errorf("folder:cours = %d résultat(s)", len(res))
 	}
 
-	// favori : épinglage seul.
+	// Un mot reste un mot : « favori » et « pin » ne filtrent pas les favoris.
 	res, _ = svc.SearchNotes(ctx, "favori")
-	if len(res) != 1 || res[0].NoteID != b.ID {
+	if len(res) != 0 {
 		t.Errorf("favori = %+v", res)
 	}
+	res, _ = svc.SearchNotes(ctx, "pin")
+	if len(res) != 1 || res[0].Excerpt != "une épingle, \x02pin\x03 en anglais" {
+		t.Errorf("pin = %+v", res)
+	}
 
-	// Combinaisons : dossier ET tag → seulement a ; tag ET favori → seulement b.
+	// Combinaison : dossier ET tag → seulement a.
 	res, _ = svc.SearchNotes(ctx, "dossier:cours tag:important")
 	if len(res) != 1 || res[0].NoteID != a.ID {
 		t.Errorf("dossier+tag = %+v", res)
-	}
-	res, _ = svc.SearchNotes(ctx, "tag:important favori")
-	if len(res) != 1 || res[0].NoteID != b.ID {
-		t.Errorf("tag+favori = %+v", res)
-	}
-	// Texte + favori : b ne contient pas « réseau », a n'est pas épinglée.
-	res, _ = svc.SearchNotes(ctx, "favori réseau")
-	if len(res) != 0 {
-		t.Errorf("favori+texte incompatible = %+v", res)
 	}
 }
 
