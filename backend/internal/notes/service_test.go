@@ -642,6 +642,20 @@ func TestPurgeCorbeilleParAnciennete(t *testing.T) {
 	}
 }
 
+// L'interface attend une liste : nil deviendrait `null` et la figerait.
+func TestRechercheSansResultat(t *testing.T) {
+	svc := newService(t)
+	for _, query := range []string{"", "introuvable", "tag:introuvable"} {
+		res, err := svc.SearchNotes(context.Background(), query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res == nil || len(res) != 0 {
+			t.Errorf("SearchNotes(%q) = %#v, attendu une liste vide", query, res)
+		}
+	}
+}
+
 // Opérateurs de recherche : tag:, dossier:, favori — seuls ou combinés
 // au texte libre.
 func TestRechercheOperateurs(t *testing.T) {

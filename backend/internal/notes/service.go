@@ -142,11 +142,12 @@ func parseSearchQuery(query string) searchFilter {
 }
 
 // SearchNotes cherche dans l'index FTS (titre, contenu, étiquettes),
-// affinée par les opérateurs de parseSearchQuery.
+// affinée par les opérateurs de parseSearchQuery. Sans résultat, la liste
+// est vide et non nil : nil arriverait en `null` dans l'interface.
 func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult, error) {
 	f := parseSearchQuery(query)
 	if f.text == "" && len(f.tags) == 0 && len(f.folders) == 0 && !f.pinned {
-		return nil, nil
+		return []SearchResult{}, nil
 	}
 
 	// Clause de filtrage commune aux deux chemins (FTS ou scan direct) :
@@ -219,7 +220,7 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 	}
 	defer rows.Close()
 
-	var out []SearchResult
+	out := append([]SearchResult{}, attHits...)
 	for rows.Next() {
 		var r SearchResult
 		var snippets [3]string
@@ -232,7 +233,7 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return append(attHits, out...), nil
+	return out, nil
 }
 
 // bestSnippet choisit l'extrait le plus parlant : celui qui contient les
