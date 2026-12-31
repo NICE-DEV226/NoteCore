@@ -6,7 +6,8 @@
    * moteur : échappé puis balisé, jamais de HTML entrant).
    */
   import Icon from './Icon.svelte';
-  import { renderMarkdown } from '../editor/markdown';
+  import { renderMarkdown, renderMarkdownMath, type FormulaEngine } from '../editor/markdown';
+  import { loadKatex } from '../editor/katex';
   import MemorySquares from './MemorySquares.svelte';
   import SessionEnd from './SessionEnd.svelte';
   import { modal } from '../utils/modal';
@@ -23,10 +24,14 @@
     undoAnswer,
     undoable
   } from '../stores/review';
+  import { display } from '../stores/display';
   import { covers, notes, selectNote } from '../stores/workspace';
   import { resolveNoteByTitle } from '../wiki';
   import type { ReviewRating } from '../api/types';
   import { tr, trn } from '../i18n.ts';
+
+  let katex = $state.raw<FormulaEngine | null>(null);
+  if ($display.latex) void loadKatex().then((m) => (katex = m)).catch(() => undefined);
 
   /** Le marqueur de trou devient une pastille ; le reste est du Markdown rendu. */
   function html(md: string): string {
@@ -34,7 +39,7 @@
     const text = md.includes('\n')
       ? md.replace(/^(\s*[-*+]\s+)\[[ xX]\]\s+/gm, '$1')
       : md.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, '');
-    return renderMarkdown(text).replace(/\[…\]/g, '<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;</span>');
+    return (katex ? renderMarkdownMath(text, katex) : renderMarkdown(text)).replace(/\[…\]/g, '<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;</span>');
   }
 
   const card = $derived($currentCard);
