@@ -142,11 +142,12 @@ func parseSearchQuery(query string) searchFilter {
 }
 
 // SearchNotes cherche dans l'index FTS (titre, contenu, étiquettes),
-// affinée par les opérateurs de parseSearchQuery.
+// affinée par les opérateurs de parseSearchQuery. Sans résultat, la liste
+// est vide et non nil : nil arriverait en `null` dans l'interface.
 func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult, error) {
 	f := parseSearchQuery(query)
 	if f.text == "" && len(f.tags) == 0 && len(f.folders) == 0 && !f.pinned {
-		return nil, nil
+		return []SearchResult{}, nil
 	}
 
 	// Clause de filtrage commune aux deux chemins (FTS ou scan direct) :
@@ -172,25 +173,18 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 		filters.WriteString(` AND notes.is_pinned = 1`)
 	}
 
-	var attHits []SearchResult
 	var rows *sql.Rows
 	var err error
+	var match string
 	if f.text != "" {
-		match, ferr := ftsExpr(f.text)
-		if ferr != nil {
-			return nil, ferr
-		}
-		// Les pièces jointes texte indexées (schéma 7) ne sont cherchées
-		// que sur le texte libre : leurs résultats passent AVANT ceux des
-		// notes pour que, à note identique, l'extrait de note l'emporte.
-		attHits, err = s.searchAttachmentText(ctx, match)
-		if err != nil {
+		if match, err = ftsExpr(f.text); err != nil {
 			return nil, err
 		}
 		// Extrait par colonne (titre, contenu, étiquettes) : une correspondance
 		// qui ne porte que sur le titre ne doit pas produire un extrait de
 		// contenu sans rapport — on retient le premier extrait qui surligne
-		// réellement le terme cherché. Le terme est entouré des caractères de
+		// réellement le terme cherché. Le titre pèse dix fois le contenu : une
+		// note passe avant celles qui la citent. Le terme est entouré des caractères de
 		// contrôle 2 et 3, qu'une note ne contient pas ; des guillemets, si.
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT notes.id, notes.title,
@@ -201,7 +195,7 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 			  FROM notes_fts
 			  JOIN notes ON notes.id = notes_fts.note_id
 			 WHERE notes_fts MATCH ? AND notes.deleted_at IS NULL`+filters.String()+`
-			 ORDER BY bm25(notes_fts), notes.updated_at DESC
+			 ORDER BY bm25(notes_fts, 10.0, 1.0, 5.0), notes.updated_at DESC
 			 LIMIT 50`,
 			append([]any{match}, args...)...)
 	} else {
@@ -219,7 +213,8 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 	}
 	defer rows.Close()
 
-	var out []SearchResult
+	out := []SearchResult{}
+	seen := map[string]bool{}
 	for rows.Next() {
 		var r SearchResult
 		var snippets [3]string
@@ -227,12 +222,28 @@ func (s *Service) SearchNotes(ctx context.Context, query string) ([]SearchResult
 			return nil, lang.Errorf("scanning the search: %w", err)
 		}
 		r.Excerpt = bestSnippet(snippets)
+		seen[r.NoteID] = true
 		out = append(out, r)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return append(attHits, out...), nil
+	if match == "" {
+		return out, nil
+	}
+	// Puis les notes trouvées par leurs seules pièces jointes. Une note n'est
+	// rendue qu'une fois : l'interface s'en sert comme clé.
+	attHits, err := s.searchAttachmentText(ctx, match, filters.String(), args)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range attHits {
+		if !seen[r.NoteID] {
+			seen[r.NoteID] = true
+			out = append(out, r)
+		}
+	}
+	return out, nil
 }
 
 // bestSnippet choisit l'extrait le plus parlant : celui qui contient les

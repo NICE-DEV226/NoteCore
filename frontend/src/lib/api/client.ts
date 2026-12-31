@@ -223,7 +223,8 @@ class WailsAdapter implements NoteCoreApi {
   }
 
   async searchNotes(query: string): Promise<SearchHit[]> {
-    return (await this.svc.SearchNotes(query)) as SearchHit[];
+    // Une liste vide côté Go arrive en `null`.
+    return ((await this.svc.SearchNotes(query)) as SearchHit[] | null) ?? [];
   }
 
   async startupReport(): Promise<string> {
