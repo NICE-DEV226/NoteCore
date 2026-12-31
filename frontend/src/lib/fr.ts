@@ -165,6 +165,7 @@ export const FR: Record<string, string> = {
   '{n} words': '{n} mots',
   '{n} min read': '{n} min de lecture',
   'Review this note': 'Réviser cette note',
+  'Review this folder': 'Réviser ce dossier',
   '{n} card': '{n} carte',
   '{n} cards': '{n} cartes',
   '· {n} due': '· {n} à réviser',
