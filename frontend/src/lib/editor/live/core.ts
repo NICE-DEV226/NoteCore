@@ -195,6 +195,28 @@ function withoutLoneGap(done: Edited, insert: string): Edited {
 
 const NEW_FENCE = /^\s{0,3}```$/;
 
+/**
+ * Trois accents graves tapés en fin de code : le bloc est déjà refermé, on en
+ * sort donc. Un second trait ouvrirait un autre bloc sur le texte qui suit.
+ */
+function closeFence(state: EditorState, at: number, block: Block, event: string): TransactionSpec | null {
+  const { doc } = state;
+  const line = doc.lineAt(at);
+  if (at !== line.to || !NEW_FENCE.test(`${line.text}\``) || line.number !== block.end) return null;
+  if (state.field(blocksField)[block.end].kind !== 'fence-end') return null;
+  const alone = line.number === block.start + 2;
+  const from = alone ? line.from : line.from - 1;
+  const end = doc.line(block.end + 1).to;
+  const next = block.end + 2 <= doc.lines ? doc.line(block.end + 2) : null;
+  const free = next !== null && isProse(blockAt(state, next));
+  return {
+    changes: [{ from, to: line.to }, ...(free ? [] : [{ from: end, insert: '\n' }])],
+    selection: { anchor: (free ? contentStart(state, next) : end + 1) - (line.to - from) },
+    annotations: [settled.of(true), Transaction.userEvent.of(event)],
+    scrollIntoView: true
+  };
+}
+
 /** Fait suivre à une frappe, une suppression ou un collage les règles d'`edit.ts`. */
 function settle(tr: Transaction): Transaction | TransactionSpec | readonly TransactionSpec[] {
   if (!tr.docChanged || tr.annotation(settled) || !(tr.isUserEvent('input') || tr.isUserEvent('delete'))) return tr;
@@ -211,7 +233,9 @@ function settle(tr: Transaction): Transaction | TransactionSpec | readonly Trans
 
   const groups = groupsIn(state, from, to);
   const block = blockAt(state, doc.lineAt(from));
-  if (block.kind === 'code' && doc.lineAt(to).number - 1 <= block.end && blockAt(state, doc.lineAt(to)).kind === 'code') return tr;
+  if (block.kind === 'code' && doc.lineAt(to).number - 1 <= block.end && blockAt(state, doc.lineAt(to)).kind === 'code') {
+    return (from === to && insert === '`' && closeFence(state, from, block, event)) || tr;
+  }
   if (from < to) {
     const seals = groups.filter((g) => !(from <= g.from && to >= g.to)).flatMap((g) => g.sealed);
     const hit = seals.filter(([a, b]) => from < b && to > a);
