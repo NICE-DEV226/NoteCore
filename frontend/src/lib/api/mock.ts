@@ -1,7 +1,8 @@
 import type { NoteCoreApi } from './contract';
 import { tr } from '../i18n.ts';
 import { sameTag } from '../tags';
-import type { Folder, FolderSpec, FolderSuggestion, InboxItem, MasteryRow, Note, NotePatch, ReviewCard, SearchHit } from './types';
+import { subtreeIds } from '../utils/folders';
+import type { Folder, FolderSpec, FolderSuggestion, InboxItem, MasteryRow, Note, NotePatch, ReviewCard, ReviewScope, SearchHit } from './types';
 
 /**
  * Implémentation en mémoire du contrat NoteCoreApi.
@@ -288,6 +289,14 @@ function intervalFor(c: MockCard, rating: 1 | 2 | 3 | 4): number {
   if (rating === 1) return 10 * 60_000;
   const days = [0, 0, 1, 3, 7][rating] * Math.pow(2, c.reps);
   return Math.max(rating === 2 ? 20 * 3_600_000 : 86_400_000, days * 86_400_000);
+}
+
+/** The cards of a note, of a folder and its subfolders, or all of them. */
+function cardsIn(scope: ReviewScope): MockCard[] {
+  if (scope.noteId) return mockCards.filter((c) => c.noteId === scope.noteId);
+  if (!scope.folderId) return mockCards;
+  const inside = subtreeIds(seed.folders, scope.folderId);
+  return mockCards.filter((c) => inside.has(seed.notes.find((n) => n.id === c.noteId)?.folderId ?? ''));
 }
 
 function cardView(c: MockCard): ReviewCard {
@@ -799,11 +808,30 @@ export const mockApi: NoteCoreApi = {
     };
   },
 
-  async reviewNext() {
+  async reviewNext(scope) {
     await delay(40);
-    const ready = mockCards.filter((c) => c.state !== 0 && c.due <= eod()).sort((a, b) => a.due - b.due)[0];
-    const next = ready ?? mockCards.find((c) => c.state === 0);
+    const cards = cardsIn(scope);
+    const learned = cards.filter((c) => c.state !== 0).sort((a, b) => a.due - b.due);
+    const next =
+      learned.find((c) => c.due <= eod()) ??
+      cards.find((c) => c.state === 0) ??
+      (scope.since ? learned.find((c) => (c.last ?? 0) < Date.parse(scope.since!)) : undefined);
     return next ? cardView(next) : null;
+  },
+
+  async reviewCount(scope) {
+    await delay(20);
+    const cards = cardsIn(scope);
+    const learned = cards.filter((c) => c.state !== 0);
+    const later = learned.filter((c) => c.due > eod());
+    const since = scope.since ? Date.parse(scope.since) : Infinity;
+    return {
+      total: cards.length,
+      due: learned.length - later.length,
+      new: cards.length - learned.length,
+      ahead: later.filter((c) => (c.last ?? 0) < since).length,
+      nextDue: later.length && later.length === learned.length ? new Date(Math.min(...later.map((c) => c.due))).toISOString() : ''
+    };
   },
 
   async reviewAnswer(cardId, rating) {
@@ -853,12 +881,6 @@ export const mockApi: NoteCoreApi = {
         seen: c.last ? new Date(c.last).toISOString() : ''
       }))
     };
-  },
-
-  async noteCards(noteId) {
-    await delay(20);
-    const cs = mockCards.filter((c) => c.noteId === noteId);
-    return { cards: cs.length, due: cs.filter((c) => c.state !== 0 && c.due <= eod()).length, new: cs.filter((c) => c.state === 0).length };
   },
 
   async reviewSettings() {

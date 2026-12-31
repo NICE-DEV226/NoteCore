@@ -13,9 +13,10 @@ import type {
   AppInfo,
   MasteryRow,
   MemoryMap,
-  NoteCards,
   ReviewCard,
+  ReviewCounts,
   ReviewRating,
+  ReviewScope,
   ReviewSettings,
   ReviewStats,
   Attachment,
@@ -239,14 +240,14 @@ export interface NoteCoreApi {
 
   reviewStats(): Promise<ReviewStats>;
   /** Prochaine carte à réviser, ou null s'il n'y en a plus pour l'instant. */
-  reviewNext(): Promise<ReviewCard | null>;
+  reviewNext(scope: ReviewScope): Promise<ReviewCard | null>;
+  reviewCount(scope: ReviewScope): Promise<ReviewCounts>;
   reviewAnswer(cardId: string, rating: ReviewRating): Promise<void>;
   /** Annule la dernière réponse ; renvoie la carte concernée (null si rien à annuler). */
   reviewUndo(): Promise<ReviewCard | null>;
   reviewMastery(): Promise<MasteryRow[]>;
   /** État de mémoire de toutes les cartes actives, dans un ordre stable. */
   reviewMemory(): Promise<MemoryMap>;
-  noteCards(noteId: string): Promise<NoteCards>;
   reviewSettings(): Promise<ReviewSettings>;
   setReviewSettings(newPerDay: number, retention: number): Promise<void>;
 }

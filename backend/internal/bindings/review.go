@@ -21,9 +21,15 @@ func (n *NoteCore) ReviewStats() (review.Stats, error) {
 	return n.rev.Stats(n.callContext())
 }
 
-// ReviewNext renvoie la prochaine carte, ou null quand il n'y en a plus.
-func (n *NoteCore) ReviewNext() (*review.CardView, error) {
-	return n.rev.Next(n.callContext())
+// ReviewNext renvoie la prochaine carte de la portée (vide : toutes les notes),
+// ou null quand il n'y en a plus.
+func (n *NoteCore) ReviewNext(scope review.Scope) (*review.CardView, error) {
+	return n.rev.Next(n.callContext(), scope)
+}
+
+// ReviewCount compte les cartes d'une note ou d'un dossier.
+func (n *NoteCore) ReviewCount(scope review.Scope) (review.Counts, error) {
+	return n.rev.Count(n.callContext(), scope)
 }
 
 // ReviewAnswer enregistre une réponse : 1 À revoir, 2 Difficile, 3 Bien, 4 Facile.
@@ -51,14 +57,6 @@ func (n *NoteCore) ReviewMastery() ([]review.MasteryRow, error) {
 // ReviewMemory : l'état de mémoire de chaque carte et la courbe d'oubli.
 func (n *NoteCore) ReviewMemory() (review.MemoryMap, error) {
 	return n.rev.Memory(n.callContext())
-}
-
-// NoteCards résume les cartes d'une note.
-func (n *NoteCore) NoteCards(noteID string) (review.NoteSummary, error) {
-	if noteID == "" {
-		return review.NoteSummary{}, lang.Errorf("note not specified")
-	}
-	return n.rev.NoteSummary(n.callContext(), noteID)
 }
 
 // ReviewSettings renvoie les réglages courants de la révision.

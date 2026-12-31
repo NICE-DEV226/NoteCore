@@ -47,7 +47,7 @@
   import { backlinksFor, findNotes } from '../wiki';
   import { formatFullDate, formatRelative, countWords } from '../utils/format';
   import { api } from '../api/client';
-  import type { Attachment, NoteCards } from '../api/types';
+  import type { Attachment, ReviewCounts } from '../api/types';
   import {
     deleteNote,
     exportSelectedNote,
@@ -245,14 +245,14 @@
     return mine.length <= 16 ? mine.map((c) => recall(map, c, now)) : [];
   });
 
-  let cardInfo = $state<NoteCards | null>(null);
+  let cardInfo = $state<ReviewCounts | null>(null);
   $effect(() => {
     const id = note?.id;
     // Les cartes suivent le texte enregistré : on relit une fois la sauvegarde faite.
     if (!id || $saveState !== 'saved') return;
     let cancelled = false;
     api
-      .noteCards(id)
+      .reviewCount({ noteId: id })
       .then((info) => {
         if (!cancelled) cardInfo = info;
       })
@@ -530,6 +530,9 @@
         {#snippet trigger()}<Icon name="more" size={18} />{/snippet}
         <button role="menuitem" onclick={toggleSplit}><Icon name="columns" /> {$splitOpen ? tr('Close the side note') : tr('Open a note beside this one')}</button>
         <button role="menuitem" onclick={() => (linksOpen = true)}><Icon name="link" /> {tr('Links of this note')}</button>
+        {#if cardInfo && cardInfo.total > 0}
+          <button role="menuitem" onclick={() => void startReview({ noteId: note.id })}><Icon name="layers" /> {tr('Review this note')}</button>
+        {/if}
         <button role="menuitem" onclick={() => (versionsOpen = true)}><Icon name="clock" /> {tr('Previous versions')}</button>
         <button role="menuitem" onclick={() => void exportSelectedNote()}><Icon name="download" /> {tr('Export as Markdown')}</button>
         <hr />
@@ -741,10 +744,10 @@
         {/if}
         <span>{trn(wordCount, '{n} word', '{n} words')}</span>
         <span>{tr('{n} min read', { n: readingMinutes })}</span>
-        {#if cardInfo && cardInfo.cards > 0}
-          <button class="cards-chip" title={tr('Review now')} onclick={() => void startReview()}>
+        {#if cardInfo && cardInfo.total > 0}
+          <button class="cards-chip" title={tr('Review this note')} onclick={() => void startReview({ noteId: note.id })}>
             {#if recalls.length > 0}<span class="recalls" style:--w="{recalls.length * 11}px"><MemorySquares values={recalls} /></span>{:else}<Icon name="layers" size={12} />{/if}
-            {trn(cardInfo.cards, '{n} card', '{n} cards')}
+            {trn(cardInfo.total, '{n} card', '{n} cards')}
             {#if cardInfo.due > 0}{tr('· {n} due', { n: cardInfo.due })}{/if}
           </button>
         {/if}
