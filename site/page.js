@@ -180,6 +180,8 @@ fetch('https://api.github.com/repos/NICE-DEV226/NoteCore/releases/latest')
     for (const link of document.querySelectorAll('[data-file]')) {
       const file = assets.find((a) => a.name.endsWith(link.dataset.file));
       if (file) link.href = file.browser_download_url;
+      // A package added since the last release: nothing to offer yet.
+      else link.closest('tr').hidden = true;
     }
     if (os === 'windows' || os === 'macos') main.href = $(`tr[data-os="${os}"] a`).href;
   })
