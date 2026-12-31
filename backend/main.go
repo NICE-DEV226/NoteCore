@@ -64,6 +64,8 @@ func main() {
 }
 
 func run() error {
+	bindings.ReleaseAppImage()
+
 	dir, err := userDataDirectory()
 	if err != nil {
 		return err
