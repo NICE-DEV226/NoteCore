@@ -174,11 +174,10 @@
 
   async function onDrop(e: DragEvent, target: string | null): Promise<void> {
     e.preventDefault();
-    const d = $dragging;
-    dropTarget = null;
-    dragging.set(null);
-    if (hoverTimer) clearTimeout(hoverTimer);
-    if (!d || !acceptsDrop(target)) return;
+    // Lu avant `endDrag`, qui vide ce qui est glissé.
+    const d = acceptsDrop(target) ? $dragging : null;
+    endDrag();
+    if (!d) return;
     if (d.kind === 'notes') await moveNotesTo(d.ids, target);
     else await moveFolder(d.ids[0], target);
   }
