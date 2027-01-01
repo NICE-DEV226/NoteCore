@@ -6,7 +6,8 @@
    * moteur : échappé puis balisé, jamais de HTML entrant).
    */
   import Icon from './Icon.svelte';
-  import { renderMarkdown, renderMarkdownMath, type FormulaEngine } from '../editor/markdown';
+  import { cardHtml } from '../editor/card';
+  import type { FormulaEngine } from '../editor/markdown';
   import { loadKatex } from '../editor/katex';
   import MemorySquares from './MemorySquares.svelte';
   import SessionEnd from './SessionEnd.svelte';
@@ -35,20 +36,11 @@
   let katex = $state.raw<FormulaEngine | null>(null);
   if ($display.latex) void loadKatex().then((m) => (katex = m)).catch(() => undefined);
 
-  /** Le marqueur de trou devient une pastille ; le reste est du Markdown rendu. */
-  function html(md: string): string {
-    // La carte est une phrase : ni la puce ni la case de sa ligne dans la note.
-    const text = md.includes('\n')
-      ? md.replace(/^(\s*[-*+]\s+)\[[ xX]\]\s+/gm, '$1')
-      : md.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, '');
-    return (katex ? renderMarkdownMath(text, katex) : renderMarkdown(text)).replace(/\[…\]/g, '<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;</span>');
-  }
-
   const card = $derived($currentCard);
   const folderId = $derived($notes.find((n) => n.id === card?.noteId)?.folderId);
   const isCloze = $derived(card?.kind === 'cloze');
-  const frontHtml = $derived(card ? html(card.front) : '');
-  const backHtml = $derived(card ? html(card.back) : '');
+  const frontHtml = $derived(card ? cardHtml(card.front, katex) : '');
+  const backHtml = $derived(card ? cardHtml(card.back, katex) : '');
   /** The note or folder picked for this session; empty for the everyday one. */
   const about = $derived(
     $scope.noteId
