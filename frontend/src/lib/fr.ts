@@ -181,6 +181,7 @@ export const FR: Record<string, string> = {
   'Show more notes': 'Afficher plus de notes',
   'The question and its answer will be deleted from the note, and the progress of this card will be lost.': 'La question et sa réponse seront effacées de la note, et la progression de cette carte sera perdue.',
   'The sentence stays in the note, without a hidden word. The progress of this card will be lost.': 'La phrase reste dans la note, sans mot caché. La progression de cette carte sera perdue.',
+  'See all the cards': 'Voir toutes les cartes',
   'Review this note': 'Réviser cette note',
   'Review this folder': 'Réviser ce dossier',
   'Nothing to review in “{name}”': 'Rien à réviser dans « {name} »',

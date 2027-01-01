@@ -77,6 +77,7 @@
     },
     { id: 'settings', kind: 'action', icon: 'settings', label: tr('Open settings'), hint: 'Ctrl ,', run: () => settingsOpen.set(true) },
     { id: 'template', kind: 'action', icon: 'layout', label: tr('New folder from a template…'), run: () => templateDialog.set({ parentId: null }) },
+    { id: 'cards', kind: 'action', icon: 'layers', label: tr('See all the cards'), run: () => void goTo('review') },
     { id: 'tasks', kind: 'action', icon: 'check-square', label: tr('See the tasks of all notes'), run: () => void goTo('tasks') },
     { id: 'files', kind: 'action', icon: 'paperclip', label: tr('Browse attachments'), run: () => void goTo('files') },
     { id: 'share', kind: 'action', icon: 'share', label: tr('Share notes offline…'), run: () => shareDialog.set({ scope: $selectedNote ? 'note' : 'all', id: $selectedNote?.id ?? '' }) },
