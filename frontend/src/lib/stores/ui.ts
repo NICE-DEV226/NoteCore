@@ -45,7 +45,7 @@ export function modeForNote(fresh: boolean): void {
  * Ce que montre la zone principale quand aucune note n'est ouverte. Une seule
  * valeur, donc une seule destination à la fois ; seule « notes » a la liste à côté.
  */
-export type Page = 'home' | 'notes' | 'tasks' | 'files' | 'trash';
+export type Page = 'home' | 'notes' | 'tasks' | 'review' | 'files' | 'trash';
 export const page = writable<Page>('home');
 
 /** Endroit où poser le curseur dans la note qu'on ouvre. */

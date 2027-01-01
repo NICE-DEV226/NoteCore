@@ -14,6 +14,7 @@
   import NoteLinks from './NoteLinks.svelte';
   import Home from './Home.svelte';
   import Files from './Files.svelte';
+  import Cards from './Cards.svelte';
   import Tasks from './Tasks.svelte';
   import Trash from './Trash.svelte';
   import { openAttachmentViewer } from '../stores/files';
@@ -459,6 +460,8 @@
       <Files />
     {:else if $page === 'tasks'}
       <Tasks />
+    {:else if $page === 'review'}
+      <Cards />
     {:else if $page === 'home'}
       <Home />
     {:else}
