@@ -248,7 +248,7 @@
         <Icon name="check-square" size={17} />
       </button>
     {/if}
-    <button class="rail-btn" title={tr('Review — {n} to go', { n: toReview })} aria-label={tr('Review, {n} to go', { n: toReview })} onclick={() => void startReview()}>
+    <button class="rail-btn" class:active={$page === 'review'} title={tr('Review — {n} to go', { n: toReview })} aria-label={tr('Review, {n} to go', { n: toReview })} onclick={() => void goTo('review')}>
       <Icon name="layers" size={17} />
       {#if toReview > 0}<span class="pip"></span>{/if}
     </button>
@@ -324,7 +324,7 @@
             {#if $openTasks.tasks > 0}<span class="count">{$openTasks.tasks}</span>{/if}
           </button>
         {/if}
-        <button class="nav-item" title={tr('Start a review')} onclick={() => void startReview()}>
+        <button class="nav-item" class:active={$page === 'review'} aria-current={$page === 'review' ? 'page' : undefined} onclick={() => void goTo('review')}>
           <Icon name="layers" />
           <span class="nav-label">{tr('Review')}</span>
           {#if toReview > 0}<span class="due" aria-label={tr('cards to review')}>{toReview}</span>{/if}
