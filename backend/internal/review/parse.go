@@ -33,6 +33,7 @@ type Draft struct {
 	Kind  Kind
 	Front string
 	Back  string
+	Lines []int // lines of the note it comes from, from 0
 }
 
 const (
@@ -64,6 +65,7 @@ func Parse(content string) []Draft {
 	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
 
 	type group struct {
+		at    []int
 		lines []string
 		spans [][]cloze // trous de chaque ligne retenue
 	}
@@ -73,7 +75,7 @@ func Parse(content string) []Draft {
 	seenQA := map[string]bool{}
 
 	inFence := false
-	for _, line := range lines {
+	for i, line := range lines {
 		if fenceRe.MatchString(line) {
 			inFence = !inFence
 			continue
@@ -96,6 +98,7 @@ func Parse(content string) []Draft {
 					groups[sp.n] = g
 					order = append(order, sp.n)
 				}
+				g.at = append(g.at, i)
 				g.lines = append(g.lines, line)
 				g.spans = append(g.spans, spans)
 			}
@@ -103,6 +106,7 @@ func Parse(content string) []Draft {
 		}
 		if d, ok := parseQA(line); ok && !seenQA[d.Key] {
 			seenQA[d.Key] = true
+			d.Lines = []int{i}
 			qas = append(qas, d)
 		}
 	}
@@ -121,6 +125,7 @@ func Parse(content string) []Draft {
 			Kind:  KindCloze,
 			Front: strings.Join(front, "\n"),
 			Back:  strings.Join(back, "\n"),
+			Lines: g.at,
 		})
 	}
 	out = append(out, qas...)

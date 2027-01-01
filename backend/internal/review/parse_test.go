@@ -1,6 +1,7 @@
 package review
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -57,7 +58,7 @@ func TestParseQuestionPlusieursEspaces(t *testing.T) {
 	want := Parse("Capitale ? :: Rome")
 	for _, src := range []string{"Capitale ?  :: Rome", "Capitale ? ::   Rome", "- Capitale ?\t::\tRome"} {
 		ds := Parse(src)
-		if len(ds) != 1 || ds[0] != want[0] {
+		if len(ds) != 1 || !reflect.DeepEqual(ds, want) {
 			t.Errorf("Parse(%q) = %+v, attendu %+v", src, ds, want)
 		}
 	}
