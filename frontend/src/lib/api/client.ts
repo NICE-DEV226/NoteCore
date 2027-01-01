@@ -15,6 +15,7 @@ import type {
   ShareStatus,
   Attachment,
   AttachmentData,
+  CardEntry,
   Folder,
   MasteryRow,
   MemoryMap,
@@ -460,6 +461,10 @@ class WailsAdapter implements NoteCoreApi {
 
   async reviewNext(scope: ReviewScope): Promise<ReviewCard | null> {
     return ((await this.svc.ReviewNext(scope)) as ReviewCard | null) ?? null;
+  }
+
+  async reviewCards(): Promise<CardEntry[]> {
+    return ((await this.svc.ReviewCards()) as CardEntry[] | null) ?? [];
   }
 
   async reviewCount(scope: ReviewScope): Promise<ReviewCounts> {

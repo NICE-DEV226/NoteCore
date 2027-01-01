@@ -149,6 +149,22 @@ export interface ReviewCard {
   intervals: ReviewIntervals;
 }
 
+/** A card in the list of all cards, with its place in the note it is written in. */
+export interface CardEntry {
+  id: string;
+  noteId: string;
+  key: string;
+  kind: 'cloze' | 'qa';
+  front: string;
+  back: string;
+  /** 0: never seen. */
+  state: number;
+  /** Next review (RFC 3339), empty when never seen. */
+  due: string;
+  /** Lines of the note it comes from, from 0. */
+  lines: number[];
+}
+
 export interface ReviewStats {
   due: number;
   new: number;

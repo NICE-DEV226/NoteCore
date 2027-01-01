@@ -819,6 +819,27 @@ export const mockApi: NoteCoreApi = {
     return next ? cardView(next) : null;
   },
 
+  async reviewCards() {
+    await delay(40);
+    return mockCards
+      .map((c) => {
+        const lines = (seed.notes.find((n) => n.id === c.noteId)?.content ?? '').split('\n');
+        const mark = c.kind === 'cloze' ? `{{${c.key}::` : `${c.front} ::`;
+        return {
+          id: c.id,
+          noteId: c.noteId,
+          key: c.key,
+          kind: c.kind,
+          front: c.front,
+          back: c.back,
+          state: c.state,
+          due: c.state ? new Date(c.due).toISOString() : '',
+          lines: lines.flatMap((l, i) => (l.includes(mark) ? [i] : []))
+        };
+      })
+      .sort((a, b) => a.noteId.localeCompare(b.noteId) || a.lines[0] - b.lines[0]);
+  },
+
   async reviewCount(scope) {
     await delay(20);
     const cards = cardsIn(scope);
