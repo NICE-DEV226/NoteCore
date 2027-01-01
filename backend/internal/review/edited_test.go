@@ -34,7 +34,7 @@ func TestCorrectedQuestionKeepsItsProgress(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := setup(t)
 			n := e.write(t, "Biology", before)
-			c, err := e.rev.Next(e.ctx)
+			c, err := e.rev.Next(e.ctx, review.Scope{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -64,7 +64,7 @@ func TestCorrectedQuestionsAmongOthers(t *testing.T) {
 	n := e.write(t, "Ports", "Port of HTTP? :: 80\nPort of SSH? :: 22")
 	ids := map[string]string{}
 	for range 2 {
-		c, _ := e.rev.Next(e.ctx)
+		c, _ := e.rev.Next(e.ctx, review.Scope{})
 		ids[c.Back] = c.ID
 		if err := e.rev.Answer(e.ctx, c.ID, 4); err != nil {
 			t.Fatal(err)
