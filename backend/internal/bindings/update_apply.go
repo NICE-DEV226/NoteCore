@@ -31,6 +31,7 @@ import (
 // non signée n'installe jamais rien.
 //
 // Méthodes d'installation détectées :
+//   - appimage: fichier .AppImage → remplacé sur place
 //   - local   : ~/.local (install.sh utilisateur) → extraction directe
 //   - system  : /usr/local (install.sh --system)  → pkexec + install.sh
 //   - pacman  : binaire appartenant à un paquet pacman → pkexec pacman -U
@@ -127,6 +128,14 @@ func (n *NoteCore) ApplyUpdate() (UpdateResult, error) {
 	}
 
 	switch plan.method {
+	case "appimage":
+		// The old file stays readable until this program ends: the new one
+		// takes its name, whatever the user called it.
+		if err := installFile(pkgPath, appImage(exe), 0o755); err != nil {
+			return UpdateResult{}, lang.Errorf("replacing the application: %w", err)
+		}
+		n.relaunchAndQuit()
+		return UpdateResult{Method: plan.method, Message: lang.Sprintf("NoteCore %s installed — restarting.", latest), Restart: true}, nil
 	case "local":
 		if err := applyLocalUpdate(pkgPath, home); err != nil {
 			return UpdateResult{}, err
@@ -211,6 +220,9 @@ func detectInstallMethod(goos, exe, home string) string {
 	case "darwin":
 		return "macos"
 	case "linux":
+		if appImage(exe) != "" {
+			return "appimage"
+		}
 		if strings.HasPrefix(exe, filepath.Join(home, ".local")) {
 			return "local"
 		}
@@ -231,6 +243,8 @@ func detectInstallMethod(goos, exe, home string) string {
 // correspondant dans la release.
 func assetSuffix(method string) string {
 	switch method {
+	case "appimage":
+		return "-linux-x86_64.AppImage"
 	case "pacman":
 		return ".pkg.tar.zst"
 	case "deb":
@@ -696,6 +710,9 @@ func (n *NoteCore) relaunchAndQuit() {
 	if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
 		exe = resolved
 	}
+	if file := appImage(exe); file != "" {
+		exe = file
+	}
 	n.quitThenRun(exe)
 }
 
@@ -704,6 +721,7 @@ func (n *NoteCore) relaunchAndQuit() {
 func (n *NoteCore) quitThenRun(name string, args ...string) {
 	n.mu.Lock()
 	n.afterExit = exec.Command(name, args...)
+	n.afterExit.Dir = dialogFolder() // never the folder of an AppImage about to disappear
 	n.mu.Unlock()
 	wailsruntime.Quit(n.callContext())
 }

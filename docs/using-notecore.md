@@ -50,6 +50,7 @@ A checkbox in a note is a task. The **Tasks** page gathers the open ones, note b
 
 - Select a word, then *Card*, to hide it; or fill in a question and its answer. The card lives in the note. In the file it is written `{{c1::word::hint}}` or `Question :: Answer`.
 - A session works from the keyboard: `Space` shows the answer, `1` to `4` rate it, `Z` undoes. The FSRS algorithm picks the next date, on your computer.
+- To review **one note**, click its card count at the bottom of the window. To review **one folder** and its subfolders, use its `⋯` menu. These sessions have no daily limit of new cards, and can go on with the cards that are not due, for instance before an exam.
 - On Home, each card is a square that shrinks as you forget it. The time slider shows what will be left on a given date if you do not review until then.
 
 ## Read attachments

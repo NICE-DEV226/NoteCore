@@ -39,8 +39,8 @@
     trashedNotes
   } from '../stores/workspace';
   import { dragging, folderPicker, page, paletteOpen, setSidebarRail, settingsOpen, sidebarRail, templateDialog } from '../stores/ui';
-  import { canDropFolder, subtreeIds, visibleNodes } from '../utils/folders';
-  import { reviewStats, startReview } from '../stores/review';
+  import { ancestorIds, canDropFolder, subtreeIds, visibleNodes } from '../utils/folders';
+  import { memory, reviewStats, startReview } from '../stores/review';
   import { noteTasks, openTasks } from '../stores/tasks';
   import { theme, setThemePref } from '../stores/appTheme';
   import { formatFullDate } from '../utils/format';
@@ -86,6 +86,10 @@
   const notesActive = $derived(inList && $currentView.kind !== 'folder' && $currentView.kind !== 'tag');
 
   const toReview = $derived(($reviewStats?.due ?? 0) + ($reviewStats?.new ?? 0));
+  /** Folders with cards, in themselves or in a subfolder. */
+  const foldersToReview = $derived(
+    new Set([...new Set($memory?.cards.map((c) => c.folderId))].filter(Boolean).flatMap((id) => [id, ...ancestorIds($folders, id)]))
+  );
   /** L'entrée n'apparaît que si des notes contiennent des cases à cocher. */
   const hasTasks = $derived($noteTasks.length > 0 || $page === 'tasks');
   const roots = $derived($folderTree.map((n) => n.folder));
@@ -426,6 +430,9 @@
                         {/each}
                       </div>
                       <hr />
+                      {#if foldersToReview.has(folder.id)}
+                        <button role="menuitem" onclick={() => void startReview({ folderId: folder.id })}><Icon name="layers" /> {tr('Review this folder')}</button>
+                      {/if}
                       <button role="menuitem" onclick={() => startCreateFolder(folder.id)}><Icon name="folder-plus" /> {tr('New subfolder')}</button>
                       <button role="menuitem" onclick={() => templateDialog.set({ parentId: folder.id })}><Icon name="layout" /> {tr('Add a structure…')}</button>
                       <button role="menuitem" onclick={() => startRenameFolder(folder.id, folder.name)}><Icon name="edit" /> {tr('Rename')}</button>

@@ -101,6 +101,42 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Same program as the archive above, with its libraries around it.
+  appimage:
+    name: Linux x64 (.AppImage)
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Get the program
+        uses: actions/download-artifact@v8
+        with:
+          name: notecore-linux-x64
+          path: linux
+
+      - name: Build the AppImage
+        run: |
+          set -eu
+          archive="$(ls linux/notecore-*-linux-x64.tar.gz)"
+          name="$(basename "$archive" -linux-x64.tar.gz)"
+          tar -xzf "$archive" -C linux
+          mkdir -p dist
+          docker run --rm -v "$PWD:/work" -w /work ubuntu:22.04 packaging/appimage/build.sh \
+            "linux/${name}-linux-x64/notecore" "dist/${name}-linux-x86_64.AppImage"
+
+      - name: Start it on Debian, without GTK or WebKitGTK
+        run: docker run --rm --init -v "$PWD:/work" -w /work debian:12 bash -c 'packaging/appimage/test.sh dist/*.AppImage'
+
+      - name: Publish as an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: notecore-appimage
+          path: dist/*
+          if-no-files-found: error
+
   windows:
     name: Windows x64 (installateur, exécutable)
     runs-on: ubuntu-24.04
@@ -306,7 +342,7 @@ jobs:
 
   publish:
     name: Préparer le release (étiquette v*)
-    needs: [tests, linux, windows, windows-update, darwin, arch]
+    needs: [tests, linux, appimage, windows, windows-update, darwin, arch]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 20

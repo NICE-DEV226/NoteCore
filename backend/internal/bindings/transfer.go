@@ -50,8 +50,9 @@ func (n *NoteCore) ExportNote(id string) (bool, error) {
 	markdown := transfer.ExportNoteMarkdown(note, refs)
 
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           lang.T("Export the note as Markdown"),
-		DefaultFilename: transfer.SanitizeFilename(note.Title) + ".md",
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Export the note as Markdown"),
+		DefaultFilename:  transfer.SanitizeFilename(note.Title) + ".md",
 		Filters: []wailsruntime.FileFilter{
 			{DisplayName: "Markdown (*.md)", Pattern: "*.md"},
 		},
@@ -111,8 +112,9 @@ func (n *NoteCore) ExportAllNotes() (bool, error) {
 	}
 
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           lang.T("Export all notes"),
-		DefaultFilename: transfer.SuggestedExportName(),
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Export all notes"),
+		DefaultFilename:  transfer.SuggestedExportName(),
 		Filters: []wailsruntime.FileFilter{
 			{DisplayName: lang.T("Export archive (*.zip)"), Pattern: "*.zip"},
 		},
@@ -207,8 +209,9 @@ func writeExportAssets(baseDir string, writes []transfer.AttachmentWrite) error 
 func (n *NoteCore) CreateBackup() (bool, error) {
 	defaultName := fmt.Sprintf("notecore-backup-%s.zip", time.Now().Format("2006-01-02"))
 	path, err := wailsruntime.SaveFileDialog(n.callContext(), wailsruntime.SaveDialogOptions{
-		Title:           lang.T("Back up your data"),
-		DefaultFilename: defaultName,
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Back up your data"),
+		DefaultFilename:  defaultName,
 		Filters: []wailsruntime.FileFilter{
 			{DisplayName: lang.T("NoteCore backup (*.zip)"), Pattern: "*.zip"},
 		},
@@ -247,7 +250,8 @@ type RestorePreview struct {
 // plus récente est écartée ici, avant toute confirmation.
 func (n *NoteCore) InspectBackup() (RestorePreview, error) {
 	path, err := wailsruntime.OpenFileDialog(n.callContext(), wailsruntime.OpenDialogOptions{
-		Title: lang.T("Restore a NoteCore backup"),
+		DefaultDirectory: dialogFolder(),
+		Title:            lang.T("Restore a NoteCore backup"),
 		Filters: []wailsruntime.FileFilter{
 			{DisplayName: lang.T("NoteCore backup (*.zip)"), Pattern: "*.zip"},
 		},

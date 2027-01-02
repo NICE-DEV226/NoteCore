@@ -190,10 +190,23 @@ export interface MemoryMap {
   cards: MemoryCard[];
 }
 
-export interface NoteCards {
-  cards: number;
+/** What a review session is about: one note, one folder with its subfolders, or everything when empty. */
+export interface ReviewScope {
+  noteId?: string;
+  folderId?: string;
+  /** Start of the session (ISO, UTC): also brings the cards that are not due, each of them once. */
+  since?: string;
+}
+
+/** Cards of a scope, without the daily limit of new cards. */
+export interface ReviewCounts {
+  total: number;
   due: number;
   new: number;
+  /** Learned and not due; with `since`, those not seen since then. */
+  ahead: number;
+  /** Next deadline (RFC 3339) when nothing is due. */
+  nextDue: string;
 }
 
 export interface ReviewSettings {

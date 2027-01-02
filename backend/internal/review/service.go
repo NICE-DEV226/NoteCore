@@ -359,36 +359,40 @@ func (s *Service) introducedToday(ctx context.Context, now time.Time) (int, erro
 
 // Next renvoie la prochaine carte à réviser, ou nil s'il n'y en a plus pour
 // l'instant. Ordre : apprentissage échu, révisions du jour, nouvelles cartes
-// (dans la limite quotidienne), puis apprentissage proche.
-func (s *Service) Next(ctx context.Context) (*CardView, error) {
+// (dans la limite quotidienne), puis apprentissage proche, et enfin les autres
+// cartes de la portée si elles ont été demandées.
+func (s *Service) Next(ctx context.Context, scope Scope) (*CardView, error) {
 	now := s.now().UTC()
 	set := s.settings(ctx, s.db)
-	intro, err := s.introducedToday(ctx, now)
-	if err != nil {
-		return nil, lang.Errorf("cards of the day: %w", err)
+	newLeft := true
+	if scope.everything() {
+		intro, err := s.introducedToday(ctx, now)
+		if err != nil {
+			return nil, lang.Errorf("cards of the day: %w", err)
+		}
+		newLeft = intro < set.NewPerDay
 	}
 
 	queries := []struct {
-		where string
-		args  []any
-		skip  bool
+		where, order string
+		args         []any
+		skip         bool
 	}{
-		{`c.state IN (1, 3) AND c.due <= ?`, []any{now.Format(tsFormat)}, false},
-		{`c.state = 2 AND c.due <= ?`, []any{endOfDay(now).Format(tsFormat)}, false},
-		{`c.state = 0`, nil, intro >= set.NewPerDay},
-		{`c.state IN (1, 3) AND c.due <= ?`, []any{now.Add(learnAhead).Format(tsFormat)}, false},
+		{`c.state IN (1, 3) AND c.due <= ?`, "c.due, c.id", []any{now.Format(tsFormat)}, false},
+		{`c.state = 2 AND c.due <= ?`, "c.due, c.id", []any{endOfDay(now).Format(tsFormat)}, false},
+		{`c.state = 0`, "c.created_at, c.key, c.id", nil, !newLeft},
+		{`c.state IN (1, 3) AND c.due <= ?`, "c.due, c.id", []any{now.Add(learnAhead).Format(tsFormat)}, false},
+		{`c.state <> 0 AND c.last_review < ?`, "c.due, c.id", []any{scope.Since}, scope.everything() || scope.Since == ""},
 	}
+	inScope, scopeArgs := scope.where()
 	for _, q := range queries {
 		if q.skip {
 			continue
 		}
-		order := "c.due, c.id"
-		if q.where == `c.state = 0` {
-			order = "c.created_at, c.key, c.id"
-		}
 		row := s.db.QueryRowContext(ctx,
 			`SELECT `+cardColumns+` FROM cards c JOIN notes n ON n.id = c.note_id
-			  WHERE c.orphaned_at IS NULL AND n.deleted_at IS NULL AND `+q.where+` ORDER BY `+order+` LIMIT 1`, q.args...)
+			  WHERE c.orphaned_at IS NULL AND n.deleted_at IS NULL`+inScope+` AND `+q.where+
+				` ORDER BY `+q.order+` LIMIT 1`, append(scopeArgs[:len(scopeArgs):len(scopeArgs)], q.args...)...)
 		c, err := scanCard(row)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
@@ -535,42 +539,16 @@ func (s *Service) Stats(ctx context.Context) (Stats, error) {
 	set := s.settings(ctx, s.db)
 	var st Stats
 
-	var learning, reviews, fresh int
-	err := s.db.QueryRowContext(ctx, `
-		SELECT
-		  COALESCE(SUM(CASE WHEN c.state IN (1,3) AND c.due <= ? THEN 1 ELSE 0 END), 0),
-		  COALESCE(SUM(CASE WHEN c.state = 2 AND c.due <= ? THEN 1 ELSE 0 END), 0),
-		  COALESCE(SUM(CASE WHEN c.state = 0 THEN 1 ELSE 0 END), 0),
-		  COUNT(*)
-		FROM cards c JOIN notes n ON n.id = c.note_id
-		WHERE c.orphaned_at IS NULL AND n.deleted_at IS NULL`,
-		now.Add(learnAhead).Format(tsFormat), endOfDay(now).Format(tsFormat)).
-		Scan(&learning, &reviews, &fresh, &st.Total)
+	c, err := s.Count(ctx, Scope{})
 	if err != nil {
-		return st, lang.Errorf("statistics: %w", err)
+		return st, err
 	}
 	intro, err := s.introducedToday(ctx, now)
 	if err != nil {
 		return st, lang.Errorf("statistics: %w", err)
 	}
-	allowed := set.NewPerDay - intro
-	if allowed < 0 {
-		allowed = 0
-	}
-	if fresh > allowed {
-		fresh = allowed
-	}
-	st.Due = learning + reviews
-	st.New = fresh
-
-	if st.Due == 0 {
-		var next sql.NullString
-		_ = s.db.QueryRowContext(ctx,
-			`SELECT MIN(due) FROM cards WHERE orphaned_at IS NULL AND state <> 0`).Scan(&next)
-		if next.Valid {
-			st.NextDue = parseTS(next.String).Format(time.RFC3339)
-		}
-	}
+	st.Due, st.Total, st.NextDue = c.Due, c.Total, c.NextDue
+	st.New = min(c.New, max(0, set.NewPerDay-intro))
 
 	// Activité : réponses par jour local sur 14 jours.
 	const days = 14
@@ -763,26 +741,4 @@ func (s *Service) Memory(ctx context.Context) (MemoryMap, error) {
 		return out, lang.Errorf("memory map: %w", err)
 	}
 	return out, nil
-}
-
-// NoteSummary résume les cartes d'une note, pour l'éditeur.
-type NoteSummary struct {
-	Cards int `json:"cards"`
-	Due   int `json:"due"`
-	New   int `json:"new"`
-}
-
-func (s *Service) NoteSummary(ctx context.Context, noteID string) (NoteSummary, error) {
-	var sum NoteSummary
-	now := s.now().UTC()
-	err := s.db.QueryRowContext(ctx, `
-		SELECT COUNT(*),
-		       COALESCE(SUM(CASE WHEN state <> 0 AND due <= ? THEN 1 ELSE 0 END), 0),
-		       COALESCE(SUM(CASE WHEN state = 0 THEN 1 ELSE 0 END), 0)
-		  FROM cards WHERE note_id = ? AND orphaned_at IS NULL`,
-		endOfDay(now).Format(tsFormat), noteID).Scan(&sum.Cards, &sum.Due, &sum.New)
-	if err != nil {
-		return sum, lang.Errorf("cards of the note: %w", err)
-	}
-	return sum, nil
 }

@@ -8,13 +8,30 @@
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import MemoryRows from './MemoryRows.svelte';
-  import { answers, closeReview, memory, memoryBefore, refreshReview, reviewStats, reviewedNotes } from '../stores/review';
+  import {
+    answers,
+    closeReview,
+    memory,
+    memoryBefore,
+    refreshReview,
+    reviewStats,
+    reviewedNotes,
+    reviewAhead,
+    scope,
+    scopeCounts
+  } from '../stores/review';
   import { covers, folders, notes } from '../stores/workspace';
   import { ancestorIds } from '../utils/folders';
   import { formatUntil } from '../utils/format';
   import { outlook, recall } from '../utils/memory';
   import { duration } from '../utils/motion';
   import { tr, trn } from '../i18n.ts';
+
+  /** Name of the note or folder of the session, empty for the everyday one. */
+  let { about }: { about: string } = $props();
+  const cards = $derived($scopeCounts ?? $reviewStats);
+  /** What this session has not shown, because it is not due. */
+  const ahead = $derived($scope.since ? 0 : ($scopeCounts?.ahead ?? 0));
 
   // Une carte neuve ou ratée revient dans la séance : seule sa dernière réponse compte.
   const last = new Map($answers.map((a) => [a.card, a.rating]));
@@ -70,21 +87,32 @@
 </script>
 
 <div class="done">
-  <h2>{answered > 0 ? tr('Session complete') : tr('Nothing to review right now')}</h2>
+  <h2>
+    {#if answered > 0}{tr('Session complete')}
+    {:else if about}{tr('Nothing to review in “{name}”', { name: about })}
+    {:else}{tr('Nothing to review right now')}{/if}
+  </h2>
   {#if answered > 0}
     <p>
       {trn(answered, '{n} card reviewed', '{n} cards reviewed')}{#if again > 0}{tr(', {n} to see again', { n: again })}{/if}.
-      {#if $reviewStats?.nextDue}{tr('Next review {when}.', { when: formatUntil($reviewStats.nextDue) })}{/if}
+      {#if cards?.nextDue}{tr('Next review {when}.', { when: formatUntil(cards.nextDue) })}{/if}
     </p>
     {#if rows.length > 0}<div class="rows"><MemoryRows {rows} /></div>{/if}
-  {:else if ($reviewStats?.total ?? 0) === 0}
+  {:else if (cards?.total ?? 0) === 0}
     <p>
       {tr('In a note, select a word then “Card” to hide it, or write a question and its answer.')}
     </p>
-  {:else if $reviewStats?.nextDue}
-    <p>{tr('Next review {when}.', { when: formatUntil($reviewStats.nextDue) })}</p>
+  {:else if cards?.nextDue}
+    <p>{tr('Next review {when}.', { when: formatUntil(cards.nextDue) })}</p>
   {/if}
-  <button class="btn primary" onclick={closeReview}>{tr('Back to notes')}</button>
+  <div class="next">
+    {#if ahead > 0}
+      <button class="btn" onclick={() => void reviewAhead()}>
+        {trn(ahead, 'Review the card that is not due', 'Review the {n} cards that are not due')}
+      </button>
+    {/if}
+    <button class="btn primary" onclick={closeReview}>{tr('Back to notes')}</button>
+  </div>
 </div>
 
 <style>
@@ -110,7 +138,11 @@
     width: min(40rem, 100%);
     margin-top: 1.5rem;
   }
-  .btn {
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
     margin-top: 1.5rem;
   }
 </style>

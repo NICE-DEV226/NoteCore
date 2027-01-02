@@ -92,6 +92,14 @@ CGO_ENABLED=0 $(go env GOPATH)/bin/wails build -platform windows/amd64 -clean -n
 - **Archive**: the binary, `packaging/linux/install.sh`, the menu entry, the icon and the software center page.
 - **.deb**: `VERSION=0.2.0 nfpm package -p deb -f packaging/nfpm.yaml -t dist/`, with nfpm from `go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.46.3`.
 - **Arch**: `cd packaging/aur && makepkg -si`. NoteCore is not on the AUR; the package builds from this repository, without the Wails CLI.
+- **AppImage**: the binary with GTK and WebKitGTK around it. Build it, then start it on a system that has neither:
+
+  ```bash
+  docker run --rm -v "$PWD:/work" -w /work ubuntu:22.04 packaging/appimage/build.sh backend/build/bin/notecore notecore.AppImage
+  docker run --rm --init -v "$PWD:/work" -w /work debian:12 packaging/appimage/test.sh notecore.AppImage
+  ```
+
+  WebKitGTK only gets its security fixes when a new version of NoteCore is published, whereas the other packages use the one of the system. That is why the `.deb` and Arch packages come first in the installation guide.
 
 After changing the `PKGBUILD`, run `makepkg --printsrcinfo > .SRCINFO`. For a new version, update `pkgver`, then the checksums with `updpkgsums`.
 

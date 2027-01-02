@@ -19,13 +19,14 @@ import type {
   MasteryRow,
   MemoryMap,
   Note,
-  NoteCards,
   NotePatch,
   NoteVersion,
   NoteVersionInfo,
   RestorePreview,
   ReviewCard,
+  ReviewCounts,
   ReviewRating,
+  ReviewScope,
   ReviewSettings,
   ReviewStats,
   SearchHit,
@@ -457,8 +458,12 @@ class WailsAdapter implements NoteCoreApi {
     };
   }
 
-  async reviewNext(): Promise<ReviewCard | null> {
-    return ((await this.svc.ReviewNext()) as ReviewCard | null) ?? null;
+  async reviewNext(scope: ReviewScope): Promise<ReviewCard | null> {
+    return ((await this.svc.ReviewNext(scope)) as ReviewCard | null) ?? null;
+  }
+
+  async reviewCount(scope: ReviewScope): Promise<ReviewCounts> {
+    return (await this.svc.ReviewCount(scope)) as ReviewCounts;
   }
 
   async reviewAnswer(cardId: string, rating: ReviewRating): Promise<void> {
@@ -475,10 +480,6 @@ class WailsAdapter implements NoteCoreApi {
 
   async reviewMemory(): Promise<MemoryMap> {
     return (await this.svc.ReviewMemory()) as MemoryMap;
-  }
-
-  async noteCards(noteId: string): Promise<NoteCards> {
-    return ((await this.svc.NoteCards(noteId)) as NoteCards | null) ?? { cards: 0, due: 0, new: 0 };
   }
 
   async reviewSettings(): Promise<ReviewSettings> {

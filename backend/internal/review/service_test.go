@@ -90,7 +90,7 @@ func TestSupprimerLaNoteEmporteSesCartes(t *testing.T) {
 	if got := e.count(t, "1=1"); got != 2 {
 		t.Errorf("%d carte(s) perdue(s) à la mise à la corbeille", 2-got)
 	}
-	if card, err := e.rev.Next(e.ctx); err != nil || card != nil {
+	if card, err := e.rev.Next(e.ctx, review.Scope{}); err != nil || card != nil {
 		t.Errorf("une carte de note à la corbeille est encore proposée : %+v, %v", card, err)
 	}
 	if err := e.notes.DeleteNoteForever(e.ctx, n.ID); err != nil {
@@ -110,7 +110,7 @@ func TestRevisionComplete(t *testing.T) {
 		t.Fatalf("stats initiales = %+v, err=%v", st, err)
 	}
 
-	card, err := e.rev.Next(e.ctx)
+	card, err := e.rev.Next(e.ctx, review.Scope{})
 	if err != nil || card == nil {
 		t.Fatalf("une carte attendue : %v %v", card, err)
 	}
@@ -145,7 +145,7 @@ func TestRevisionComplete(t *testing.T) {
 func TestAnnulerLaDerniereReponse(t *testing.T) {
 	e := setup(t)
 	e.write(t, "N", "{{c1::x}} est ici")
-	card, _ := e.rev.Next(e.ctx)
+	card, _ := e.rev.Next(e.ctx, review.Scope{})
 	if err := e.rev.Answer(e.ctx, card.ID, 4); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestLimiteDeNouvellesCartes(t *testing.T) {
 		t.Fatalf("2 nouvelles cartes par jour attendues, obtenu %d", st.New)
 	}
 	for i := 0; i < 2; i++ {
-		c, _ := e.rev.Next(e.ctx)
+		c, _ := e.rev.Next(e.ctx, review.Scope{})
 		if err := e.rev.Answer(e.ctx, c.ID, 3); err != nil {
 			t.Fatal(err)
 		}
@@ -189,7 +189,7 @@ func TestLimiteDeNouvellesCartes(t *testing.T) {
 func TestReponseInvalide(t *testing.T) {
 	e := setup(t)
 	e.write(t, "N", "{{c1::a}}")
-	c, _ := e.rev.Next(e.ctx)
+	c, _ := e.rev.Next(e.ctx, review.Scope{})
 	for _, r := range []int{0, 5, -1} {
 		if err := e.rev.Answer(e.ctx, c.ID, r); err == nil {
 			t.Errorf("la réponse %d doit être refusée", r)
@@ -212,7 +212,7 @@ func TestMaitriseParDossierEtEtiquette(t *testing.T) {
 	if _, err := e.notes.UpdateNote(e.ctx, n.ID, notes.Patch{FolderID: &fid, Tags: &tags}); err != nil {
 		t.Fatal(err)
 	}
-	c, _ := e.rev.Next(e.ctx)
+	c, _ := e.rev.Next(e.ctx, review.Scope{})
 	if err := e.rev.Answer(e.ctx, c.ID, 4); err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestCarteDeMemoire(t *testing.T) {
 	if err := e.notes.DeleteNote(e.ctx, gone.ID); err != nil {
 		t.Fatal(err)
 	}
-	c, err := e.rev.Next(e.ctx)
+	c, err := e.rev.Next(e.ctx, review.Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}

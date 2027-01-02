@@ -1,0 +1,30 @@
+#!/bin/sh
+# Starts NoteCore from its AppImage. The bundled libraries find each other by
+# their own relative paths: no LD_LIBRARY_PATH, which would leak into the
+# browser or the file manager that NoteCore opens.
+here="$(dirname "$(readlink -f "$0")")"
+usr="$here/usr"
+
+
+export APPDIR="$here"
+export GIO_MODULE_DIR="$usr/lib/gio/modules"
+export GDK_PIXBUF_MODULE_FILE="$usr/lib/gdk-pixbuf/loaders.cache"
+export GSETTINGS_SCHEMA_DIR="$usr/share/glib-2.0/schemas"
+export GTK_PATH="$usr/lib/gtk-3.0"
+export GTK_IM_MODULE_FILE="$usr/lib/gtk-3.0/immodules.cache"
+export GST_PLUGIN_SYSTEM_PATH_1_0="$usr/lib/gstreamer-1.0"
+export GST_PLUGIN_SCANNER_1_0="$usr/lib/gst-plugin-scanner"
+export GST_REGISTRY_1_0="${XDG_CACHE_HOME:-$HOME/.cache}/NoteCore/gstreamer.bin"
+
+# Its fast path to the graphics card fails with some drivers when WebKit is not
+# the one of the system: a blank window. Set it to 0 to try it anyway.
+export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
+
+# Our xdg-open first: see that file. The first PATH is kept, because an update
+# starts the new version from the old one.
+export NOTECORE_HOST_PATH="${NOTECORE_HOST_PATH:-$PATH}"
+export PATH="$usr/bin:$NOTECORE_HOST_PATH"
+
+# WebKit looks for its helpers from the current folder (see build.sh).
+cd "$usr" || exit 1
+exec "$usr/bin/notecore" "$@"
