@@ -229,8 +229,7 @@ func parseQA(line string) (Draft, bool) {
 // casse et aux espaces, pour qu'une retouche typographique ne crée pas de
 // nouvelle carte.
 func questionHash(q string) string {
-	norm := strings.Join(strings.Fields(strings.ToLower(q)), " ")
-	sum := sha1.Sum([]byte(norm))
+	sum := sha1.Sum([]byte(normalize(q)))
 	return hex.EncodeToString(sum[:])[:12]
 }
 
