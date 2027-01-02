@@ -73,6 +73,8 @@ The aim is one place to capture, understand, learn and reuse what you know, what
 
 One rule will not change: your notes stay on your computer, readable offline and exportable, whether or not you use the rest.
 
+[The vision](docs/vision.md) explains this order, and [Versions](docs/releases.md) lists what is left before 1.0.
+
 Have a need or an idea? [Open an issue](https://github.com/NICE-DEV226/NoteCore/issues).
 
 ## Install
@@ -123,6 +125,7 @@ cd ../backend && gofmt -l . && go vet ./... && go test ./...
 - [Installation](docs/installation.md): each system, updates, network and data
 - [Design](docs/design.md): the rules of the interface and the studies behind them
 - [Architecture](docs/architecture/ARCHITECTURE.md) and [technical decisions](docs/architecture) (in French)
+- [Vision](docs/vision.md) and [versions](docs/releases.md): where the project is going, and the way to 1.0
 - [Release notes](docs/release-notes)
 
 ## License
