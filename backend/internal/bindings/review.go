@@ -32,6 +32,11 @@ func (n *NoteCore) ReviewCount(scope review.Scope) (review.Counts, error) {
 	return n.rev.Count(n.callContext(), scope)
 }
 
+// ReviewCards liste toutes les cartes, avec leur place dans les notes.
+func (n *NoteCore) ReviewCards() ([]review.Entry, error) {
+	return n.rev.Cards(n.callContext())
+}
+
 // ReviewAnswer enregistre une réponse : 1 À revoir, 2 Difficile, 3 Bien, 4 Facile.
 func (n *NoteCore) ReviewAnswer(cardID string, rating int) error {
 	if cardID == "" {

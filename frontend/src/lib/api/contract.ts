@@ -21,6 +21,7 @@ import type {
   ReviewStats,
   Attachment,
   AttachmentData,
+  CardEntry,
   Folder,
   Note,
   NotePatch,
@@ -241,6 +242,8 @@ export interface NoteCoreApi {
   reviewStats(): Promise<ReviewStats>;
   /** Prochaine carte à réviser, ou null s'il n'y en a plus pour l'instant. */
   reviewNext(scope: ReviewScope): Promise<ReviewCard | null>;
+  /** Every card, those of a note together and in the order of its text. */
+  reviewCards(): Promise<CardEntry[]>;
   reviewCount(scope: ReviewScope): Promise<ReviewCounts>;
   reviewAnswer(cardId: string, rating: ReviewRating): Promise<void>;
   /** Annule la dernière réponse ; renvoie la carte concernée (null si rien à annuler). */

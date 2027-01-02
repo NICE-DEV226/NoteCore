@@ -39,6 +39,7 @@ Les outils existants séparent la note et la carte (Anki, plugins Obsidian) : l'
 - `UpdateNote` appelle `review.SyncNote` quand le contenu change ; le coût est une analyse linéaire du texte.
 - Une note est bornée à 500 cartes (borne anti-abus, pas une limite d'usage).
 - Au premier lancement après mise à niveau, `Maintain` indexe les notes existantes qui contiennent `::` ; l'opération est idempotente et signalée par `review.indexed`.
+- La page « Réviser » liste toutes les cartes, avec les lignes de la note dont chacune vient. Corriger ou retirer une carte depuis cette page modifie la note, seul endroit où la carte est écrite ; si la note a changé entre-temps, rien n'est modifié et la liste est relue.
 - La maîtrise par dossier ou étiquette est la moyenne de la probabilité de rappel FSRS des cartes déjà apprises ; ce n'est pas une note scolaire.
 - Limite connue : les trous d'un même numéro sur plusieurs lignes sont réunis en une carte ; un paragraphe très long donne un recto long.
 
